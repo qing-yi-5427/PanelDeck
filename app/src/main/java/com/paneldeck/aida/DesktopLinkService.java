@@ -141,7 +141,10 @@ public final class DesktopLinkService extends Service {
     private void accept(String raw, int expectedGeneration) throws Exception {
         JSONObject data = new JSONObject(raw), pc = data.getJSONObject("pc");
         if (data.optInt("protocolVersion", 0) != 2) throw new IllegalStateException("电脑端版本不兼容，请更新电脑端");
-        String proposed = DesktopScreenPolicy.decide(pc.getBoolean("suspended"), pc.getBoolean("manualOff"));
+        // Older PC builds send neither field: they keep the original power-only behaviour.
+        boolean displayOff = pc.optBoolean("displayOff", false);
+        boolean followDisplay = "display".equals(pc.optString("screenFollow", "power"));
+        String proposed = DesktopScreenPolicy.decide(pc.optBoolean("suspended", false), pc.optBoolean("manualOff", false), displayOff, followDisplay);
         data.getJSONObject("screen").put("mode", proposed);
         if (expectedGeneration != generation || destroyed) return;
         synchronized (PanelTheme.class) {

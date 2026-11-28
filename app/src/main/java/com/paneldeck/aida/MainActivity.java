@@ -613,7 +613,7 @@ public final class MainActivity extends Activity {
         desktop.setTextColor(INK);
         desktop.setChecked(DesktopLinkService.enabled(this));
         form.addView(desktop, matchWrap());
-        TextView desktopHint = text("手机和电脑连接同一局域网。在电脑设置中开启配对，输入地址和配对码。电脑醒着就亮屏，睡眠或关机后息屏；亮度跟随手机系统和自动亮度。", 12, Color.rgb(99, 105, 101));
+        TextView desktopHint = text("手机和电脑连接同一局域网。在电脑设置中开启配对，输入地址和配对码。电脑默认开机且未睡眠时亮屏，睡眠或关机后息屏；可在电脑设置的“手机屏幕”中改为同时跟随电脑显示器熄屏；亮度跟随手机系统和自动亮度。", 12, Color.rgb(99, 105, 101));
         desktopHint.setPadding(0, dp(8), 0, dp(12));
         form.addView(desktopHint, matchWrap());
         EditText computerAddress = input("电脑地址，例如 http://192.168.1.20:8080", p.getString(DesktopLinkService.KEY_URL, ""));
