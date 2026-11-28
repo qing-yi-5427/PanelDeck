@@ -11,6 +11,7 @@ internal sealed class DesktopApplicationContext : ApplicationContext
     private readonly CancellationTokenSource stop = new();
     private readonly NotifyIcon? tray;
     private MainForm? dashboard;
+    private DisplayPowerMonitor? displayPower;
     private bool disposed;
     public DesktopApplicationContext(Settings settings, bool background, bool integrateDesktop = true)
     {
@@ -23,6 +24,10 @@ internal sealed class DesktopApplicationContext : ApplicationContext
             tray.ContextMenuStrip.Items.Add("自动亮灭屏", null, (_, _) => controller.Auto());
             tray.ContextMenuStrip.Items.Add("退出曜屏", null, (_, _) => ExitThread());
             SystemEvents.PowerModeChanged += PowerChanged;
+            // Display sleep is not a system sleep: Windows only reports it as a power-setting notification.
+            displayPower = new DisplayPowerMonitor();
+            controller.AttachDisplay(displayPower.Available, displayPower.DisplayOff);
+            displayPower.Changed += controller.DisplayChanged;
             _ = SingleInstance.Listen(dispatcher, Command, stop.Token);
         }
         dispatcher.BeginInvoke(async () => {
@@ -58,6 +63,7 @@ internal sealed class DesktopApplicationContext : ApplicationContext
         if (disposing && !disposed) {
             disposed = true;
             stop.Cancel();
+            if (displayPower != null) { displayPower.Changed -= controller.DisplayChanged; displayPower.Dispose(); displayPower = null; }
             if (tray != null) { SystemEvents.PowerModeChanged -= PowerChanged; tray.Visible = false; tray.ContextMenuStrip?.Dispose(); tray.Dispose(); }
             dashboard?.Dispose(); dispatcher.Dispose(); controller.Dispose(); stop.Dispose();
         }

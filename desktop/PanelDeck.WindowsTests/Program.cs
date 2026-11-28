@@ -13,6 +13,7 @@ void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.W
 NetworkMonitorTests.Run(Check);
 await FrameRateTests.Run(Check);
 DisplayFrameTests.Run(Check);
+DisplayPowerMonitorTests.Run(Check);
 await AutomaticCollectorTests.Run(Check);
 // Unique local pipes and synthetic data only. No production service, hardware or UI is used.
 var frame = new HardwareFrame(123, "TEST CPU", "TEST GPU", new() { ["cpuTemp"] = new("测试", "C", 42, "synthetic") }, [], null);
@@ -102,6 +103,29 @@ controller.PowerChanged(true); await Task.Delay(400);
 Check(controller.Current.Screen.Mode == "off" && controller.Current.Pc!.Suspended, "Sleep state is propagated without hardware dependency");
 controller.PowerChanged(false); await Task.Delay(400);
 Check(controller.Current.Screen.Mode == "on", "Resume restores on without keyboard or mouse input");
+
+// The screen-on delay only postpones the display-follow transition after the monitor lights up.
+using (var delayController = new Controller(new Settings { ListenAddress = "127.0.0.1", Port = 0, ScreenFollow = ScreenFollowModes.Display, ScreenOnDelaySeconds = 1 }, (_, _) => Task.FromResult(frame))) {
+    await delayController.Start();
+    delayController.AttachDisplay(true, false);
+    delayController.DisplayChanged(true);
+    await Task.Delay(400);
+    Check(delayController.Current.Screen.Mode == "off", "Display sleep still reaches the phone immediately");
+    delayController.DisplayChanged(false);
+    await Task.Delay(400);
+    Check(delayController.Current.Screen.Mode == "off" && delayController.Current.Screen.Reason.Contains("正在点亮"), "Screen-on waits for the display warm-up delay");
+    for (int i = 0; i < 30 && delayController.Current.Screen.Mode != "on"; i++) await Task.Delay(100);
+    Check(delayController.Current.Screen.Mode == "on" && delayController.Current.Pc!.DisplayOff == false, "Delayed screen-on reaches the phone after the configured delay");
+}
+using (var instantController = new Controller(new Settings { ListenAddress = "127.0.0.1", Port = 0, ScreenFollow = ScreenFollowModes.Display, ScreenOnDelaySeconds = 0 }, (_, _) => Task.FromResult(frame))) {
+    await instantController.Start();
+    instantController.AttachDisplay(true, false);
+    instantController.DisplayChanged(true);
+    await Task.Delay(300);
+    instantController.DisplayChanged(false);
+    for (int i = 0; i < 10 && instantController.Current.Screen.Mode != "on"; i++) await Task.Delay(100);
+    Check(instantController.Current.Screen.Mode == "on", "Zero delay keeps the immediate screen-on behaviour");
+}
 
 // Restoring the dashboard must wake a sampler sleeping for the background interval.
 int wakeSamples = 0;

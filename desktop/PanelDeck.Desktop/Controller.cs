@@ -45,7 +45,9 @@ public sealed class Controller : IDisposable
         set { bool previous = dashboardVisible; dashboardVisible = value; if (value && !previous) RequestSample(); }
     }
     private void RequestSample() { if (Volatile.Read(ref disposed) != 0) return; try { if (sampleRequested.CurrentCount == 0) sampleRequested.Release(); } catch (SemaphoreFullException) { } }
-    private volatile bool manualOff, suspended;
+    private volatile bool manualOff, suspended, displayLit = true;
+    // Tick of the most recent "display lit" transition; 0 means the display was already lit when we started.
+    private long displayLitAt;
     private long phoneSeen = -60000;
     private volatile int phoneBattery = -1;
     private volatile bool phoneCharging;
@@ -69,14 +71,35 @@ public sealed class Controller : IDisposable
         this.automaticReady = automaticReady ?? AutomaticCollector.IsReady;
         this.registerStartup = registerStartup ?? StartupRegistration.Set;
         snapshot = new(0, Environment.MachineName, new("on", "正在启动"), "CPU", "GPU", new(), null,
-            new(false, false), PanelTheme: value.PanelTheme);
+            new(false, false, false, value.ScreenFollow), PanelTheme: value.PanelTheme);
     }
     public void Auto() { manualOff = false; }
     public void Off() { manualOff = true; }
+    public bool DisplayStateAvailable { get; private set; }
+    public void AttachDisplay(bool available, bool displayOffNow) { DisplayStateAvailable = available; displayLit = !displayOffNow; Interlocked.Exchange(ref displayLitAt, 0); }
+    public void DisplayChanged(bool off) {
+        if (off) { displayLit = false; return; }
+        // Repeated "lit" reports must not restart the warm-up window.
+        if (displayLit) return;
+        Interlocked.Exchange(ref displayLitAt, Environment.TickCount64);
+        displayLit = true;
+    }
+    private bool FollowsDisplay => settings.ScreenFollow == ScreenFollowModes.Display;
+    private bool DisplayWarmingNow() {
+        int seconds = settings.ScreenOnDelaySeconds;
+        if (!displayLit || seconds <= 0) return false;
+        long litAt = Interlocked.Read(ref displayLitAt);
+        return litAt != 0 && Environment.TickCount64 - litAt < seconds * 1000L;
+    }
+    internal bool DisplayWarming => DisplayWarmingNow();
+    internal bool DisplayOffNow => !displayLit || DisplayWarmingNow();
     public void PowerChanged(bool sleeping) {
         networkMonitor.Reset();
         suspended = sleeping;
-        if (sleeping) snapshot = snapshot with { Screen = new("off", "电脑正在休眠"), Pc = new(true, manualOff) };
+        // Suspend always darkens the display; resume lights it again and the warm-up delay applies.
+        displayLit = !sleeping;
+        Interlocked.Exchange(ref displayLitAt, sleeping ? 0 : Environment.TickCount64);
+        if (sleeping) snapshot = snapshot with { Screen = ScreenPolicy.Decide(true, manualOff, true, FollowsDisplay), Pc = new(true, manualOff, true, settings.ScreenFollow) };
     }
     public string[] Addresses() {
         if (Settings.ListenAddress != "0.0.0.0") return [$"http://{Settings.ListenAddress}:{Settings.Port}"];
@@ -142,17 +165,20 @@ public sealed class Controller : IDisposable
         monitorTask = Task.Run(async () => {
             string lastMode = ""; bool wasOnline = false;
             HardwareFrame? lastFrame = null;
-            bool? lastSuspended = null, lastManual = null;
+            bool? lastSuspended = null, lastManual = null, lastDisplay = null, lastWarming = null, lastFollow = null;
             string? lastTheme = null;
             try {
                 while (!stop.IsCancellationRequested) {
                     var reading = frame;
                     bool sleeping = suspended, manual = manualOff, online = PhoneOnline;
+                    bool display = DisplayOffNow, warming = DisplayWarming;
                     var theme = settings.PanelTheme;
-                    if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastTheme != theme) {
-                        snapshot = new(reading.Timestamp, Environment.MachineName, ScreenPolicy.Decide(sleeping, manual), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
-                            new PcState(sleeping, manual), PanelTheme: theme);
-                        lastFrame = reading; lastSuspended = sleeping; lastManual = manual;
+                    var followMode = settings.ScreenFollow;
+                    bool follow = followMode == ScreenFollowModes.Display;
+                    if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
+                        snapshot = new(reading.Timestamp, Environment.MachineName, ScreenPolicy.Decide(sleeping, manual, display, follow, warming), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
+                            new PcState(sleeping, manual, display, followMode), PanelTheme: theme);
+                        lastFrame = reading; lastSuspended = sleeping; lastManual = manual; lastDisplay = display; lastWarming = warming; lastFollow = follow;
                         lastTheme = theme;
                     }
                     if ((lastMode.Length > 0 && lastMode != snapshot.Screen.Mode) || wasOnline != online) RequestSample();
@@ -218,7 +244,7 @@ public sealed class Controller : IDisposable
                             next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : next.Warning?.Contains("CPU_FAN 暂按") == true ? null : next.Warning };
                         }
                         var network = networkMonitor.Sample();
-                        bool captureFrames = config.EnableGameFps && PhoneOnline && !suspended && !manualOff;
+                        bool captureFrames = config.EnableGameFps && PhoneOnline && !suspended && !manualOff && !(config.ScreenFollow == ScreenFollowModes.Display && DisplayOffNow);
                         var fps = FrameRateMonitor.Missing(!config.EnableGameFps ? "帧率监控已关闭" : !captureFrames ? "手机离线 / 面板息屏" : "请在电脑授权完整读取（UAC）");
                         if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe)
                             fps = await FrameRatePipe.Read(framesPipe, captureFrames, stop.Token);

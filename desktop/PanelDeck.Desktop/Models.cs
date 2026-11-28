@@ -6,7 +6,23 @@ namespace PanelDeck;
 public sealed record Reading(string Id, string Hardware, string Kind, string Name, string Type, float? Value);
 public sealed record Metric(string Label, string Unit, float? Value, string? Source);
 public sealed record ScreenDecision(string Mode, string Reason);
-public sealed record PcState(bool Suspended, bool ManualOff);
+public sealed record PcState(bool Suspended, bool ManualOff, bool DisplayOff = false, string ScreenFollow = ScreenFollowModes.Power);
+public sealed record ScreenFollowOption(string Id, string Name, string Description)
+{
+    public override string ToString() => Name;
+}
+
+public static class ScreenFollowModes
+{
+    public const string Power = "power";
+    public const string Display = "display";
+    public static readonly ScreenFollowOption[] All = [
+        new(Power, "随电脑开关机", "电脑开机且未睡眠 → 手机亮屏；睡眠、关机或断联 → 手机息屏。显示器单独熄灭不影响手机。"),
+        new(Display, "随电脑显示器", "在开关机联动的基础上，电脑显示器熄灭时手机也息屏；显示器重新点亮后手机自动亮屏。")
+    ];
+    public static bool IsKnown(string? id) => All.Any(option => option.Id == id);
+    public static string Normalize(string? id) => IsKnown(id) ? id! : Power;
+}
 public sealed record Snapshot(long Timestamp, string Computer, ScreenDecision Screen,
     string Cpu, string Gpu, Dictionary<string, Metric> Metrics, string? Warning,
     PcState? Pc = null, long SampleAgeMs = 0, int ProtocolVersion = 2, string? PanelTheme = null);
@@ -49,6 +65,9 @@ public sealed class Settings
     public string CpuFanId { get; set; } = "";
     // Empty until the first phone connects, preserving its existing selection on upgrade.
     public string PanelTheme { get; set; } = "";
+    public string ScreenFollow { get; set; } = ScreenFollowModes.Power;
+    // Seconds to wait after the monitor lights up before the phone is allowed to light.
+    public int ScreenOnDelaySeconds { get; set; } = 0;
     public string Token { get; set; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     [System.Text.Json.Serialization.JsonIgnore] public string? LoadNotice { get; set; }
     public static string DirectoryPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PanelDeck");
@@ -69,6 +88,8 @@ public sealed class Settings
         if (AutoFullCollection) StartWithWindows = true;
         CpuFanId ??= "";
         if (!PanelThemes.IsKnown(PanelTheme)) PanelTheme = "";
+        ScreenFollow = ScreenFollowModes.Normalize(ScreenFollow);
+        ScreenOnDelaySeconds = Math.Clamp(ScreenOnDelaySeconds, 0, 60);
         Port = Math.Clamp(Port, 1024, 65535);
         SampleSeconds = Math.Clamp(SampleSeconds, 1, 10);
         SleepSampleSeconds = Math.Clamp(SleepSampleSeconds, 5, 60);
@@ -87,12 +108,52 @@ public sealed class Settings
     }
 }
 
+public static class SensorSelection
+{
+    /// <summary>Picks a sensor of one hardware device by preferred names, then by any positive reading of that type.</summary>
+    public static Reading? Pick(IEnumerable<Reading> readings, string hardware, string type, params string[] preferredNames)
+    {
+        var candidates = readings.Where(r => r.Hardware == hardware && r.Type == type && r.Value is > 0).ToList();
+        if (candidates.Count == 0) return null;
+        foreach (var name in preferredNames) {
+            var hit = candidates.FirstOrDefault(r => r.Name == name);
+            if (hit != null) return hit;
+        }
+        return candidates[0];
+    }
+
+    /// <summary>Explicit id first, then a CPU-labelled fan, then any non-GPU fan. Fan tachometers may legitimately read zero.</summary>
+    public static Reading? PickFan(IEnumerable<Reading> readings, string cpuFanId, bool knownFamilyPin, out bool provisional)
+    {
+        provisional = false;
+        var fans = readings.Where(r => r.Type == "Fan" && !r.Kind.StartsWith("Gpu", StringComparison.Ordinal)).ToList();
+        if (cpuFanId.Length > 0) return readings.FirstOrDefault(r => r.Type == "Fan" && r.Id == cpuFanId);
+        var named = fans.FirstOrDefault(r => r.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase));
+        if (named != null) return named;
+        if (knownFamilyPin) {
+            var pinned = readings.FirstOrDefault(r => r.Type == "Fan" && r.Id == "/lpc/it8689e/0/fan/0");
+            if (pinned != null) { provisional = true; return pinned; }
+        }
+        var measured = fans.FirstOrDefault(r => r.Value is > 0) ?? fans.FirstOrDefault();
+        provisional = measured != null;
+        return measured;
+    }
+}
+
+public static class MetricMath
+{
+    /// <summary>Percentage of part within total, clamped to 0-100. Null when either side is missing or non-positive.</summary>
+    public static float? Percent(float? part, float? total)
+        => part is > 0 && total is > 0 ? Math.Clamp(part.Value / total.Value * 100f, 0f, 100f) : null;
+}
+
 public static class ScreenPolicy
 {
-    public static ScreenDecision Decide(bool suspended, bool manualOff)
+    public static ScreenDecision Decide(bool suspended, bool manualOff, bool displayOff = false, bool followDisplay = false, bool displayWarming = false)
     {
         if (suspended) return new("off", "电脑正在休眠");
         if (manualOff) return new("off", "已手动息屏，点击自动恢复");
+        if (followDisplay && displayOff) return new("off", displayWarming ? "电脑显示器正在点亮，手机稍后亮屏" : "电脑显示器已熄屏");
         return new("on", "电脑已开机，保持亮屏");
     }
 }

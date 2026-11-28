@@ -7,7 +7,7 @@ public sealed class SettingsForm : BorderlessForm
     private readonly Controller controller;
     private readonly ComboBox address = new(), fan = new(), panelTheme = new();
     private bool themeEdited, refreshingTheme, saving;
-    private readonly NumericUpDown port = Number(1024, 65535), sample = Number(1, 10), sleepingSample = Number(5, 60);
+    private readonly NumericUpDown port = Number(1024, 65535), sample = Number(1, 10), sleepingSample = Number(5, 60), screenOnDelay = Number(0, 60);
     private readonly CheckBox collector = new() { Text = "复用已安装的后台采集服务", AutoSize = true }, startup = new() { Text = "登录 Windows 后启动", AutoSize = true }, minimized = new() { Text = "启动时只显示托盘图标", AutoSize = true },
         gameFps = new() { Text = "手机显示全屏游戏 FPS", AutoSize = true },
         autoFull = new() { Text = "登录后自动完整采集", AutoSize = true },
@@ -77,8 +77,22 @@ public sealed class SettingsForm : BorderlessForm
         Hint(appearance, "首次连接会沿用手机已保存的主题。两端都升级后支持同步；旧版 APK 仍可显示数据，但无法接收主题设置。");
         var display = Page("手机屏幕", "简单联动，让手机跟随电脑的开关状态。");
         Section(display, "自动亮灭屏");
-        Hint(display, "电脑开机且未睡眠 → 手机亮屏\n电脑睡眠、关机或断联 → 手机息屏", 15, UiTheme.Ink);
+        var follow = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        follow.Items.AddRange(ScreenFollowModes.All);
+        follow.SelectedIndex = Math.Max(0, Array.FindIndex(ScreenFollowModes.All, option => option.Id == s.ScreenFollow));
+        Row(display, "熄屏依据", follow);
+        var followDescription = Hint(display, ((ScreenFollowOption)follow.SelectedItem!).Description, 11, UiTheme.Ink);
+        follow.SelectedIndexChanged += (_, _) => {
+            followDescription.Text = ((ScreenFollowOption)follow.SelectedItem!).Description;
+            screenOnDelay.Enabled = ((ScreenFollowOption)follow.SelectedItem!).Id == ScreenFollowModes.Display;
+        };
+        screenOnDelay.Value = s.ScreenOnDelaySeconds;
+        screenOnDelay.Enabled = ((ScreenFollowOption)follow.SelectedItem!).Id == ScreenFollowModes.Display;
+        Row(display, "亮屏延迟 · 秒", screenOnDelay);
+        Hint(display, "显示器点亮后等待这么多秒再让手机亮屏，用来等显示器预热出画面；0 表示立即亮屏。只在“随电脑显示器”时生效。");
         Hint(display, "锁屏、静置和游戏均不影响亮屏。电脑恢复运行并重新连接后，手机自动亮屏。连接中断时保留 45 秒缓冲，避免网络抖动导致反复亮灭。");
+        Hint(display, "显示器状态由 Windows 报告：系统按电源计划关闭显示器或执行“关闭显示器”时生效；用显示器电源键、KVM 或拔线直接断电时，电脑无法感知。");
+        if (!controller.DisplayStateAvailable) Hint(display, "当前 Windows 会话无法读取显示器电源状态；选择“随电脑显示器”时仍按电脑开关机联动。", 9, UiTheme.Blue);
         Section(display, "在手机上设置");
         Hint(display, "亮度由手机系统自动调节。显示主题可在电脑的“面板外观”或手机设置中选择；息屏方式在手机上设置。");
         Hint(display, "默认息屏会显示黑色遮罩，然后等待系统超时。若要立即熄灭屏幕，可在手机上授权“立即锁屏”。");
@@ -95,6 +109,8 @@ public sealed class SettingsForm : BorderlessForm
             fan.Items.Add(new FanOption(f.Id, f.Name + " · " + (f.Value.HasValue ? $"{f.Value:0} RPM" : "不可用") + hint));
         }
         if (s.CpuFanId.Length > 0 && !fan.Items.Cast<FanOption>().Any(f => f.Id == s.CpuFanId)) fan.Items.Add(new FanOption(s.CpuFanId, "已选接口（当前不可用）"));
+        if (!controller.Readings.Any(x => x.Type == "Fan" && !x.Kind.StartsWith("Gpu")))
+            Hint(hardware, "本机未检测到主板风扇传感器，风扇读数将显示 —。迷你主机或部分笔记本不向系统提供风扇转速。", 9, UiTheme.Blue);
         fan.SelectedIndex = Math.Max(0, fan.Items.Cast<FanOption>().ToList().FindIndex(f => f.Id == s.CpuFanId)); Row(hardware, "FAN 1 接口", fan);
         Hint(hardware, "FAN 1 的显示名称不代表实际主板接口。请按 BIOS 或接线确认，不会根据转速高低猜测。");
         Section(hardware, "启动与后台");
@@ -128,6 +144,8 @@ public sealed class SettingsForm : BorderlessForm
         save.Click += async (_, _) => {
             var next = s.Copy(); next.ListenAddress = address.Text; next.Port = (int)port.Value; next.SampleSeconds = (int)sample.Value; next.SleepSampleSeconds = (int)sleepingSample.Value; next.CpuFanId = (fan.SelectedItem as FanOption)?.Id ?? "";
             if (revoke.Checked) next.Token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            next.ScreenFollow = ((ScreenFollowOption)follow.SelectedItem!).Id;
+            next.ScreenOnDelaySeconds = (int)screenOnDelay.Value;
             next.UseCollectorService = collector.Checked; next.EnableGameFps = gameFps.Checked; next.AutoFullCollection = autoFull.Checked; next.StartWithWindows = startup.Checked; next.StartMinimized = minimized.Checked;
             saving = true; Enabled = false;
             try { await controller.ApplySettings(next, themeEdited ? ((PanelThemeOption)panelTheme.SelectedItem!).Id : null); saving = false; DialogResult = DialogResult.OK; Close(); }
