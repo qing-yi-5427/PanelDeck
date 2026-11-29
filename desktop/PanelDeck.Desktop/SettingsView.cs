@@ -5,50 +5,116 @@ namespace PanelDeck;
 internal sealed class SettingsView : UserControl
 {
     private readonly Controller controller;
-    private readonly ComboBox address = new(), fan = new();
     private readonly List<ThemeTile> tiles = new();
     private string selectedTheme = PanelThemes.All[0].Id;
     private bool themeEdited, refreshingTheme;
     internal bool Saving { get; private set; }
     internal Button SaveButton { get; }
-    internal Button BackButton { get; }
-    private readonly NumericUpDown port = Number(1024, 65535), sample = Number(1, 10), sleepingSample = Number(5, 60), screenOnDelay = Number(0, 60);
-    private readonly CheckBox collector = new() { Text = "复用已安装的后台采集服务", AutoSize = true }, startup = new() { Text = "登录 Windows 后启动", AutoSize = true }, minimized = new() { Text = "启动时只显示托盘图标", AutoSize = true },
-        gameFps = new() { Text = "手机显示全屏游戏 FPS", AutoSize = true },
-        autoFull = new() { Text = "登录后自动完整采集", AutoSize = true },
-        revoke = new() { Text = "撤销所有手机配对，保存后需重新配对", AutoSize = true };
-    private readonly Label message = UiTheme.Label("", 9, UiTheme.Muted), pairing = UiTheme.Label("尚未开启配对", 19, UiTheme.Blue, true);
+    internal int SelectedSection { get; private set; } = -1;
+    private readonly Label message = UiTheme.Label("", 9, UiTheme.Muted);
+    private Label? pairing;
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 1000 };
     private readonly Panel pages = new() { Dock = DockStyle.Fill };
-    private readonly List<Control> pageControls = new();
+    private readonly Dictionary<int, UserControl> sections = new();
+    private readonly List<Action<Settings>> copyEdits = new();
+    private static readonly string[] sectionNames = ["连接与配对", "面板外观", "手机屏幕", "采集与运行", "运行环境"];
     private readonly List<UiButton> navButtons = new();
     private string pairingCode = "";
-    internal SettingsView(Controller controller, Action done)
+    private Action? refreshAddresses;
+    private bool tabActive;
+    internal SettingsView(Controller controller, Action<bool> reset)
     {
-        SuspendLayout(); this.controller = controller; var s = controller.Settings;
+        SuspendLayout(); this.controller = controller;
         Dock = DockStyle.Fill; Size = new(1080, 760);
         Font = UiTheme.Font(10); BackColor = UiTheme.Background; ForeColor = UiTheme.Ink; AutoScaleMode = AutoScaleMode.None;
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
         root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0) }; root.Controls.Add(sidebar);
         var title = UiTheme.Label("设置", 24, bold: true); title.Location = new(24, 28); sidebar.Controls.Add(title);
-        var back = UiTheme.Button("← 返回概览", done); back.SetBounds(18, 75, 172, 36); sidebar.Controls.Add(back);
-        foreach (var name in new[] { "连接与配对", "面板外观", "手机屏幕", "采集与运行", "运行环境" }) {
-            int index = navButtons.Count; var nav = UiTheme.Button(name, () => SelectPage(index)); nav.SetBounds(18, 130 + index * 53, 172, 42); navButtons.Add(nav); sidebar.Controls.Add(nav);
+        foreach (var name in sectionNames) {
+            int index = navButtons.Count; var nav = UiTheme.Button(name, () => SelectPage(index)); nav.SetBounds(18, 90 + index * 53, 172, 42); navButtons.Add(nav); sidebar.Controls.Add(nav);
         }
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(28, 25, 28, 18), Margin = new(0) };
         body.RowStyles.Add(new(SizeType.Percent, 100)); body.RowStyles.Add(new(SizeType.Absolute, 52)); body.RowStyles.Add(new(SizeType.Absolute, 44)); root.Controls.Add(body, 1, 0); body.Controls.Add(pages);
+        message.AutoSize = false; message.Dock = DockStyle.Fill; message.Padding = new(0, 8, 0, 0); body.Controls.Add(message);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = new(0) };
+        SaveButton = UiTheme.Button("保存设置", primary: true); var discard = UiTheme.Button("放弃修改", () => reset(false));
+        SaveButton.Click += async (_, _) => {
+            var next = controller.Settings.Copy();
+            foreach (var copy in copyEdits) copy(next);
+            Saving = true; Enabled = false;
+            try { await controller.ApplySettings(next, themeEdited ? selectedTheme : null); Saving = false; reset(true); }
+            catch (Exception ex) { message.Text = "保存失败：" + ex.Message; }
+            finally { Saving = false; if (!IsDisposed) Enabled = true; }
+        };
+        actions.Controls.AddRange([SaveButton, discard]); body.Controls.Add(actions);
+        timer.Tick += (_, _) => { RefreshPairing(); RefreshThemeSelection(); };
+        UiTheme.ApplyBackground(this);
+        AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
+    }
+    internal void ActivateTab() {
+        if (SelectedSection < 0) SelectPage(0);
+        tabActive = true;
+        if (SelectedSection == 0) refreshAddresses?.Invoke();
+        RefreshThemeSelection();
+        timer.Start();
+    }
+    internal void DeactivateTab() {
+        tabActive = false;
+        timer.Stop();
+        controller.Pairing.Close();
+        pairingCode = "";
+        RefreshPairing();
+    }
+    internal void ShowResult(string text) => message.Text = text;
+    internal void SelectPage(int index) {
+        if (SelectedSection == index) return;
+        var previous = SelectedSection;
+        if (!sections.TryGetValue(index, out var section)) {
+            var grid = index switch {
+                0 => BuildNetwork(), 1 => BuildAppearance(), 2 => BuildDisplay(),
+                3 => BuildHardware(), 4 => BuildEnvironment(),
+                _ => throw new ArgumentOutOfRangeException(nameof(index))
+            };
+            section = new UserControl { Dock = DockStyle.Fill, AutoScroll = true, Margin = new(0), Visible = false };
+            section.SuspendLayout();
+            section.Controls.Add(grid);
+            grid.ResumeLayout(false);
+            section.AutoScaleMode = AutoScaleMode.Dpi;
+            section.AutoScaleDimensions = new SizeF(96, 96);
+            pages.Controls.Add(section);
+            section.ResumeLayout(true);
+            sections.Add(index, section);
+        }
+        if (previous >= 0) {
+            sections[previous].Hide();
+            navButtons[previous].Selected = false;
+        }
+        SelectedSection = index;
+        navButtons[index].Selected = true;
+        section.Show();
+        if (index == 0 && tabActive) refreshAddresses?.Invoke();
+    }
+    private TableLayoutPanel BuildNetwork() {
+        var s = controller.Settings;
+        var address = new ComboBox();
+        var port = Number(1024, 65535);
+        var revoke = new CheckBox { Text = "撤销所有手机配对，保存后需重新配对", AutoSize = true };
+        copyEdits.Add(next => {
+            next.ListenAddress = address.Text;
+            next.Port = (int)port.Value;
+            if (revoke.Checked) next.Token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        });
         var network = Page("连接与配对", "在同一局域网，把这台电脑连接到手机。");
         Section(network, "手机连接");
-        var urls = new TextBox { ReadOnly = true, Multiline = true, Height = 70, ScrollBars = ScrollBars.Vertical, Text = string.Join(Environment.NewLine, controller.Addresses()), BorderStyle = BorderStyle.FixedSingle };
+        var urls = new TextBox { ReadOnly = true, Multiline = true, Height = 70, ScrollBars = ScrollBars.Vertical, Text = "正在读取电脑地址…", BorderStyle = BorderStyle.FixedSingle };
         Row(network, "电脑地址", urls);
         var pair = UiTheme.Button("生成配对码", () => { pairingCode = controller.Pairing.Open(); RefreshPairing(); timer.Start(); }, primary: true); pair.Width = 160; Row(network, "临时配对", pair);
+        pairing = UiTheme.Label("尚未开启配对", 19, UiTheme.Blue, true);
         Row(network, "配对码", pairing);
         Hint(network, "在手机中填写电脑地址和配对码。配对码 5 分钟内有效，仅可使用一次；离开设置页后失效。");
         Section(network, "连接选项");
         address.DropDownStyle = ComboBoxStyle.DropDownList; address.Items.Add("0.0.0.0");
-        foreach (var ip in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up).SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
-            .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Select(ip => ip.ToString()).Distinct()) address.Items.Add(ip);
         if (!address.Items.Contains(s.ListenAddress)) address.Items.Add(s.ListenAddress); address.SelectedItem = s.ListenAddress; Row(network, "网卡地址", address);
         port.Value = s.Port; Row(network, "端口", port); Hint(network, "默认网卡 0.0.0.0 表示接收所有网卡的局域网连接。更改后先保存，再重新打开设置配对。");
         var setup = UiTheme.Button("允许局域网连接…"); setup.Width = 190;
@@ -61,6 +127,32 @@ internal sealed class SettingsView : UserControl
         };
         Row(network, "无法连接时", setup); Row(network, "配对管理", revoke);
         Hint(network, "仅用于可信的家庭或办公室网络，请勿开放到公网。端口改变后需重新允许局域网连接。");
+        bool loading = false;
+        refreshAddresses = async () => {
+            if (loading) return;
+            loading = true;
+            try { await LoadAddresses(urls, address); }
+            finally { loading = false; }
+        };
+        return network;
+    }
+    private async Task LoadAddresses(TextBox urls, ComboBox address) {
+        try {
+            var result = await Task.Run(() => (
+                Urls: controller.Addresses(),
+                Ips: NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
+                    .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
+                    .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                    .Select(ip => ip.ToString()).Distinct().ToArray()));
+            if (IsDisposed || Disposing) return;
+            urls.Text = string.Join(Environment.NewLine, result.Urls);
+            foreach (var ip in result.Ips)
+                if (!address.Items.Contains(ip)) address.Items.Add(ip);
+        } catch (Exception ex) {
+            if (!IsDisposed && !Disposing) urls.Text = "读取地址失败：" + ex.Message;
+        }
+    }
+    private TableLayoutPanel BuildAppearance() {
         var appearance = Page("面板外观", "电脑预览与手机面板，共用同一套主题。");
         var gallery = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new(0) };
         for (int i = 0; i < 3; i++) gallery.ColumnStyles.Add(new(SizeType.Percent, 100f / 3));
@@ -89,6 +181,11 @@ internal sealed class SettingsView : UserControl
         var landscapePreview = UiTheme.Button("横屏预览 ↗", () => Preview(true)); landscapePreview.Width = 178;
         Row(appearance, "手机比例", portraitPreview); Row(appearance, "横屏布局", landscapePreview);
         Hint(appearance, "保存后同步到已配对手机；手机离线时会在下次连接后应用。");
+        return appearance;
+    }
+    private TableLayoutPanel BuildDisplay() {
+        var s = controller.Settings;
+        var screenOnDelay = Number(0, 60);
         var display = Page("手机屏幕", "简单联动，让手机跟随电脑的开关状态。");
         Section(display, "自动亮灭屏");
         var follow = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -112,6 +209,32 @@ internal sealed class SettingsView : UserControl
         Hint(display, "亮度由手机系统自动调节。显示主题可在电脑的“面板外观”或手机设置中选择；息屏方式在手机上设置。");
         Hint(display, "默认息屏会显示黑色遮罩，然后等待系统超时。若要立即熄灭屏幕，可在手机上授权“立即锁屏”。");
         Section(display, "临时息屏"); Hint(display, "主界面可以手动让手机息屏；点击“自动亮灭”即可恢复电脑与手机的联动。");
+        copyEdits.Add(next => {
+            next.ScreenFollow = ((ScreenFollowOption)follow.SelectedItem!).Id;
+            next.ScreenOnDelaySeconds = (int)screenOnDelay.Value;
+        });
+        return display;
+    }
+    private TableLayoutPanel BuildHardware() {
+        var s = controller.Settings;
+        var sample = Number(1, 10);
+        var sleepingSample = Number(5, 60);
+        var fan = new ComboBox();
+        var collector = new CheckBox { Text = "复用已安装的后台采集服务", AutoSize = true };
+        var gameFps = new CheckBox { Text = "手机显示全屏游戏 FPS", AutoSize = true };
+        var autoFull = new CheckBox { Text = "登录后自动完整采集", AutoSize = true };
+        var startup = new CheckBox { Text = "登录 Windows 后启动", AutoSize = true };
+        var minimized = new CheckBox { Text = "启动时只显示托盘图标", AutoSize = true };
+        copyEdits.Add(next => {
+            next.SampleSeconds = (int)sample.Value;
+            next.SleepSampleSeconds = (int)sleepingSample.Value;
+            next.CpuFanId = (fan.SelectedItem as FanOption)?.Id ?? "";
+            next.UseCollectorService = collector.Checked;
+            next.EnableGameFps = gameFps.Checked;
+            next.AutoFullCollection = autoFull.Checked;
+            next.StartWithWindows = startup.Checked;
+            next.StartMinimized = minimized.Checked;
+        });
         var hardware = Page("采集与运行", "调节采样速度，以及曜屏在电脑上的运行方式。");
         Section(hardware, "硬件数据");
         Hint(hardware, "完整采集提供游戏帧率及硬件支持的温度、功耗和风扇。可在下方开启自动采集，或在主界面仅授权本次运行。");
@@ -133,64 +256,78 @@ internal sealed class SettingsView : UserControl
         Section(hardware, "启动与后台");
         autoFull.Checked = s.AutoFullCollection; Row(hardware, "完整采集", autoFull);
         Hint(hardware, "首次开启并保存时确认一次 UAC，以后登录自动完整采集。关闭也需确认 UAC。需当前登录账户为 Windows 管理员；不会安装驱动。");
-        if (s.AutoFullCollection) Hint(hardware, AutomaticCollector.IsReady() ? "自动采集配置就绪。更新程序后如提示待修复，保留开关并重新保存即可。" : "自动采集配置需要修复：保留此开关并保存，完成一次管理员授权。", 10, UiTheme.Ink);
+        if (s.AutoFullCollection) {
+            var status = Hint(hardware, "正在检查自动采集配置…", 10, UiTheme.Ink);
+            _ = ReadStatus(status, () => AutomaticCollector.IsReady()
+                ? "自动采集配置就绪。"
+                : "自动采集配置需要修复：保留此开关并保存，完成一次管理员授权。");
+        }
         startup.Checked = s.StartWithWindows || s.AutoFullCollection; startup.Enabled = !s.AutoFullCollection;
         autoFull.CheckedChanged += (_, _) => { if (autoFull.Checked) startup.Checked = true; startup.Enabled = !autoFull.Checked; };
         minimized.Checked = s.StartMinimized; Row(hardware, "启动方式", startup); Row(hardware, "", minimized);
         Hint(hardware, "关闭主窗口后留在托盘继续运行。需要完整退出时，使用托盘菜单中的“退出曜屏”。");
         Section(hardware, "高级兼容"); collector.Checked = s.UseCollectorService; Row(hardware, "采集服务", collector); Hint(hardware, "仅供已安装旧版采集服务的电脑使用。通常直接使用主界面的本次运行授权即可。数据是否可读仍取决于硬件及驱动支持。");
+        return hardware;
+    }
+    private async Task ReadStatus(Label label, Func<string> read) {
+        string text;
+        try { text = await Task.Run(read); }
+        catch (Exception ex) { text = "检测失败：" + ex.Message; }
+        if (!IsDisposed && !Disposing) label.Text = text;
+    }
+    private TableLayoutPanel BuildEnvironment() {
         var environment = Page("运行环境", "检查曜屏需要的组件，缺少时按需安装。");
         Section(environment, ".NET 10 · x64");
-        var runtimeStatus = UiTheme.Label(RuntimeSetupUi.StatusText(), 11, UiTheme.Ink); Row(environment, "本机状态", runtimeStatus);
-        var runtimeRefresh = UiTheme.Button("重新检测", () => runtimeStatus.Text = RuntimeSetupUi.StatusText()); runtimeRefresh.Width = 160; Row(environment, "检查组件", runtimeRefresh);
+        var runtimeStatus = UiTheme.Label("正在检测…", 11, UiTheme.Ink); Row(environment, "本机状态", runtimeStatus);
+        var runtimeRefresh = UiTheme.Button("重新检测"); runtimeRefresh.Width = 160; Row(environment, "检查组件", runtimeRefresh);
+        async Task RefreshRuntime() {
+            runtimeRefresh.Enabled = false;
+            await ReadStatus(runtimeStatus, RuntimeSetupUi.StatusText);
+            if (!IsDisposed && !Disposing) runtimeRefresh.Enabled = true;
+        }
+        runtimeRefresh.Click += async (_, _) => await RefreshRuntime();
+        _ = RefreshRuntime();
         var runtimeSetup = UiTheme.Button("检测 / 安装…"); runtimeSetup.Width = 180;
         runtimeSetup.Click += async (_, _) => {
             runtimeSetup.Enabled = false;
             try { await RuntimeSetupUi.Open(); }
             catch (Exception ex) { if (!IsDisposed && !Disposing) message.Text = ex.Message; }
-            finally { if (!IsDisposed && !Disposing) { runtimeSetup.Enabled = true; runtimeStatus.Text = RuntimeSetupUi.StatusText(); } }
+            finally { if (!IsDisposed && !Disposing) { runtimeSetup.Enabled = true; await RefreshRuntime(); } }
         };
         Row(environment, "安装缺少项", runtimeSetup);
         Hint(environment, "只安装缺少的微软运行时，已有组件会直接复用。点击助手中的安装按钮后，Windows 可能请求管理员授权；不会自动重启电脑。");
         Section(environment, "主程序无法启动时");
         Hint(environment, "请打开发行文件夹中的 PanelDeck.Launcher.exe。它不依赖 .NET 10，会先检查运行环境；组件齐全时直接启动曜屏并退出，不在后台常驻。");
         Hint(environment, "自包含版已附带运行环境，不需要额外安装。精简版需要桌面运行时与 ASP.NET Core 运行时；运行时缺失时无法进入本设置页，因此保留独立启动检查入口。");
-        message.AutoSize = false; message.Dock = DockStyle.Fill; message.Padding = new(0, 8, 0, 0); body.Controls.Add(message);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = new(0) };
-        SaveButton = UiTheme.Button("保存设置", primary: true); BackButton = UiTheme.Button("取消并返回", done);
-        SaveButton.Click += async (_, _) => {
-            var next = s.Copy(); next.ListenAddress = address.Text; next.Port = (int)port.Value; next.SampleSeconds = (int)sample.Value; next.SleepSampleSeconds = (int)sleepingSample.Value; next.CpuFanId = (fan.SelectedItem as FanOption)?.Id ?? "";
-            if (revoke.Checked) next.Token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-            next.ScreenFollow = ((ScreenFollowOption)follow.SelectedItem!).Id;
-            next.ScreenOnDelaySeconds = (int)screenOnDelay.Value;
-            next.UseCollectorService = collector.Checked; next.EnableGameFps = gameFps.Checked; next.AutoFullCollection = autoFull.Checked; next.StartWithWindows = startup.Checked; next.StartMinimized = minimized.Checked;
-            Saving = true; Enabled = false;
-            try { await controller.ApplySettings(next, themeEdited ? selectedTheme : null); Saving = false; done(); }
-            catch (Exception ex) { message.Text = "保存失败：" + ex.Message; }
-            finally { Saving = false; if (!IsDisposed) Enabled = true; }
-        };
-        actions.Controls.AddRange([SaveButton, BackButton]); body.Controls.Add(actions);
-        timer.Tick += (_, _) => { RefreshPairing(); RefreshThemeSelection(); }; timer.Start(); SelectPage(0);
-        UiTheme.ApplyBackground(this);
-        AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
+        return environment;
     }
-    internal void SelectPage(int index) { for (int i = 0; i < pageControls.Count; i++) { pageControls[i].Visible = i == index; navButtons[i].Selected = i == index; navButtons[i].Invalidate(); } }
     private void RefreshThemeSelection() {
-        if (themeEdited) return;
+        if (themeEdited || tiles.Count == 0) return;
         var id = controller.Settings.PanelTheme;
         var tile = tiles.FirstOrDefault(t => t.ThemeId == id) ?? tiles[0];
         refreshingTheme = true;
         try { tile.Checked = true; } finally { refreshingTheme = false; }
     }
     private void RefreshPairing() {
+        if (pairing == null) return;
         if (!controller.Pairing.IsActive) { pairing.Text = pairingCode.Length == 0 ? "尚未开启配对" : "配对码已使用或已结束"; return; }
         var left = controller.Pairing.RemainingSeconds; pairing.Text = left > 0 ? $"{pairingCode}   {left / 60}:{left % 60:00}" : "配对码已过期";
     }
     private static NumericUpDown Number(int min, int max) => new() { Minimum = min, Maximum = max, Width = 104, BorderStyle = BorderStyle.FixedSingle };
-    private TableLayoutPanel Page(string title, string description) {
-        var page = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = UiTheme.Background, Margin = new(0) }; pages.Controls.Add(page); pageControls.Add(page);
+    private static TableLayoutPanel Page(string title, string description) {
         var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Padding = new(0, 0, 12, 20), BackColor = UiTheme.Background };
-        grid.ColumnStyles.Add(new(SizeType.Absolute, 144)); grid.ColumnStyles.Add(new(SizeType.Percent, 100)); page.Controls.Add(grid);
+        grid.SuspendLayout();
+        grid.ColumnStyles.Add(new(SizeType.Absolute, 144)); grid.ColumnStyles.Add(new(SizeType.Percent, 100));
+        int lastWidth = 0;
+        grid.ClientSizeChanged += (_, _) => {
+            int width = Math.Max(180, grid.ClientSize.Width - grid.Padding.Horizontal - 4);
+            if (width == lastWidth) return;
+            lastWidth = width;
+            grid.SuspendLayout();
+            foreach (var label in grid.Controls.OfType<UiLabel>().Where(label => label.MaximumSize.Width > 0))
+                label.MaximumSize = new(width, 0);
+            grid.ResumeLayout(true);
+        };
         Hint(grid, title, 23, UiTheme.Ink, true); Hint(grid, description); return grid;
     }
     private static void Section(TableLayoutPanel grid, string title) {
@@ -210,7 +347,6 @@ internal sealed class SettingsView : UserControl
     private static UiLabel Hint(TableLayoutPanel grid, string text, float size = 9, Color? color = null, bool bold = false) {
         int row = grid.RowCount++; grid.RowStyles.Add(new(SizeType.AutoSize)); var hint = UiTheme.Label(text, size, color ?? UiTheme.Muted, bold);
         hint.MaximumSize = new(620, 0); hint.Margin = new(0, 2, 0, 12); grid.Controls.Add(hint, 0, row); grid.SetColumnSpan(hint, 2);
-        grid.SizeChanged += (_, _) => hint.MaximumSize = new(Math.Max(180, grid.ClientSize.Width - grid.Padding.Horizontal - 4), 0);
         return hint;
     }
     protected override void Dispose(bool disposing) { var font = Font; if (disposing) { controller.Pairing.Close(); timer.Dispose(); } base.Dispose(disposing); if (disposing) font.Dispose(); }

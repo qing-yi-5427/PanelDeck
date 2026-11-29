@@ -5,7 +5,9 @@ namespace PanelDeck;
 public sealed class MainForm : BorderlessForm
 {
     private readonly Controller controller;
-    private readonly Panel content = new() { Dock = DockStyle.Fill };
+    private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Padding = new Point(22, 8) };
+    private readonly TabPage overviewTab = new("概览") { BackColor = UiTheme.Background };
+    private readonly TabPage settingsTab = new("设置与配对") { BackColor = UiTheme.Background };
     private readonly TableLayoutPanel overviewPage = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
     private SettingsView? settingsPage;
     private readonly bool preview;
@@ -33,16 +35,26 @@ public sealed class MainForm : BorderlessForm
         StartPosition = FormStartPosition.CenterScreen; BackColor = UiTheme.Background; ForeColor = UiTheme.Ink;
         Font = UiTheme.Font(10); AutoScaleMode = AutoScaleMode.None;
         var root = overviewPage;
-        Controls.Add(content);
-        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); content.Controls.Add(root);
+        tabs.TabPages.AddRange([overviewTab, settingsTab]);
+        tabs.Selecting += (_, e) => { if (settingsPage?.Saving == true) e.Cancel = true; };
+        tabs.Selected += (_, e) => {
+            if (e.TabPage == settingsTab) {
+                var view = EnsureSettings();
+                view.ActivateTab();
+                AcceptButton = view.SaveButton;
+            } else {
+                settingsPage?.DeactivateTab();
+                AcceptButton = null;
+            }
+        };
+        Controls.Add(tabs);
+        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); overviewTab.Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0), Padding = new(18) };
         var logo = new PictureBox { Image = AppIcon.Value.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new(22, 30, 44, 44) }; sidebar.Controls.Add(logo);
         var brand = UiTheme.Label("曜屏", 20, bold: true); brand.Location = new(76, 26); sidebar.Controls.Add(brand);
         var sub = UiTheme.Label("你的桌面，随时可见", 9, UiTheme.Muted); sub.Location = new(23, 88); sidebar.Controls.Add(sub);
-        var overview = UiTheme.Button("概览", primary: true); overview.SetBounds(18, 150, 172, 42); sidebar.Controls.Add(overview);
-        var settings = UiTheme.Button("设置与配对", OpenSettings); settings.SetBounds(18, 203, 172, 42); sidebar.Controls.Add(settings);
         var previewButton = UiTheme.Button("打开手机面板 ↗", () => Process.Start(new ProcessStartInfo(controller.PreviewUrl()) { UseShellExecute = true }));
-        previewButton.SetBounds(18, 256, 172, 42); sidebar.Controls.Add(previewButton);
+        previewButton.SetBounds(18, 150, 172, 42); sidebar.Controls.Add(previewButton);
         var sidebarFoot = UiTheme.Label("局域网连接\n关闭窗口后继续在托盘运行", 9, UiTheme.Muted); sidebarFoot.AutoSize = false; sidebarFoot.Size = new(175, 55);
         sidebarFoot.Location = new(22, ClientSize.Height - 80); sidebar.Controls.Add(sidebarFoot); sidebar.Layout += (_, _) => sidebarFoot.Location = new(sidebar.Padding.Left, sidebar.Height - sidebarFoot.Height - sidebar.Padding.Bottom);
         root.Controls.Add(sidebar, 0, 0);
@@ -86,32 +98,40 @@ public sealed class MainForm : BorderlessForm
             refresh.Tick += (_, _) => RefreshState();
         }
         RefreshState();
-        InstallChrome(content);
+        Shown += (_, _) => Application.Idle += PreparePairingTab;
+        InstallChrome(tabs);
         UiTheme.ApplyBackground(this);
         // Changing AutoScaleMode clears its baseline; assign the 96-DPI design size afterwards.
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
     }
+    private void PreparePairingTab(object? sender, EventArgs e) {
+        Application.Idle -= PreparePairingTab;
+        if (Visible && settingsPage == null) EnsureSettings().SelectPage(0);
+    }
     private void OpenSettings() => ShowSettingsPage(0);
-    internal SettingsView ShowSettingsPage(int index) {
-        if (settingsPage == null) {
-            settingsPage = new SettingsView(controller, ReturnToOverview);
-            content.Controls.Add(settingsPage);
-            overviewPage.Hide();
-            settingsPage.BringToFront();
-            AcceptButton = settingsPage.SaveButton;
-            CancelButton = settingsPage.BackButton;
-        }
-        settingsPage.SelectPage(index);
+    private SettingsView EnsureSettings() {
+        if (settingsPage != null) return settingsPage;
+        settingsPage = new SettingsView(controller, ResetSettings);
+        settingsTab.Controls.Add(settingsPage);
         return settingsPage;
     }
-    internal void ReturnToOverview() {
-        if (settingsPage == null || settingsPage.Saving) return;
-        AcceptButton = CancelButton = null;
+    private void ResetSettings(bool saved) {
+        int section = settingsPage!.SelectedSection;
+        AcceptButton = null;
         settingsPage.Dispose();
         settingsPage = null;
-        overviewPage.Show();
-        overviewPage.SelectNextControl(null, true, true, true, false);
+        var view = ShowSettingsPage(section);
+        view.ActivateTab();
+        view.ShowResult(saved ? "设置已保存。" : "已放弃此次修改。");
+        AcceptButton = view.SaveButton;
     }
+    internal SettingsView ShowSettingsPage(int index) {
+        var view = EnsureSettings();
+        view.SelectPage(index);
+        tabs.SelectedTab = settingsTab;
+        return view;
+    }
+    internal void ReturnToOverview() => tabs.SelectedTab = overviewTab;
     protected override void OnFormClosing(FormClosingEventArgs e) {
         if (settingsPage?.Saving == true && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
         base.OnFormClosing(e);
@@ -152,5 +172,5 @@ public sealed class MainForm : BorderlessForm
         foreach (var (key, label) in values) { var metric = M(key); label.Text = MetricCard.Format(metric); hints.SetToolTip(label, metric?.Source ?? "暂不可读，可尝试授权完整读取"); }
     }
     private static IEnumerable<Control> Descendants(Control control) => control.Controls.Cast<Control>().SelectMany(child => new[] { child }.Concat(Descendants(child)));
-    protected override void Dispose(bool disposing) { var font = Font; if (disposing) { refresh.Dispose(); hints.Dispose(); if (!preview) controller.DashboardVisible = false; foreach (var picture in Descendants(this).OfType<PictureBox>()) picture.Image?.Dispose(); } base.Dispose(disposing); if (disposing) font.Dispose(); }
+    protected override void Dispose(bool disposing) { var font = Font; if (disposing) { Application.Idle -= PreparePairingTab; refresh.Dispose(); hints.Dispose(); if (!preview) controller.DashboardVisible = false; foreach (var picture in Descendants(this).OfType<PictureBox>()) picture.Image?.Dispose(); } base.Dispose(disposing); if (disposing) font.Dispose(); }
 }

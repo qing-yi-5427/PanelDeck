@@ -87,7 +87,7 @@ public static class DesktopPreview
                 var startup = All(settings).OfType<CheckBox>().Single(c => c.Text == "登录 Windows 后启动");
                 automatic.Checked = true;
                 Require(startup.Checked && !startup.Enabled, "Automatic collection must keep ordinary logon startup enabled");
-                var scroll = All(settings).OfType<Panel>().First(p => p.AutoScroll && p.Contains(automatic));
+                var scroll = All(settings).OfType<ScrollableControl>().First(p => p.AutoScroll && p.Contains(automatic));
                 scroll.ScrollControlIntoView(automatic);
                 Capture(main, Path.Combine(directory, "settings-automatic-collection.png"));
                 automatic.Checked = false;

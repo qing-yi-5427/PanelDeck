@@ -21,7 +21,8 @@ internal static class SettingsNavigationTests
     {
         using var port = new TcpListener(IPAddress.Loopback, 0);
         port.Start();
-        var config = new Settings { ListenAddress = "127.0.0.1", Port = ((IPEndPoint)port.LocalEndpoint).Port, PanelTheme = "classic" };
+        var config = new Settings { ListenAddress = "127.0.0.1", Port = ((IPEndPoint)port.LocalEndpoint).Port, PanelTheme = "classic",
+            SampleSeconds = 7, ScreenOnDelaySeconds = 19 };
         port.Stop();
         string? saved = null;
         using var controller = new Controller(config, persist: settings => saved = settings.PanelTheme,
@@ -30,33 +31,37 @@ internal static class SettingsNavigationTests
         form.Show();
         nint handle = form.Handle;
         T Find<T>(string text) where T : Control => Descendants(form).OfType<T>().Single(c => c.Visible && c.Text == text);
-        SettingsView Open(string button) {
-            Find<Button>(button).PerformClick();
-            return Descendants(form).OfType<SettingsView>().Single();
-        }
-
-        var first = Open("设置与配对");
+        var tabs = Descendants(form).OfType<TabControl>().Single();
+        check(tabs.TabPages.Cast<TabPage>().Select(t => t.Text).SequenceEqual(["概览", "设置与配对"]), "Overview and settings are sibling tabs");
+        tabs.SelectedIndex = 1;
+        SettingsView Current() => Descendants(tabs.SelectedTab!).OfType<SettingsView>().Single();
+        var first = Current();
+        check(!Descendants(first).OfType<ThemeTile>().Any(), "Opening the pairing tab skips the theme gallery");
         Find<Button>("生成配对码").PerformClick();
         check(controller.Pairing.IsActive, "Pairing opens inside the main window");
         Find<Button>("面板外观").PerformClick();
         var choices = Descendants(first).OfType<ThemeTile>().ToArray();
         check(choices.Length == PanelThemes.All.Length && choices.Single(t => t.Checked).ThemeId == "classic", "Thumbnail gallery selects the saved theme");
         choices.Single(t => t.ThemeId == "studio").Checked = true;
-        first.BackButton.PerformClick();
-        check(first.IsDisposed && !controller.Pairing.IsActive && saved == null, "Cancel discards the draft and invalidates the pairing code");
-        var next = Open("连接手机");
+        tabs.SelectedIndex = 0;
+        check(!controller.Pairing.IsActive && saved == null, "Switching tabs closes pairing without saving");
+        tabs.SelectedIndex = 1;
+        check(Current() == first && first.SelectedSection == 1 && choices.Single(t => t.Checked).ThemeId == "studio", "Returning to settings keeps the same gallery and draft");
+        Find<Button>("放弃修改").PerformClick();
+        var next = Current();
+        check(first.IsDisposed && next.SelectedSection == 1 && Descendants(next).OfType<ThemeTile>().Single(t => t.Checked).ThemeId == "classic", "Discard restores the saved theme in the current section");
+        tabs.SelectedIndex = 0;
+        Find<Button>("连接手机").PerformClick();
+        check(Current() == next && next.SelectedSection == 0 && form.Handle == handle, "Phone shortcut opens pairing in the same tab");
         Find<Button>("面板外观").PerformClick();
-        var tile = Descendants(next).OfType<ThemeTile>().Single(t => t.ThemeId == "studio");
-        check(!tile.Checked && next.FindForm() == form && form.Handle == handle, "Both settings entries reuse the same main window");
-        tile.Checked = true;
+        Descendants(next).OfType<ThemeTile>().Single(t => t.ThemeId == "studio").Checked = true;
         next.SaveButton.PerformClick();
         var deadline = Environment.TickCount64 + 8000;
         while (!next.IsDisposed && Environment.TickCount64 < deadline) { Application.DoEvents(); Thread.Sleep(10); }
-        check(next.IsDisposed && saved == "studio" && controller.Settings.PanelTheme == "studio", "Saving a thumbnail choice persists it and returns to overview");
-        var again = Open("设置与配对");
-        check(Descendants(again).OfType<ThemeTile>().Single(t => t.Checked).ThemeId == "studio", "Reopening settings restores the saved thumbnail");
-        Find<Button>("← 返回概览").PerformClick();
-        check(again.IsDisposed && form.Handle == handle, "Back keeps the dashboard window and closes settings");
+        check(next.IsDisposed && saved == "studio" && Current().SelectedSection == 1 && controller.Settings.Port == config.Port
+            && controller.Settings.SampleSeconds == 7 && controller.Settings.ScreenOnDelaySeconds == 19 && controller.Settings.Token == config.Token,
+            "Saving stays in the settings tab and preserves untouched values");
+
     }
 
     private static IEnumerable<Control> Descendants(Control root)

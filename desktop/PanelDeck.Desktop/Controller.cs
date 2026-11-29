@@ -129,7 +129,7 @@ public sealed class Controller : IDisposable
             persist(next);
             // All fallible local operations precede UAC. A cancelled setup restores them.
             // No task is changed until the protected copy is complete and verified.
-            if (old.AutoFullCollection != next.AutoFullCollection || (next.AutoFullCollection && !automaticReady()))
+            if (old.AutoFullCollection != next.AutoFullCollection || (next.AutoFullCollection && !await Task.Run(automaticReady)))
                 await configureAutomatic(next.AutoFullCollection);
             if (!next.AutoFullCollection) sessionCollector.StopAutomatic();
             AutomaticCollectorNotice = null;
