@@ -9,7 +9,7 @@ function equal(actual, expected) { assert.equal(actual, expected); checks++; }
 function boot(hash, width = 1200, height = 2608, visualViewport = undefined) {
   const nodes = new Map(), classes = new Set();
   const node = id => {
-    if (!nodes.has(id)) nodes.set(id, { dataset: {}, style: {setProperty() {}}, classList: {add: x => classes.add(x), remove: x => classes.delete(x)} });
+    if (!nodes.has(id)) nodes.set(id, { setAttribute(key, value) { this[key] = value; }, dataset: {}, style: {setProperty() {}}, classList: {add: x => classes.add(x), remove: x => classes.delete(x)} });
     return nodes.get(id);
   };
   const context = { document: { getElementById: node, querySelectorAll: () => [], body: node('body') },
@@ -38,7 +38,8 @@ equal(short.classes.has('compact'), true);
 equal(short.node('panel').style.height, '2200px');
 equal(boot('#theme=glass', 1200, 3000).node('panel').style.height, '3000px');
 assert.ok(html.includes('id="cpu-fan-label">FAN 1</label>')); checks++;
-assert.ok(!/(?:https?:\/\/|@import|url\()/i.test(css)); checks++;
+const cssWithoutBundledArt = css.replace(/url\((['"]?)game-(?:express|teyvat|interknot)-art\.webp\1\)/g, '');
+assert.ok(!/(?:https?:\/\/|@import|url\()/i.test(cssWithoutBundledArt)); checks++;
 assert.ok(!/(?:backdrop-filter\s*:|animation\s*:|transition\s*:)/i.test(css)); checks++;
 // Exercise the actual fit formula against normal, short, wide and zoomed viewports.
 // Every transformed corner must remain within the visible viewport, not merely
@@ -62,7 +63,7 @@ equal((html.match(/<strong data-key=/g) || []).length, (html.match(/<div class="
 assert.ok(!html.includes('class="vertical"')); checks++;
 assert.ok(css.includes('.power,.processors,.memory{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap)')); checks++;
 assert.ok(css.includes('transform-origin:0 0')); checks++;
-for (const theme of ['editorial','ambient','telemetry','studio']) {
+for (const theme of ['editorial','ambient','telemetry','studio','genshin','starrail','zzz','teyvat','express','interknot']) {
   const {api,node,classes} = boot('#theme='+theme,1600,900);
   equal(node('panel').style.width,'2000px'); equal(classes.has('landscape'),true); equal(classes.has('compact'),false);
   api.setTheme('classic'); equal(node('panel').style.width,'1200px'); equal(classes.has('landscape'),false);

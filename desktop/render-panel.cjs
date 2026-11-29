@@ -3,7 +3,7 @@ const {chromium} = require('playwright');
 const path = require('path'), fs = require('fs'), assert = require('assert/strict');
 const {pathToFileURL} = require('url');
 const legacy = ['classic','material','winui','flutter','glass'];
-const allThemes = [...legacy,'editorial','ambient','telemetry','studio'];
+const allThemes = [...legacy,'editorial','ambient','telemetry','studio','genshin','starrail','zzz','teyvat','express','interknot'];
 const selected = process.env.PANELDECK_THEMES?.split(',') || allThemes;
 const sizes = [[1200,2608],[1080,1920],[393,852],[800,1500],[1600,900],[960,432],[800,600]];
 const baseMetrics = {gameFps:144,gameFrameTime:6.9,gameFpsLow:103,cpuPower:105.8,gpuPower:288.6,cpuLoad:42,gpuLoad:98,cpuTemp:67,gpuTemp:73,cpuFan:1840,gpuFan:2150,cpuClock:5250,gpuClock:2820,ramLoad:48,ramUsed:30.7,vramLoad:72,vramUsed:22.4,netDownload:24600000,netUpload:3200000};
@@ -14,6 +14,40 @@ async function inspect(page, classic) {
   return page.evaluate(classic=> {
     const problems=[], rect=node=>node.getBoundingClientRect();
     const scale=rect(document.querySelector('#panel')).width / parseFloat(document.querySelector('#panel').style.width);
+    if (document.body.dataset.theme === 'express') {
+      const fragments = document.querySelectorAll('[data-eidolon]');
+      if (fragments.length !== 6) problems.push('expected six Eidolon fragments, found ' + fragments.length);
+      for (const fragment of fragments) {
+        const id = fragment.dataset.eidolon;
+        // Hit-testing uses the resolved polygon, including calc() and the scaled canvas.
+        if (!getComputedStyle(fragment).clipPath.startsWith('polygon(')) {
+          problems.push('missing clip polygon for Eidolon ' + id);
+          continue;
+        }
+        const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const content = node.textContent.trim();
+          if (!content) continue;
+          const offset = node.textContent.indexOf(content);
+          range.setStart(node, offset);
+          range.setEnd(node, offset + content.length);
+          for (const box of range.getClientRects()) {
+            if (!box.width || !box.height) continue;
+            // Use the text boxes, and sample just inside their edges to allow fractional pixels.
+            const insetX = Math.min(box.width / 4, Math.max(0.65, 1.5 * scale));
+            const insetY = Math.min(box.height / 4, Math.max(0.65, 1.5 * scale));
+            const xs = [box.left + insetX, box.right - insetX];
+            const ys = [box.top + insetY, box.bottom - insetY];
+            if (xs.some(x => ys.some(y => !document.elementsFromPoint(x, y).includes(fragment)))) {
+              problems.push('clipped text in Eidolon ' + id + ': ' + content);
+              break;
+            }
+          }
+        }
+      }
+    }
     for(const node of document.querySelectorAll('[data-key],.fps-detail-label,.stat label,#status,#phone,#reason,#freshness,#clock,#clock span,#weekday,#date')) {
       const r=rect(node), style=getComputedStyle(node);
       if(r.width<=0 || r.height<=0 || style.visibility==='hidden' || style.display==='none') problems.push('hidden: '+(node.dataset.key||node.id||node.textContent));
@@ -76,6 +110,8 @@ async function inspect(page, classic) {
       await page.setViewportSize({width,height});
       await page.goto(pathToFileURL(path.resolve(__dirname,'../themes/index.html')).href+'#theme='+theme);
       await page.evaluate(data=>{window.PanelDeck.update(data);window.PanelDeck.battery(83,true);window.PanelDeck.pause(true);document.getElementById('clock').innerHTML='21:48<span>:36</span>';},snapshot(baseMetrics));
+      // A same-URL navigation can finish before the resized visual viewport is painted.
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.equal(await page.locator('body').getAttribute('data-theme'),theme);
       assert.equal(await page.locator('#cpu-fan-label').innerText(),'FAN 1');
       assert.equal(await page.locator('[data-key]').count(),19);

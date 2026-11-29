@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PanelDeck · 游戏主题预览</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #151616; color: #f1eee8; }
+    * { box-sizing: border-box; }
+    body { max-width: 1480px; margin: auto; padding: clamp(16px, 3vw, 48px); }
+    header, nav, figcaption { display: flex; align-items: center; }
+    header { flex-wrap: wrap; justify-content: space-between; gap: 16px; border-bottom: 1px solid #454540; padding-bottom: 20px; }
+    h1 { font-size: clamp(22px, 3vw, 34px); line-height: 1.25; margin: 0; }
+    header p { color: #bcbab3; margin: 8px 0 0; font-size: 14px; }
+    nav { padding: 3px; background: #292a28; border-radius: 8px; }
+    button { border: none; padding: 8px 18px; font: inherit; color: #ddd8d0; background: none; cursor: pointer; border-radius: 6px; }
+    button[aria-pressed="true"] { color: #171817; background: #e8e3d7; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #9ad8d0; outline-offset: 3px; }
+    main { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(16px,2.5vw,38px); margin-top: 25px; }
+    figure { margin: 0; min-width: 0; }
+    figure a { display: block; }
+    img { display: block; width: 100%; height: auto; border: 1px solid #41423d; }
+    figcaption { justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; margin-bottom: 10px; }
+    figcaption strong { font-size: 19px; }
+    figcaption span { font-size: 13px; color: #bcbab3; }
+    [data-orientation="landscape"] main { grid-template-columns: minmax(0,1fr); max-width: 1040px; margin-inline: auto; }
+    details { margin: 26px 0 0; color: #bcbab3; font-size: 14px; max-width: 900px; }
+    details summary { cursor: pointer; }
+    details a { color: #deceb1; }
+    @media(max-width: 760px) { main { grid-template-columns: minmax(0,1fr); max-width: 440px; margin-inline: auto; gap: 30px; } }
+  </style>
+</head>
+<body data-orientation="portrait">
+<header>
+  <div><h1>PanelDeck 游戏主题</h1><p>同一组示例读数。点击面板可查看原图。</p></div>
+  <nav aria-label="屏幕方向">
+    <button type="button" aria-pressed="true" data-mode="portrait">竖屏</button>
+    <button type="button" aria-pressed="false" data-mode="landscape">横屏</button>
+  </nav>
+</header>
+<main>
+  <figure data-theme="teyvat">
+    <figcaption><strong>圣遗物 · 千岩词条</strong><span>原神</span></figcaption>
+    <a href="images/game-teyvat-portrait.webp"><img src="images/game-teyvat-portrait.webp" alt="金色生之花物品栏，下方按圣遗物词条排列硬件读数"></a>
+  </figure>
+  <figure data-theme="express">
+    <figcaption><strong>星穹铁道</strong><span>崩坏：星穹铁道</span></figcaption>
+    <a href="images/game-express-portrait.webp"><img src="images/game-express-portrait.webp" alt="六块星魂碎片各显示一项 GPU 读数，有效读数点亮对应节点"></a>
+  </figure>
+  <figure data-theme="interknot">
+    <figcaption><strong>六分街 · 深夜频道</strong><span>绝区零</span></figcaption>
+    <a href="images/game-interknot-portrait.webp"><img src="images/game-interknot-portrait.webp" alt="带官方台标的奶油色 CRT 与荧光帧率面板"></a>
+  </figure>
+  <figure data-theme="genshin">
+    <figcaption><strong>风起 · 元素罗盘</strong><span>原神</span></figcaption>
+    <a href="images/game-genshin-portrait.webp"><img src="images/game-genshin-portrait.webp" alt="金色罗盘时钟和并排的 CPU、GPU 命座仪表"></a>
+  </figure>
+  <figure data-theme="starrail">
+    <figcaption><strong>光锥 · 银河时刻</strong><span>崩坏：星穹铁道</span></figcaption>
+    <a href="images/game-starrail-portrait.webp"><img src="images/game-starrail-portrait.webp" alt="以列车轨道串联 CPU 和 GPU 读数"></a>
+  </figure>
+  <figure data-theme="zzz">
+    <figcaption><strong>街区 · 荧光终端</strong><span>绝区零</span></figcaption>
+    <a href="images/game-zzz-portrait.webp"><img src="images/game-zzz-portrait.webp" alt="荧光青柠色分段进度条和高对比数字"></a>
+  </figure>
+</main>
+<details><summary>Component Gallery 设计参考</summary><ul>
+<li>Spectrum Card · 物品与属性分区　<a href="https://component.gallery/components/card/">图库</a> · <a href="https://spectrum.adobe.com/page/cards/">组件原例</a></li>
+<li>Carbon Structured List · 硬件属性的标签与数值对齐　<a href="https://component.gallery/components/table/">图库</a> · <a href="https://carbondesignsystem.com/components/structured-list/usage/">组件原例</a></li>
+<li>Atlassian Lozenge · 连接与数据状态　<a href="https://component.gallery/components/badge/">图库</a> · <a href="https://atlassian.design/components/lozenge/examples">组件原例</a></li>
+</ul></details>
+<details><summary>官方素材来源</summary>
+<p>原神 · 千岩牢固「勋绩之花」物品图标　<a href="https://wiki.hoyolab.com/pc/genshin/entry/2064?lang=en-us">HoYoWiki 套装页</a>　<a href="https://bbs.hoyolab.com/hoyowiki/picture/reliquary/Tenacity%20of%20the%20Millelith/flower_of_life_icon.png">官方原图</a></p>
+<p>崩坏：星穹铁道 · 六枚星魂的外轮廓　<a href="https://wiki.hoyolab.com/pc/hsr/entry/791">HoYoWiki</a></p>
+<p>崩坏：星穹铁道 · 时钟旁的雷属性图标　<a href="https://hsr.hoyoverse.com/en-us/character?catchSpider=1">官网角色资料</a>　<a href="https://webstatic.hoyoverse.com/upload/op-public/2022/04/11/414155c014accfa8cfd68cb42383e170_4980742770490946415.png">官方原图</a></p>
+<p>绝区零 · 官网字标　<a href="https://zenless.hoyoverse.com/en-us/main?catchSpider=1">来源页</a>　<a href="https://zenless.hoyoverse.com/_nuxt/img/logo.1e072ee.png">官方原图</a></p>
+</details>
+<script>
+  const buttons = document.querySelectorAll('button[data-mode]');
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const mode = button.dataset.mode;
+      document.body.dataset.orientation = mode;
+      for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+      for (const card of document.querySelectorAll('figure')) {
+        const src = 'images/game-' + card.dataset.theme + '-' + mode + '.webp';
+        card.querySelector('a').href = src;
+        card.querySelector('img').src = src;
+      }
+    });
+  }
+</script>
+</body>
+</html>

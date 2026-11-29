@@ -1,0 +1,103 @@
+/* Relic details: official Tenacity of the Millelith flower from HoYoWiki. */
+body[data-theme="teyvat"]{--bg:#202b3b;--surface:#ede7d6;--text:#354250;--muted:#657181;--line:#d2c9b2;--track:#c8c4b8;--cpu:#9b713e;--gpu:#568677;--radius:0;--gap:16px;color-scheme:light;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+body[data-theme="teyvat"] #panel{display:grid;grid-template-columns:1fr;grid-template-rows:40px minmax(550px,.72fr) 145px minmax(680px,1fr) 190px var(--footer-height);gap:16px;padding:36px 46px;background:radial-gradient(circle at 15% 12%,#62778b 0,transparent 22%),radial-gradient(circle at 89% 36%,#435c6d 0,transparent 24%),linear-gradient(155deg,#253449,#141e2d)}
+body[data-theme="teyvat"] .connection{height:auto;font-size:24px;color:#c4c9c5;letter-spacing:2px}
+/* Gold artifact plate, rarity and set detail use the game's inventory hierarchy. */
+body[data-theme="teyvat"] header {
+  position:relative; isolation:isolate; display:grid; min-height:0; padding:0;
+  grid-template:"title" auto "time" 1fr "fps" 155px / minmax(0,1fr);
+  overflow:hidden; color:#fff4db; border:2px solid #ae946c;
+  background:radial-gradient(ellipse at 78% 42%,#c9a563,transparent 50%),linear-gradient(126deg,#443847,#70524d 46%,#9b714a);
+}
+body[data-theme="teyvat"] header::before {
+  content:""; position:absolute; inset:95px 0 145px 49%; z-index:-1;
+  background:url('game-teyvat-art.webp') center / auto min(98%,300px) no-repeat;
+}
+body[data-theme="teyvat"] header::after {
+  content:""; position:absolute; z-index:-2; width:195px; height:195px; top:44%; left:74%;
+  transform:translate(-50%,-50%) rotate(45deg); border:1px solid #ead3aa8a;
+  box-shadow:0 0 0 20px #e2c79a18,0 0 0 21px #ecd9b54a,0 0 0 60px #dfb98215;
+}
+body[data-theme="teyvat"] .eyebrow {
+  grid-area:title; margin:0; padding:17px 28px 19px; color:transparent; font-size:0;
+  border-bottom:1px solid #eed5a3; background:linear-gradient(92deg,#875d32,#b78c50 60%,#966b44);
+}
+body[data-theme="teyvat"] .eyebrow::before { content:"千岩牢固"; color:#fff2d5; font:600 58px/1.1 "SimSun",serif; letter-spacing:5px; }
+body[data-theme="teyvat"] .eyebrow::after { content:"生之花"; color:#f4e0b6; padding-left:22px; font:500 25px/1.1 "SimSun",serif; letter-spacing:4px; }
+body[data-theme="teyvat"] .eyebrow span { display:none; }
+body[data-theme="teyvat"] .time-row {
+  grid-area:time; align-self:center; padding:22px 34px; display:grid; gap:8px; justify-content:start;
+}
+body[data-theme="teyvat"] .time-row::before { content:"★★★★★"; color:#ffce58; font:400 35px/1.2 Georgia,serif; letter-spacing:4px; }
+body[data-theme="teyvat"] #clock { font:400 86px/1.03 Georgia,serif; color:#fff4df; letter-spacing:-4px; }
+body[data-theme="teyvat"] #clock span { font-size:.44em; color:#e7d2b9; }
+body[data-theme="teyvat"] .date { display:flex; gap:16px; align-items:baseline; padding:0; text-align:left; }
+body[data-theme="teyvat"] .date b,body[data-theme="teyvat"] .date div { color:#efe3d0; font-size:23px; }
+body[data-theme="teyvat"] .fps-strip {
+  grid-area:fps; height:100%; margin:0; padding:16px 27px; background:#f5f0e1; color:#354250; border-top:4px double #cbbd9e;
+}
+body[data-theme="teyvat"] .fps-value strong { font-size:80px; color:#354250; }
+body[data-theme="teyvat"] .fps-detail strong { color:#354250; }
+body[data-theme="teyvat"] .fps-strip .net-label,body[data-theme="teyvat"] .fps-detail-label,body[data-theme="teyvat"] .fps-strip small,body[data-theme="teyvat"] #fps-source { color:#5b6570; }
+body[data-theme="teyvat"] .power{height:auto;gap:0;background:#ded7c4;border-top:4px solid #bb965c}
+body[data-theme="teyvat"] .power-cell{padding:20px 28px;border:0;border-radius:0;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:15px}
+body[data-theme="teyvat"] .power-cell+ .power-cell{border-left:1px solid #bdb49f}
+body[data-theme="teyvat"] .power-cell:before{display:none}
+body[data-theme="teyvat"] .power-cell label{font-size:24px;color:#657181}
+body[data-theme="teyvat"] .power-cell .reading{width:auto;height:auto;margin:0}
+body[data-theme="teyvat"] .power-cell .reading strong{font-size:64px;font-weight:500;letter-spacing:-2px;color:#354250}
+body[data-theme="teyvat"] .reading small,body[data-theme="teyvat"] .power-cell .reading small{font-size:24px;color:#657181}
+body[data-theme="teyvat"] .processors{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:12px}
+body[data-theme="teyvat"] .processor{display:grid;grid-template-columns:1fr 1.7fr;grid-template-rows:58px 48px repeat(3,minmax(0,1fr));gap:0 18px;padding:20px 26px;background:var(--surface);border:0;border-left:5px solid var(--accent);border-radius:0}
+body[data-theme="teyvat"] .processor-head{grid-column:1/-1;padding:0;justify-content:flex-start;gap:20px;border-bottom:1px solid #c8c0ad}
+body[data-theme="teyvat"] .processor-head b{font:600 44px/1.1 Georgia,serif;color:#3c4446}
+body[data-theme="teyvat"] .processor-head span{font-size:20px;color:#78818b;letter-spacing:2px}
+body[data-theme="teyvat"] .model{grid-column:2;grid-row:2;display:block;white-space:nowrap;text-overflow:ellipsis;padding:10px 0 0;font-size:23px;color:#697381}
+body[data-theme="teyvat"] .util,body[data-theme="teyvat"] .stat{margin:0;padding:0;border:0;display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0}
+body[data-theme="teyvat"] .util label,body[data-theme="teyvat"] .stat label{font-size:21px;color:#78818b;letter-spacing:1px}
+body[data-theme="teyvat"] .util{grid-column:1;grid-row:2/6;align-items:flex-start;border-right:1px solid #c8c0ad}body[data-theme="teyvat"] .util-row{display:block;margin:0}
+body[data-theme="teyvat"] .util .reading,body[data-theme="teyvat"] .stat .reading{height:auto;gap:4px}
+body[data-theme="teyvat"] .util .reading strong{font:500 104px/1 Georgia,serif;letter-spacing:-4px;color:var(--accent)}
+body[data-theme="teyvat"] .stat label::before{content:"◆";margin-right:10px;color:var(--accent);font-size:17px}
+body[data-theme="teyvat"] .stat{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between;border-bottom:1px solid #d2c9b2}
+body[data-theme="teyvat"] .stat .reading{width:auto}
+body[data-theme="teyvat"] .stat .reading strong{font-size:58px;font-weight:500;letter-spacing:-2px;color:#354250}
+body[data-theme="teyvat"] .util .reading small{font-size:25px;color:#657181}
+body[data-theme="teyvat"] .ring{display:none}
+body[data-theme="teyvat"] .memory{height:auto;gap:0;background:#e3dccb}
+body[data-theme="teyvat"] .memory-cell{padding:18px 26px;border:0;border-radius:0;background:transparent}
+body[data-theme="teyvat"] .memory-cell+ .memory-cell{border-left:1px solid #beb6a4}
+body[data-theme="teyvat"] .memory-head{min-height:30px}
+body[data-theme="teyvat"] .memory-head label,body[data-theme="teyvat"] .memory-head b{font-size:25px;letter-spacing:1px;color:#53606b}
+body[data-theme="teyvat"] .used.reading{height:60px;margin:5px 0 10px}
+body[data-theme="teyvat"] .used.reading strong{font-size:58px;font-weight:500;color:#354250}
+body[data-theme="teyvat"] .track{height:7px;border-radius:0}
+body[data-theme="teyvat"] footer,body[data-theme="teyvat"] .net-cell .reading strong{color:#e7e1d1}
+body[data-theme="teyvat"] footer .net-label,body[data-theme="teyvat"] footer .reading small,body[data-theme="teyvat"] footer .footer-status{color:#bdc6c4}
+body[data-theme="teyvat"].landscape #panel{grid-template-columns:680px 1fr 1fr;grid-template-rows:38px minmax(0,1fr) 155px var(--footer-height);gap:16px 20px;padding:32px 40px}
+body[data-theme="teyvat"].landscape .connection{grid-column:1/-1;grid-row:1}
+body[data-theme="teyvat"].landscape header{grid-column:1;grid-row:2/4}
+body[data-theme="teyvat"].landscape header{grid-template:"title" auto "time" 1fr "fps" 150px / minmax(0,1fr)}
+body[data-theme="teyvat"].landscape header::before{inset:95px -9% 150px 39%;background-size:auto min(95%,255px)}
+body[data-theme="teyvat"].landscape .eyebrow::before{font-size:47px}
+body[data-theme="teyvat"].landscape #clock{font-size:62px}
+body[data-theme="teyvat"].landscape .date{flex-direction:column;gap:5px}
+body[data-theme="teyvat"].landscape .time-row{padding-inline:25px}
+body[data-theme="teyvat"].landscape .processor{grid-template-rows:49px 42px repeat(3,minmax(0,1fr))}
+body[data-theme="teyvat"].landscape .stat .reading strong{font-size:46px}
+body[data-theme="teyvat"].landscape .processors{grid-column:2/4;grid-row:2}
+body[data-theme="teyvat"].landscape .power{grid-column:2;grid-row:3}
+body[data-theme="teyvat"].landscape .memory{grid-column:3;grid-row:3}
+body[data-theme="teyvat"].landscape .power-cell{display:block;padding:15px 20px}
+body[data-theme="teyvat"].landscape .power-cell label{font-size:20px}
+body[data-theme="teyvat"].landscape .power-cell .reading strong{font-size:55px}
+body[data-theme="teyvat"].landscape .memory-cell{padding:14px 20px}
+body[data-theme="teyvat"].landscape .used.reading{height:52px;margin:4px 0 8px}
+body[data-theme="teyvat"].landscape .used.reading strong{font-size:49px}
+body[data-theme="teyvat"].landscape footer{grid-column:1/-1;grid-row:4}
+
+body[data-theme="teyvat"].landscape .fps-value strong{font-size:56px}
+body[data-theme="teyvat"].landscape .fps-value small{font-size:19px}
+body[data-theme="teyvat"].landscape .fps-detail strong{font-size:29px}
+body[data-theme="teyvat"].landscape .fps-detail small{font-size:17px}
+body[data-theme="teyvat"].landscape .fps-details{gap:12px}

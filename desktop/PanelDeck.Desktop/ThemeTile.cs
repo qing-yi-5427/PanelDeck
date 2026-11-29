@@ -44,11 +44,15 @@ internal sealed class ThemeTile : RadioButton
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.DrawImage(thumbnail, picture);
         int left = picture.Right + Px(9);
-        var label = new Rectangle(left, bounds.Top + bounds.Height / 2 - Px(22), Math.Max(1, bounds.Right - left - Px(5)), Px(23));
+        int labelHeight = Px(23);
+        int textHeight = subtitle.Length == 0 ? labelHeight : labelHeight + Px(25);
+        var label = new Rectangle(left, bounds.Top + (bounds.Height - textHeight) / 2, Math.Max(1, bounds.Right - left - Px(5)), labelHeight);
         const TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
         TextRenderer.DrawText(g, title, Font, label, Checked ? UiTheme.Blue : UiTheme.Ink, flags);
-        label.Y += Px(25);
-        TextRenderer.DrawText(g, subtitle, Font, label, UiTheme.Muted, flags);
+        if (subtitle.Length > 0) {
+            label.Y += Px(25);
+            TextRenderer.DrawText(g, subtitle, Font, label, UiTheme.Muted, flags);
+        }
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(bounds, -Px(4), -Px(4)));
     }
 

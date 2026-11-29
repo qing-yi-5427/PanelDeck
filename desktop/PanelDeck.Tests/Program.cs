@@ -117,6 +117,15 @@ foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio" }) {
     Assert(style.IsSuccessStatusCode && style.Content.Headers.ContentType?.MediaType == "text/css" &&
         (await style.Content.ReadAsStringAsync()).Contains("data-theme=\"" + theme + "\""), "Local preview serves " + theme + " layout");
 }
+foreach (var theme in new[] { "teyvat", "express", "interknot" }) {
+    using var style = await client.GetAsync("/game-" + theme + ".css");
+    var artwork = "game-" + theme + "-art.webp";
+    Assert(style.IsSuccessStatusCode && style.Content.Headers.ContentType?.MediaType == "text/css" &&
+        (await style.Content.ReadAsStringAsync()).Contains(artwork), "Game theme references its bundled artwork: " + theme);
+    using var image = await client.GetAsync("/" + artwork);
+    Assert(image.IsSuccessStatusCode && image.Content.Headers.ContentType?.MediaType == "image/webp" &&
+        image.Content.Headers.ContentLength > 0, "Local preview serves artwork: " + artwork);
+}
 Assert((await client.GetAsync("/api/phone/snapshot")).StatusCode == System.Net.HttpStatusCode.Unauthorized, "Snapshot requires token");
 Assert((await client.PostAsync("/api/phone/hold", null)).StatusCode == System.Net.HttpStatusCode.Unauthorized, "Control requires token");
 Assert((await client.PostAsync("/api/phone/theme", null)).StatusCode == System.Net.HttpStatusCode.Unauthorized, "Theme changes require pairing token");

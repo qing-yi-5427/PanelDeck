@@ -115,9 +115,16 @@ public sealed class LanServer : IAsyncDisposable
         foreach (var (route, file, mime) in new[] { ("/", "index.html", "text/html"), ("/panel.js", "panel.js", "text/javascript"), ("/panel.css", "panel.css", "text/css"), ("/network.css", "network.css", "text/css") }) {
             server.MapGet(route, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), mime));
         }
-        foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio" }) {
+        foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio", "genshin", "starrail", "zzz" }) {
             var file = "layout-" + theme + ".css";
             server.MapGet("/" + file, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), "text/css"));
+        }
+        foreach (var file in new[] {
+            "game-teyvat.css", "game-express.css", "game-interknot.css",
+            "game-teyvat-art.webp", "game-interknot-art.webp", "game-express-art.webp"
+        }) {
+            var mime = file.EndsWith(".css", StringComparison.Ordinal) ? "text/css" : "image/webp";
+            server.MapGet("/" + file, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), mime));
         }
     }
     public Task Start() => server.StartAsync(stopped.Token);

@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.Spinner;
@@ -53,6 +54,13 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             output = new File(activity.getExternalFilesDir(null), "theme-ui-tests");
             if (!output.exists() && !output.mkdirs()) throw new AssertionError("Cannot create test output");
             await(() -> onMain(() -> dialog() != null && dialog().isShowing()), 8000, "Settings opens");
+            WebView panel = onMain(() -> (WebView) field("panel"));
+            // The picker can also open in URL mode on an unpaired emulator.
+            // Load the bundled panel for this test without changing any saved settings.
+            onMain(() -> {
+                if (!PanelTheme.isLocalUrl(panel.getUrl())) panel.loadUrl(PanelTheme.url(originalTheme));
+                return null;
+            });
             await(() -> onMain(() -> (boolean) field("desktopPageReady")), 8000, "Local panel ready");
             Spinner picker = onMain(() -> find(dialog().getWindow().getDecorView(), Spinner.class, null));
             require(picker != null, "Theme picker exists");
@@ -64,7 +72,13 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 onMain(() -> { picker.setSelection(position); return null; });
                 await(() -> onMain(() -> PanelTheme.IDS[position].equals(field("activeTheme"))), 2000, "Theme selection applies");
                 waitForIdleSync();
-                SystemClock.sleep(80);
+                AtomicReference<String> renderedTheme = new AtomicReference<>();
+                onMain(() -> {
+                    panel.evaluateJavascript("document.body.dataset.theme", renderedTheme::set);
+                    return null;
+                });
+                await(() -> org.json.JSONObject.quote(PanelTheme.IDS[position]).equals(renderedTheme.get()),
+                        2000, "WebView renders " + PanelTheme.IDS[position]);
                 onMain(() -> {
                     TextView selected = (TextView) picker.getSelectedView();
                     checkText(selected, "Selected theme " + position);
@@ -91,15 +105,20 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 View root = dialog().getWindow().getDecorView();
                 require(root.getWidth() <= activity.getResources().getDisplayMetrics().widthPixels, "Landscape dialog fits width");
                 require(root.getHeight() <= activity.getResources().getDisplayMetrics().heightPixels, "Landscape dialog fits height");
-                require(root.findViewWithTag("control-eyebrow").getVisibility() == View.GONE, "Short screen header is compact");
+                android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+                int expectedVisibility = metrics.heightPixels / metrics.density < 480 ? View.GONE : View.VISIBLE;
+                require(root.findViewWithTag("control-eyebrow").getVisibility() == expectedVisibility,
+                        "Landscape header matches the available height");
                 return null;
             });
             screenshot("settings-landscape.png");
             onMain(() -> { dialog().dismiss(); return null; });
+            await(() -> onMain(() -> dialog() == null), 2000, "Settings dismissal completes");
             require(onMain(() -> originalTheme.equals(field("activeTheme"))), "Cancel restores saved theme");
-            onMain(() -> { activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); invoke("showControlPanel"); return null; });
+            onMain(() -> { activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT); return null; });
             await(() -> onMain(() -> activity.getResources().getDisplayMetrics().heightPixels > activity.getResources().getDisplayMetrics().widthPixels), 5000, "Portrait restored");
-            SystemClock.sleep(1300);
+            onMain(() -> { invoke("showControlPanel"); return null; });
+            await(() -> onMain(() -> dialog() != null && dialog().isShowing()), 2000, "Settings reopen in portrait");
             onMain(() -> { Spinner reopened = find(dialog().getWindow().getDecorView(), Spinner.class, null); reopened.performClick(); return null; });
             SystemClock.sleep(800);
             screenshot("theme-choices.png");

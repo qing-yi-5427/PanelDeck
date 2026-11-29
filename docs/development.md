@@ -40,7 +40,7 @@ node desktop/render-panel.cjs
 node desktop/test-panel-preview.cjs
 ```
 
-原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前九主题渲染产物位于 `artifacts/theme-layout/`，均为明确标注的示例数据。
+原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前十五主题渲染产物位于 `artifacts/theme-layout/`，均为明确标注的示例数据。
 
 普通测试不会安装运行时、配置防火墙或请求 UAC。真机测试使用独立夹具与临时 ADB 转发，仅用于测试，不属于产品的日常连接方式。
 

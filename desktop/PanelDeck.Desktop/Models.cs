@@ -43,7 +43,13 @@ public static class PanelThemes
         new("editorial", "纸页 · 数据周刊", "暖纸色与章节排版，支持横竖屏重排。"),
         new("ambient", "静夜 · 桌面时钟", "深色背景、大时钟与紧凑读数，支持横竖屏重排。"),
         new("telemetry", "遥测 · 性能座舱", "全宽 CPU / GPU 数据轨道，支持横竖屏重排。"),
-        new("studio", "拼贴 · 硬件工作室", "GPU 主卡与非对称信息块，支持横竖屏重排。")
+        new("studio", "拼贴 · 硬件工作室", "GPU 主卡与非对称信息块，支持横竖屏重排。"),
+        new("genshin", "风起 · 元素罗盘", "金色描边与元素刻度，罗盘式时钟，CPU / GPU 命座对称排列，支持横竖屏重排。"),
+        new("starrail", "光锥 · 银河时刻", "深空星轨与列车车厢，CPU / GPU 沿轨道逐节展开，支持横竖屏重排。"),
+        new("zzz", "街区 · 荧光终端", "黑白高对比街区终端，荧光青柠细线与分段读数，支持横竖屏重排。"),
+        new("teyvat", "圣遗物 · 千岩词条", "以勋绩之花作物品图标，CPU 与 GPU 占用率作主词条，温度、风扇与频率分行显示。"),
+        new("express", "星穹铁道", "六块碎片分别显示 GPU 占用率、温度、风扇转速、频率、功耗和显存占用率，对应读数有效时节点点亮。"),
+        new("interknot", "六分街 · 深夜频道", "奶油色 CRT 和荧光帧率读数，显示连接状态与帧时间。")
     ];
     public static bool IsKnown(string? id) => All.Any(theme => theme.Id == id);
     public static string PreviewPath(string? theme = null, bool landscape = false) =>

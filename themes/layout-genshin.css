@@ -1,0 +1,196 @@
+/* Teyvat gilt: night-teal ink, warm gold hairlines, an astrolabe ring around
+   each utilization reading, and CPU / GPU as mirrored constellation cards. */
+body[data-theme="genshin"]{
+  --bg:#0d1f27;--surface:#173039;--text:#fdf7e9;--muted:#b0c0bb;--line:rgba(236,211,155,.3);--track:#23404a;
+  --cpu:#93e0ca;--gpu:#c9b2f7;--gold:#ecd39b;--serif:"Noto Serif SC","Noto Serif","Source Han Serif SC",Georgia,"Times New Roman",serif;
+  --radius:16px;--gap:22px;--inset:28px;--fps-surface:rgba(236,211,155,.05);
+  color-scheme:dark;font-family:"Segoe UI","Roboto",Arial,sans-serif;
+}
+body[data-theme="genshin"] #panel{
+  display:grid;padding:40px 46px;gap:22px;
+  grid-template-rows:46px 566px minmax(0,1fr) 190px 232px var(--footer-height);
+  background:
+    radial-gradient(1100px 760px at 50% -260px,rgba(236,211,155,.26),transparent 64%),
+    radial-gradient(1000px 700px at -6% 112%,rgba(147,224,202,.1),transparent 68%),
+    radial-gradient(900px 680px at 104% 108%,rgba(201,178,247,.09),transparent 68%),
+    linear-gradient(180deg,#102730,#0c1c23 58%,#0a171d),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 6px);
+}
+body[data-theme="genshin"] .connection{grid-row:1;height:46px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:24px;letter-spacing:2.5px;color:var(--muted)}
+body[data-theme="genshin"] .connection #phone{color:var(--gold);letter-spacing:3px}
+body[data-theme="genshin"] header{grid-row:2;position:relative;display:flex;flex-direction:column;align-items:center;padding:4px 0 0;border:0;background-image:
+  radial-gradient(ellipse 528px 232px at 50% 164px,transparent 0 524px,rgba(236,211,155,.32) 525px,transparent 528px),
+  radial-gradient(ellipse 580px 258px at 50% 164px,transparent 0 576px,rgba(236,211,155,.13) 577px,transparent 580px)}
+body[data-theme="genshin"] .eyebrow{display:flex;align-items:center;gap:18px;margin:0;font-size:30px;font-weight:500;letter-spacing:9px;color:var(--text)}
+body[data-theme="genshin"] .eyebrow:before,body[data-theme="genshin"] .eyebrow:after{content:"";width:56px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+body[data-theme="genshin"] .eyebrow:after{background:linear-gradient(90deg,var(--gold),transparent)}
+body[data-theme="genshin"] .eyebrow span{font-size:22px;letter-spacing:5px;color:var(--gold);margin:0}
+body[data-theme="genshin"] .time-row{position:relative;display:flex;flex-direction:column;align-items:center;gap:0;margin-top:10px}
+body[data-theme="genshin"] .time-row:before{content:"";width:520px;height:1px;margin-bottom:16px;background:linear-gradient(90deg,transparent,rgba(236,211,155,.75) 16%,rgba(236,211,155,.75) 84%,transparent)}
+body[data-theme="genshin"] .time-row:after{content:"";position:absolute;left:50%;top:0;width:8px;height:8px;background:var(--gold);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 14px rgba(236,211,155,.85)}
+body[data-theme="genshin"] #clock{font-family:var(--serif);font-size:204px;font-weight:400;letter-spacing:-1px;line-height:1;color:#fcf6e6;text-shadow:0 0 46px rgba(236,211,155,.24)}
+body[data-theme="genshin"] #clock span{font-size:.33em;letter-spacing:0;color:var(--gold);margin-left:10px;vertical-align:.26em}
+body[data-theme="genshin"] .date{padding:10px 0 0;text-align:center;line-height:1.55}
+body[data-theme="genshin"] .date b{color:var(--gold);font-size:26px;font-weight:500;letter-spacing:8px}
+body[data-theme="genshin"] .date b:before,body[data-theme="genshin"] .date b:after{content:"◆";font-size:11px;color:rgba(236,211,155,.55);vertical-align:3px}
+body[data-theme="genshin"] .date b:before{margin-right:16px}
+body[data-theme="genshin"] .date b:after{margin-left:16px}
+body[data-theme="genshin"] .date div{font-size:24px;letter-spacing:3px;color:var(--muted)}
+/* Secondary reading: a shallow gilt band with a small jewel on its rule. */
+body[data-theme="genshin"] .fps-strip{position:relative;width:100%;height:132px;margin:auto 0 0;padding:12px 26px;gap:2px 26px;border:1px solid var(--line);border-radius:3px;background:linear-gradient(90deg,rgba(236,211,155,.07),rgba(236,211,155,.012));box-shadow:inset 0 0 30px rgba(236,211,155,.05)}
+body[data-theme="genshin"] .fps-strip:before{content:"";position:absolute;left:50%;top:-4px;width:7px;height:7px;background:var(--gold);transform:translateX(-50%) rotate(45deg)}
+body[data-theme="genshin"] .fps-value .net-label{font-size:24px;letter-spacing:1.5px;color:var(--gold)}
+body[data-theme="genshin"] .fps-value strong{font-size:66px;font-weight:500;color:var(--text)}
+body[data-theme="genshin"] .fps-value small{font-size:23px;color:var(--muted)}
+body[data-theme="genshin"] .fps-detail-label{font-size:20px;letter-spacing:2px;color:var(--muted)}
+body[data-theme="genshin"] .fps-detail strong{font-size:38px;font-weight:500}
+body[data-theme="genshin"] .fps-detail small{font-size:18px}
+body[data-theme="genshin"] #fps-source{font-size:18px;letter-spacing:1px;color:rgba(168,184,178,.8)}
+/* Mirrored constellation cards. */
+body[data-theme="genshin"] .processors{grid-row:3;gap:26px;min-height:0}
+body[data-theme="genshin"] .processor{position:relative;display:grid;grid-template-rows:108px 86px 300px repeat(3,minmax(0,1fr));padding:8px 26px 18px;border:1px solid rgba(236,211,155,.4);border-radius:16px;background:linear-gradient(180deg,rgba(236,211,155,.11),rgba(24,45,54,.6) 42%,rgba(15,30,37,.66));box-shadow:0 24px 60px rgba(0,0,0,.32),inset 0 0 80px rgba(236,211,155,.05)}
+body[data-theme="genshin"] .processor:before,body[data-theme="genshin"] .processor:after{content:"";position:absolute;width:52px;height:52px;opacity:.75;pointer-events:none}
+body[data-theme="genshin"] .processor:before{top:9px;left:9px;border-top:2px solid rgba(236,211,155,.55);border-left:2px solid rgba(236,211,155,.55);border-top-left-radius:12px}
+body[data-theme="genshin"] .processor:after{bottom:9px;right:9px;border-bottom:2px solid rgba(236,211,155,.55);border-right:2px solid rgba(236,211,155,.55);border-bottom-right-radius:12px}
+body[data-theme="genshin"] .processor-head{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0}
+body[data-theme="genshin"] .processor-head b{font-size:45px;font-weight:500;letter-spacing:7px;color:var(--accent)}
+body[data-theme="genshin"] .processor-head b:before{content:"";display:inline-block;width:8px;height:8px;margin-right:18px;background:var(--accent);transform:rotate(45deg);vertical-align:6px;box-shadow:0 0 14px var(--accent)}
+body[data-theme="genshin"] .processor-head span{font-size:20px;letter-spacing:6px;color:var(--muted)}
+body[data-theme="genshin"] .processor-head:after{content:"";width:72px;height:2px;margin-top:2px;background:linear-gradient(90deg,transparent,rgba(236,211,155,.65),transparent)}
+body[data-theme="genshin"] .model{display:-webkit-box;padding:0 6px;color:var(--muted);font-size:24px;line-height:1.45;letter-spacing:.6px;text-align:center;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body[data-theme="genshin"] .util{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0;border:0}
+body[data-theme="genshin"] .util:before{content:"";position:absolute;left:50%;top:50%;width:430px;height:430px;margin:-215px 0 0 -215px;border-radius:50%;background:radial-gradient(circle,rgba(236,211,155,.09),transparent 62%);pointer-events:none}
+body[data-theme="genshin"] .util label{font-family:var(--serif);font-size:26px;letter-spacing:6px;color:var(--gold)}
+body[data-theme="genshin"] .util-row{display:flex;align-items:center;justify-content:center;gap:22px;margin:0;min-width:0}
+body[data-theme="genshin"] .util .reading{display:flex;align-items:baseline;justify-content:flex-start;gap:6px;flex:0 0 auto;width:auto;height:auto;min-width:0}
+body[data-theme="genshin"] .util .reading strong{font-size:152px;font-weight:500;line-height:1.05;letter-spacing:-7px;color:var(--text);font-variant-numeric:tabular-nums}
+body[data-theme="genshin"] .util .reading small{font-size:43px;line-height:1.05;color:var(--muted)}
+body[data-theme="genshin"] .ring{width:164px;height:164px;flex:0 0 auto;background:conic-gradient(from -90deg,var(--accent) calc(var(--value,0)*1%),rgba(255,255,255,.055) 0);box-shadow:0 0 0 1px rgba(236,211,155,.55),0 0 40px rgba(236,211,155,.07)}
+body[data-theme="genshin"] .ring:before{content:"";position:absolute;inset:-10px;border-radius:50%;background:repeating-conic-gradient(from 0deg,rgba(236,211,155,.7) 0 .7deg,transparent .7deg 12deg);-webkit-mask:radial-gradient(circle,transparent 0 85px,#000 86px 91px,transparent 92px);mask:radial-gradient(circle,transparent 0 85px,#000 86px 91px,transparent 92px)}
+body[data-theme="genshin"] .ring:after{inset:11px;background:radial-gradient(circle at 50% 36%,#1a3039,#0b1920 74%);border:1px solid rgba(236,211,155,.34)}
+body[data-theme="genshin"] .stat{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:14px;margin:0 4px;border-bottom:1px solid rgba(236,211,155,.16);min-height:0}
+body[data-theme="genshin"] .stat:last-child{border-bottom:0}
+body[data-theme="genshin"] .stat label{font-size:26px;letter-spacing:1.5px;color:var(--muted);line-height:1.3}
+body[data-theme="genshin"] .stat label:before{content:"";display:inline-block;width:6px;height:6px;margin-right:13px;background:rgba(236,211,155,.6);transform:rotate(45deg);vertical-align:3px}
+body[data-theme="genshin"] .stat .reading{height:auto;flex:0 0 auto;gap:7px;width:auto;justify-content:flex-end}
+body[data-theme="genshin"] .stat .reading strong{font-size:68px;font-weight:500;letter-spacing:-2px;color:var(--text)}
+body[data-theme="genshin"] .stat .reading small{font-size:27px;color:var(--muted)}
+/* Power and memory: shallow gilt tablets with diamond accents. */
+body[data-theme="genshin"] .power{grid-row:4;height:auto;gap:26px}
+body[data-theme="genshin"] .power-cell{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 28px;border:1px solid rgba(236,211,155,.3);border-radius:12px;background:linear-gradient(135deg,rgba(236,211,155,.11),rgba(255,255,255,.012) 58%);overflow:hidden}
+body[data-theme="genshin"] .power-cell:before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;background:linear-gradient(180deg,transparent,var(--accent),transparent)}
+body[data-theme="genshin"] .power-cell:after{content:"";position:absolute;right:26px;top:-46px;width:112px;height:112px;border:1px solid rgba(236,211,155,.16);transform:rotate(45deg)}
+body[data-theme="genshin"] .power-cell label{font-family:var(--serif);font-size:24px;letter-spacing:1.5px;line-height:1.35;white-space:nowrap;color:var(--accent)}
+body[data-theme="genshin"] .power-cell .reading{width:auto;height:auto;margin:0;gap:8px;justify-content:flex-end;flex:0 0 auto}
+body[data-theme="genshin"] .power-cell .reading strong{font-size:90px;font-weight:500;letter-spacing:-4px;font-variant-numeric:tabular-nums}
+body[data-theme="genshin"] .power-cell .reading small{font-size:31px;color:var(--muted)}
+body[data-theme="genshin"] .memory{grid-row:5;height:auto;gap:26px}
+body[data-theme="genshin"] .memory-cell{padding:22px 28px;border:1px solid rgba(236,211,155,.26);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.16))}
+body[data-theme="genshin"] .memory-head{min-height:40px}
+body[data-theme="genshin"] .memory-head label{font-family:var(--serif);font-size:27px;letter-spacing:6px;color:var(--text)}
+body[data-theme="genshin"] .memory-head b{font-size:30px;font-weight:500;color:var(--gold);letter-spacing:2px}
+body[data-theme="genshin"] .used.reading{height:auto;margin:10px 0 18px;gap:8px}
+body[data-theme="genshin"] .used.reading strong{font-size:78px;font-weight:500;letter-spacing:-4px;font-variant-numeric:tabular-nums}
+body[data-theme="genshin"] .used.reading small{font-size:29px;color:var(--muted)}
+body[data-theme="genshin"] .track{height:12px;border:1px solid rgba(236,211,155,.26);border-radius:2px;background:rgba(255,255,255,.045);background-image:repeating-linear-gradient(90deg,rgba(236,211,155,.12) 0 1px,transparent 1px 10%)}
+body[data-theme="genshin"] .track i{position:relative;background:linear-gradient(90deg,rgba(236,211,155,.4),var(--accent));background-image:repeating-linear-gradient(90deg,transparent 0 20px,rgba(8,18,24,.6) 20px 22px),linear-gradient(90deg,rgba(236,211,155,.4),var(--accent));border-radius:0}
+body[data-theme="genshin"] .track i:after{content:"";position:absolute;right:-5px;top:50%;width:9px;height:9px;background:var(--gold);transform:translateY(-50%) rotate(45deg);box-shadow:0 0 10px rgba(236,211,155,.8)}
+body[data-theme="genshin"] footer{grid-row:6}
+body[data-theme="genshin"] .net-strip{border-top:1px solid var(--line);padding-top:14px}
+body[data-theme="genshin"] .net-label{font-size:22px;letter-spacing:2px;color:var(--gold)}
+body[data-theme="genshin"] .net-cell{gap:16px}
+body[data-theme="genshin"] .net-cell .reading strong{font-size:54px;font-weight:500;letter-spacing:-1px}
+body[data-theme="genshin"] .net-cell .reading small{font-size:23px}
+body[data-theme="genshin"] .footer-status{font-size:22px;letter-spacing:1px}
+body[data-theme="genshin"].stale .reading strong{color:var(--muted)}
+/* Compact portrait: shorter clock band and tighter cards. */
+body[data-theme="genshin"].compact #panel{padding:32px 38px;gap:18px;grid-template-rows:44px 500px minmax(0,1fr) 172px 208px var(--footer-height)}
+body[data-theme="genshin"].compact .eyebrow{font-size:27px;letter-spacing:7px}
+body[data-theme="genshin"].compact .eyebrow span{font-size:20px}
+body[data-theme="genshin"].compact #clock{font-size:178px}
+body[data-theme="genshin"].compact .time-row:before{width:440px}
+body[data-theme="genshin"].compact .fps-strip{height:118px;padding:10px 22px}
+body[data-theme="genshin"].compact .fps-value strong{font-size:58px}
+body[data-theme="genshin"].compact .fps-detail strong{font-size:34px}
+body[data-theme="genshin"].compact .processor{grid-template-rows:96px 78px 252px repeat(3,minmax(0,1fr));padding:6px 22px 16px}
+body[data-theme="genshin"].compact .processor-head b{font-size:41px}
+body[data-theme="genshin"].compact .model{font-size:22px}
+body[data-theme="genshin"].compact .util:before{width:380px;height:380px;margin:-190px 0 0 -190px}
+body[data-theme="genshin"].compact .util .reading strong{font-size:132px}
+body[data-theme="genshin"].compact .util .reading small{font-size:37px}
+body[data-theme="genshin"].compact .ring{width:140px;height:140px}
+body[data-theme="genshin"].compact .ring:before{-webkit-mask:radial-gradient(circle,transparent 0 73px,#000 74px 79px,transparent 80px);mask:radial-gradient(circle,transparent 0 73px,#000 74px 79px,transparent 80px)}
+body[data-theme="genshin"].compact .stat .reading strong{font-size:58px}
+body[data-theme="genshin"].compact .stat .reading small{font-size:24px}
+body[data-theme="genshin"].compact .power-cell .reading strong{font-size:78px}
+body[data-theme="genshin"].compact .used.reading strong{font-size:68px}
+/* Landscape: a gilt time rail on the left, two wide cards beside it. */
+body[data-theme="genshin"].landscape #panel{
+  grid-template-columns:640px minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:38px minmax(0,1fr) 168px var(--footer-height);
+  gap:18px 24px;padding:30px 38px;
+}
+body[data-theme="genshin"].landscape .connection{grid-column:1/4;grid-row:1;height:auto;font-size:22px}
+body[data-theme="genshin"].landscape header{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;align-items:center;padding:10px 28px 0 0;border-right:1px solid var(--line);background-image:
+  radial-gradient(ellipse 300px 190px at 50% 310px,transparent 0 297px,rgba(236,211,155,.34) 298px,transparent 300px),
+  radial-gradient(ellipse 334px 210px at 50% 310px,transparent 0 331px,rgba(236,211,155,.14) 332px,transparent 334px)}
+body[data-theme="genshin"].landscape .eyebrow{font-size:28px;letter-spacing:6px;gap:12px}
+body[data-theme="genshin"].landscape .eyebrow:before,body[data-theme="genshin"].landscape .eyebrow:after{width:32px}
+body[data-theme="genshin"].landscape .eyebrow span{display:block;margin:9px 0 0;font-size:18px;letter-spacing:4px}
+body[data-theme="genshin"].landscape .time-row{margin-top:auto;margin-bottom:auto}
+body[data-theme="genshin"].landscape .time-row:before{width:410px;margin-bottom:14px}
+body[data-theme="genshin"].landscape #clock{font-size:152px;letter-spacing:-2px}
+body[data-theme="genshin"].landscape #clock span{font-size:.35em}
+body[data-theme="genshin"].landscape .date b{font-size:24px;letter-spacing:5px}
+body[data-theme="genshin"].landscape .date div{font-size:21px}
+body[data-theme="genshin"].landscape .fps-strip{width:100%;height:184px;margin:0;padding:12px 20px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 20px;gap:4px}
+body[data-theme="genshin"].landscape .fps-value{grid-column:1;grid-row:1;flex-direction:row;align-items:baseline;justify-content:flex-start;gap:14px}
+body[data-theme="genshin"].landscape .fps-value strong{font-size:50px}
+body[data-theme="genshin"].landscape .fps-value small{font-size:20px}
+body[data-theme="genshin"].landscape .fps-details{grid-column:1;grid-row:2;gap:18px}
+body[data-theme="genshin"].landscape .fps-detail-label{font-size:17px}
+body[data-theme="genshin"].landscape .fps-detail strong{font-size:30px}
+body[data-theme="genshin"].landscape .fps-detail small{font-size:16px}
+body[data-theme="genshin"].landscape #fps-source{grid-column:1;grid-row:3;font-size:15px}
+body[data-theme="genshin"].landscape .processors{display:contents}
+body[data-theme="genshin"].landscape .processor{grid-column:2/4;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:92px 72px minmax(0,1fr) 124px;padding:8px 28px 16px;column-gap:24px}
+body[data-theme="genshin"].landscape .processor.cpu{grid-column:2;grid-row:2}
+body[data-theme="genshin"].landscape .processor.gpu{grid-column:3;grid-row:2}
+body[data-theme="genshin"].landscape .processor-head{grid-column:1/4;grid-row:1;flex-direction:row;align-items:baseline;justify-content:center;gap:18px;padding-top:4px}
+body[data-theme="genshin"].landscape .processor-head b{font-size:38px;letter-spacing:5px}
+body[data-theme="genshin"].landscape .processor-head span{font-size:17px;letter-spacing:4px}
+body[data-theme="genshin"].landscape .model{grid-column:1/4;grid-row:2;font-size:21px;padding:6px 20px 0}
+body[data-theme="genshin"].landscape .util{grid-column:1/4;grid-row:3;justify-content:center;gap:8px}
+body[data-theme="genshin"].landscape .util:before{width:360px;height:360px;margin:-180px 0 0 -180px}
+body[data-theme="genshin"].landscape .util .reading strong{font-size:130px}
+body[data-theme="genshin"].landscape .util .reading small{font-size:37px}
+body[data-theme="genshin"].landscape .ring{width:140px;height:140px}
+body[data-theme="genshin"].landscape .ring:before{-webkit-mask:radial-gradient(circle,transparent 0 73px,#000 74px 79px,transparent 80px);mask:radial-gradient(circle,transparent 0 73px,#000 74px 79px,transparent 80px)}
+body[data-theme="genshin"].landscape .stat{grid-row:4;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;margin:0;padding:12px 0 0;border-bottom:0;border-left:1px solid rgba(236,211,155,.16)}
+body[data-theme="genshin"].landscape .stat:nth-child(4){grid-column:1;padding-left:0;border-left:0}
+body[data-theme="genshin"].landscape .stat:nth-child(5){grid-column:2;padding-left:18px}
+body[data-theme="genshin"].landscape .stat:nth-child(6){grid-column:3;padding-left:18px}
+body[data-theme="genshin"].landscape .stat label{font-size:21px;letter-spacing:1.5px}
+body[data-theme="genshin"].landscape .stat .reading{justify-content:flex-start}
+body[data-theme="genshin"].landscape .stat .reading strong{font-size:52px}
+body[data-theme="genshin"].landscape .stat .reading small{font-size:21px}
+body[data-theme="genshin"].landscape .power{grid-column:2;grid-row:3;gap:24px}
+body[data-theme="genshin"].landscape .power-cell{flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:14px 22px}
+body[data-theme="genshin"].landscape .power-cell label{font-size:22px;letter-spacing:1.5px}
+body[data-theme="genshin"].landscape .power-cell .reading strong{font-size:64px}
+body[data-theme="genshin"].landscape .power-cell .reading small{font-size:23px}
+body[data-theme="genshin"].landscape .memory{grid-column:3;grid-row:3;gap:24px}
+body[data-theme="genshin"].landscape .memory-cell{padding:14px 22px}
+body[data-theme="genshin"].landscape .memory-head{min-height:28px}
+body[data-theme="genshin"].landscape .memory-head label{font-size:21px;letter-spacing:3px}
+body[data-theme="genshin"].landscape .memory-head b{font-size:24px}
+body[data-theme="genshin"].landscape .used.reading{margin:6px 0 10px}
+body[data-theme="genshin"].landscape .used.reading strong{font-size:54px}
+body[data-theme="genshin"].landscape .used.reading small{font-size:23px}
+body[data-theme="genshin"].landscape .track{height:8px}
+body[data-theme="genshin"].landscape footer{grid-column:1/4;grid-row:4}
+body[data-theme="genshin"].landscape .net-strip{padding-top:6px}
+body[data-theme="genshin"].landscape .net-cell .reading strong{font-size:38px}
+body[data-theme="genshin"].landscape .net-cell .reading small{font-size:18px}
+body[data-theme="genshin"].landscape .net-label{font-size:18px}
+body[data-theme="genshin"].landscape .footer-status{font-size:18px}

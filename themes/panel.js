@@ -1,7 +1,7 @@
 (() => {
   const panel = document.getElementById('panel');
-  const themes = ['classic', 'material', 'winui', 'flutter', 'glass', 'editorial', 'ambient', 'telemetry', 'studio'];
-  const layoutThemes = ['editorial', 'ambient', 'telemetry', 'studio'];
+  const themes = ['classic', 'material', 'winui', 'flutter', 'glass', 'editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
+  const layoutThemes = ['editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
   const fit = () => {
     // A fixed origin avoids the unscaled canvas affecting percentage centering.
     // visualViewport also covers a WebView with page zoom or a resized keyboard.
@@ -77,6 +77,7 @@
       el('cpu-fan-label').textContent = 'FAN 1';
       for (const node of document.querySelectorAll('[data-key]')) {
         const metric = data.metrics[node.dataset.key];
+        node.dataset.available = String(Number.isFinite(metric?.value));
         if (node.dataset.format === 'rate') {
           const [value,unit] = formatRate(metric?.value);
           node.textContent = value; el(node.dataset.unit).textContent = unit;

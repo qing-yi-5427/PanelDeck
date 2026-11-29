@@ -8,14 +8,14 @@
 
 ## 手机主题
 
-九套主题使用同一组实时读数。纸页、静夜、遥测和拼贴支持横屏重排。下面是 Android 模拟器中的应用截图，使用示例数据。
+十五套主题使用同一组实时读数。十套独立布局支持横屏重排，其余五套横屏等比居中。以下预览均使用示例数据，六套游戏主题为浏览器渲染，其余为 Android 模拟器截图。[查看六套游戏主题的横竖屏预览](docs/game-themes.html)
 
 | 经典 · 仪表盘 | 静夜 · 桌面时钟 | 拼贴 · 硬件工作室 |
 | :---: | :---: | :---: |
 | <img src="docs/images/phone-classic.webp" width="178" alt="经典主题"> | <img src="docs/images/phone-ambient.webp" width="178" alt="静夜主题"> | <img src="docs/images/phone-studio.webp" width="178" alt="拼贴主题"> |
 
 <details>
-<summary>展开另外六套主题</summary>
+<summary>展开另外十二套主题</summary>
 
 | Material · 安卓 | WinUI · 微软 | Flutter · 清新卡片 |
 | :---: | :---: | :---: |
@@ -24,6 +24,14 @@
 | macOS · 玻璃质感 | 纸页 · 数据周刊 | 遥测 · 性能座舱 |
 | :---: | :---: | :---: |
 | <img src="docs/images/phone-glass.webp" width="178" alt="玻璃主题"> | <img src="docs/images/phone-editorial.webp" width="178" alt="纸页主题"> | <img src="docs/images/phone-telemetry.webp" width="178" alt="遥测主题"> |
+
+| 风起 · 元素罗盘 | 光锥 · 银河时刻 | 街区 · 荧光终端 |
+| :---: | :---: | :---: |
+| <img src="docs/images/game-genshin-portrait.webp" width="178" alt="风起主题"> | <img src="docs/images/game-starrail-portrait.webp" width="178" alt="光锥主题"> | <img src="docs/images/game-zzz-portrait.webp" width="178" alt="街区主题"> |
+
+| 圣遗物 · 千岩词条 | 星穹铁道 | 六分街 · 深夜频道 |
+| :---: | :---: | :---: |
+| <img src="docs/images/game-teyvat-portrait.webp" width="178" alt="千岩词条主题"> | <img src="docs/images/game-express-portrait.webp" width="178" alt="星穹铁道主题"> | <img src="docs/images/game-interknot-portrait.webp" width="178" alt="深夜频道主题"> |
 
 </details>
 
@@ -35,7 +43,7 @@
 
 **PC 2.9.5 · 主题选择**
 
-![标题栏选中「设置与配对」，面板外观分区列出九张主题预览卡片](docs/images/desktop-themes-2.9.5.webp)
+![标题栏选中「设置与配对」，面板外观分区展示该版本的主题预览卡片](docs/images/desktop-themes-2.9.5.webp)
 
 - **看硬件和游戏帧率。** 查看 CPU、GPU、内存、显存、功耗、温度、风扇及网速。帧率采集跟随前台全屏游戏，提供显示 FPS、平均帧时间与滚动 30 秒 1% Low。硬件未提供的读数显示为 `—`。
 - **让手机跟着电脑亮灭。** 默认随电脑开关机和睡眠。也可跟随 Windows 报告的显示器状态，在收到点亮通知后延迟 0–60 秒再亮屏。
