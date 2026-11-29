@@ -1,0 +1,9 @@
+{
+  "id": "pd-interknot",
+  "name": "六分街 · 深夜频道（主题包）",
+  "description": "奶油色 CRT 和荧光帧率读数，显示连接状态与帧时间。",
+  "landscape": true,
+  "assets": [
+    "game-interknot-art.webp"
+  ]
+}

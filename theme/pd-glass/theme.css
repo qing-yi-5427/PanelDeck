@@ -1,0 +1,17 @@
+body[data-theme="pd-glass"] { --bg:#101b2e;--surface:#25384b;--text:#f5f9ff;--muted:#c2d0e3;--line:#ffffff30;--track:#ffffff20;--cpu:#b9dcff;--gpu:#ddc8ff;--radius:42px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Roboto",sans-serif }
+body[data-theme="pd-glass"] #panel { background:radial-gradient(ellipse at 3% 7%,#356279 0,transparent 49%),radial-gradient(ellipse at 100% 66%,#463856 0,transparent 55%),linear-gradient(160deg,#142c46,#101b2e) }
+body[data-theme="pd-glass"] header { border-color:transparent }
+body[data-theme="pd-glass"] .eyebrow span { letter-spacing:2px }
+body[data-theme="pd-glass"] .power-cell,
+body[data-theme="pd-glass"] .memory-cell,
+body[data-theme="pd-glass"] .processor { background:linear-gradient(145deg,#ffffff16,#ffffff08);border-color:#ffffff30;box-shadow:inset 0 2px 1px #ffffff28,0 12px 28px #07122325 }
+body[data-theme="pd-glass"] .power-cell:before { display:none }
+body[data-theme="pd-glass"] .processor-head { box-shadow:inset 0 -2px #ffffff14 }
+body[data-theme="pd-glass"] .processor-head b { font-weight:500 }
+body[data-theme="pd-glass"] #clock { font-weight:300;letter-spacing:-5px }
+body[data-theme="pd-glass"] .reading strong:where(:not(.fps-strip *)) { font-weight:500 }
+body[data-theme="pd-glass"] .ring:after { background:#2c3c52 }
+body[data-theme="pd-glass"] .stat { border-color:#ffffff20 }
+
+body[data-theme="pd-glass"] { --fps-surface:#ffffff16 }
+body[data-theme="pd-glass"] .fps-strip { box-shadow:inset 0 0 0 2px var(--line) }

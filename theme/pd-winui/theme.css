@@ -1,0 +1,16 @@
+body[data-theme="pd-winui"] { --bg:#e8edf4;--surface:#f9fbfe;--text:#192739;--muted:#4e6178;--line:#c6d0de;--track:#dbe3ed;--cpu:#075fc5;--gpu:#6655b6;--radius:15px;color-scheme:light;font-family:"Segoe UI Variable","Segoe UI","Roboto",sans-serif }
+body[data-theme="pd-winui"] #panel { background:linear-gradient(155deg,#edf3fb,#e3e9f2) }
+body[data-theme="pd-winui"] header { border-color:transparent }
+body[data-theme="pd-winui"] .eyebrow { letter-spacing:0;font-weight:600 }
+body[data-theme="pd-winui"] .power-cell,
+body[data-theme="pd-winui"] .memory-cell,
+body[data-theme="pd-winui"] .processor { box-shadow:0 4px 7px #132d4f08 }
+body[data-theme="pd-winui"] .processor-head { background:#f0f5fc;box-shadow:inset 0 -2px var(--line) }
+body[data-theme="pd-winui"] .processor-head b { font-size:48px }
+body[data-theme="pd-winui"] .power-cell:before { height:4px;width:75px }
+body[data-theme="pd-winui"] .ring:after { inset:9px }
+body[data-theme="pd-winui"] #clock,
+body[data-theme="pd-winui"] .util strong { font-weight:400 }
+
+body[data-theme="pd-winui"] { --fps-surface:var(--surface) }
+body[data-theme="pd-winui"] .fps-strip { box-shadow:inset 0 0 0 2px var(--line) }

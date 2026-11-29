@@ -1,0 +1,9 @@
+{
+  "id": "pd-teyvat",
+  "name": "圣遗物 · 千岩词条（主题包）",
+  "description": "以勋绩之花作物品图标，CPU 与 GPU 占用率作主词条，温度、风扇与频率分行显示。",
+  "landscape": true,
+  "assets": [
+    "game-teyvat-art.webp"
+  ]
+}

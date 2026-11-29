@@ -1,0 +1,4 @@
+body[data-theme="pd-classic"] #panel { background:radial-gradient(ellipse at 95% 0,rgba(255,178,71,.065),transparent 40%),var(--bg) }
+
+body[data-theme="pd-classic"] { --fps-surface:var(--surface) }
+body[data-theme="pd-classic"] .fps-strip { box-shadow:inset 0 0 0 2px var(--line) }

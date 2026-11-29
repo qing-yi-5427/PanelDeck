@@ -1,0 +1,9 @@
+{
+  "id": "pd-express",
+  "name": "星穹铁道（主题包）",
+  "description": "六块碎片分别显示 GPU 占用率、温度、风扇转速、频率、功耗和显存占用率，对应读数有效时节点点亮。",
+  "landscape": true,
+  "assets": [
+    "game-express-art.webp"
+  ]
+}

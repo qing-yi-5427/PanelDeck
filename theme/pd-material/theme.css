@@ -1,0 +1,13 @@
+body[data-theme="pd-material"] { --bg:#111510;--surface:#1d261c;--text:#edf3e5;--muted:#bdccb8;--line:#3b4935;--track:#3b4935;--cpu:#c2e99c;--gpu:#d1c3ff;--radius:58px;font-family:"Roboto","Segoe UI",sans-serif }
+body[data-theme="pd-material"] header { border-color:transparent }
+body[data-theme="pd-material"] .eyebrow { color:var(--cpu) }
+body[data-theme="pd-material"] .power-cell,
+body[data-theme="pd-material"] .memory-cell,
+body[data-theme="pd-material"] .processor { border-color:transparent }
+body[data-theme="pd-material"] .gpu { --surface:#282338;background:var(--surface) }
+body[data-theme="pd-material"] .processor-head b { background:var(--accent);color:#1d2519;border-radius:50px;box-shadow:0 0 0 10px var(--accent);font-size:45px }
+body[data-theme="pd-material"] .power-cell:before { display:none }
+body[data-theme="pd-material"] .util strong { font-weight:400 }
+body[data-theme="pd-material"] .stat { border-bottom-style:dashed }
+
+body[data-theme="pd-material"] { --fps-surface:var(--surface) }

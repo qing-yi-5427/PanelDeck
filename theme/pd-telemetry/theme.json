@@ -1,0 +1,7 @@
+{
+  "id": "pd-telemetry",
+  "name": "遥测 · 性能座舱（主题包）",
+  "description": "全宽 CPU / GPU 数据轨道，支持横竖屏重排。",
+  "landscape": true,
+  "assets": []
+}

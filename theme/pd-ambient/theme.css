@@ -1,0 +1,131 @@
+/* Night desk: a quiet clock above compact horizontal hardware bands. */
+body[data-theme="pd-ambient"]{--bg:#080e12;--surface:#0d151a;--text:#c4d1d1;--muted:#81999e;--line:#25343b;--track:#1d2d34;--cpu:#b9cbb8;--gpu:#96bfc9;--radius:0;--gap:30px;color-scheme:dark;font-family:"Roboto","Segoe UI",Arial,sans-serif}
+body[data-theme="pd-ambient"] #panel{padding:42px 54px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(500px,1fr) 172px 620px 228px var(--footer-height);gap:30px;background:var(--bg)}
+body[data-theme="pd-ambient"] .connection{height:auto;font-size:27px;color:var(--muted)}
+body[data-theme="pd-ambient"] header{padding:24px 0 48px;border:0;display:flex;flex-direction:column;justify-content:center;text-align:center}
+body[data-theme="pd-ambient"] .eyebrow{font-size:32px;letter-spacing:3px;color:var(--muted);font-weight:500;margin:0 0 56px}
+body[data-theme="pd-ambient"] .eyebrow span{font-size:23px;letter-spacing:5px;color:var(--muted);margin-left:20px}
+body[data-theme="pd-ambient"] .time-row{display:block}
+body[data-theme="pd-ambient"] #clock{font-size:306px;font-weight:300;letter-spacing:-13px;line-height:1.05;color:var(--text)}
+body[data-theme="pd-ambient"] #clock span{font-size:.25em;letter-spacing:-2px;margin-left:10px;color:var(--muted)}
+body[data-theme="pd-ambient"] .date{display:flex;align-items:baseline;justify-content:center;gap:30px;text-align:center;padding:0;margin-top:32px;line-height:1.4}
+body[data-theme="pd-ambient"] .date b{font-size:30px;font-weight:400;letter-spacing:5px;color:var(--cpu)}
+body[data-theme="pd-ambient"] .date div{font-size:29px;color:var(--muted)}
+body[data-theme="pd-ambient"] .power{height:auto;gap:40px;border-top:2px solid var(--line);padding-top:24px}
+body[data-theme="pd-ambient"] .power-cell{padding:0 8px;border:0;border-radius:0;background:transparent;display:flex;justify-content:space-between;align-items:center;gap:16px}
+body[data-theme="pd-ambient"] .power-cell:before{display:none}
+body[data-theme="pd-ambient"] .power-cell label{font-size:27px;letter-spacing:2px;max-width:136px;line-height:1.45;color:var(--muted)}
+body[data-theme="pd-ambient"] .reading{display:flex;align-items:baseline;justify-content:flex-start;gap:7px;min-height:0;height:auto;width:100%;margin:0;line-height:1.12}
+body[data-theme="pd-ambient"] .reading strong{font-size:66px;font-weight:400;line-height:1.12;letter-spacing:-2px}
+body[data-theme="pd-ambient"] .reading small{font-size:26px;line-height:1.12;font-weight:400;letter-spacing:0}
+body[data-theme="pd-ambient"] .power-cell .reading{width:auto;margin:0;height:auto}
+body[data-theme="pd-ambient"] .power-cell .reading strong{font-size:80px;letter-spacing:-3px;font-weight:300}
+body[data-theme="pd-ambient"] .power-cell .reading small{font-size:29px}
+body[data-theme="pd-ambient"] .processors{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:24px;min-height:0}
+body[data-theme="pd-ambient"] .processor{padding:22px 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:52px 64px minmax(0,1fr);column-gap:22px;border:0;border-radius:18px;background:var(--surface)}
+body[data-theme="pd-ambient"] .processor-head{grid-column:1/-1;padding:0;justify-content:flex-start;gap:20px}
+body[data-theme="pd-ambient"] .processor-head b{font-size:38px;letter-spacing:2px;font-weight:500;color:var(--accent)}
+body[data-theme="pd-ambient"] .processor-head span{font-size:22px;letter-spacing:3px;color:var(--muted)}
+body[data-theme="pd-ambient"] .model{grid-column:1/-1;padding:0;font-size:27px;line-height:1.2;-webkit-line-clamp:2;color:var(--muted)}
+body[data-theme="pd-ambient"] .util,body[data-theme="pd-ambient"] .stat{padding:14px 0 0;margin:0;border:0;display:flex;flex-direction:column;justify-content:center;gap:13px;min-width:0}
+body[data-theme="pd-ambient"] .util label,body[data-theme="pd-ambient"] .stat label{font-size:23px;line-height:1.25;letter-spacing:1px;color:var(--muted)}
+body[data-theme="pd-ambient"] .util-row{display:block;margin:0;width:100%}
+body[data-theme="pd-ambient"] .util .reading,body[data-theme="pd-ambient"] .stat .reading{height:auto;gap:7px}
+body[data-theme="pd-ambient"] .util .reading strong,body[data-theme="pd-ambient"] .stat .reading strong{font-size:65px;line-height:1.12;letter-spacing:-2px;font-weight:400}
+body[data-theme="pd-ambient"] .util .reading small{font-size:26px}
+body[data-theme="pd-ambient"] .ring{display:none}
+body[data-theme="pd-ambient"] .memory{height:auto;gap:48px;padding:20px 8px 0}
+body[data-theme="pd-ambient"] .memory-cell{padding:0;border:0;border-radius:0;background:transparent}
+body[data-theme="pd-ambient"] .memory-head{min-height:40px}
+body[data-theme="pd-ambient"] .memory-head label{font-size:28px;letter-spacing:3px;font-weight:400;color:var(--muted)}
+body[data-theme="pd-ambient"] .memory-head b{font-size:31px;font-weight:400;color:var(--accent)}
+body[data-theme="pd-ambient"] .used.reading{height:92px;margin:12px 0 13px}
+body[data-theme="pd-ambient"] .used.reading strong{font-size:78px;font-weight:300}
+body[data-theme="pd-ambient"] .used.reading small{font-size:28px}
+body[data-theme="pd-ambient"] .track{height:6px;border-radius:6px}
+body[data-theme="pd-ambient"] footer{height:auto;font-size:26px;color:var(--muted)}
+body[data-theme="pd-ambient"] footer #freshness{font-weight:400}
+body[data-theme="pd-ambient"].compact #panel{padding:34px 48px;gap:26px;grid-template-rows:48px minmax(460px,1fr) 160px 592px 218px var(--footer-height)}
+body[data-theme="pd-ambient"].compact header{padding:16px 0 32px}
+body[data-theme="pd-ambient"].compact .eyebrow{margin-bottom:38px}
+body[data-theme="pd-ambient"].compact #clock{font-size:292px}
+body[data-theme="pd-ambient"].compact .processor{grid-template-rows:48px 60px minmax(0,1fr);padding:20px 24px}
+body[data-theme="pd-ambient"].compact .model{font-size:26px}
+body[data-theme="pd-ambient"].compact .util{padding-top:14px;padding-bottom:0}
+/* Clock on the left; two horizontal hardware bands and a utility shelf on the right. */
+body[data-theme="pd-ambient"].landscape #panel{grid-template-columns:780px minmax(0,1fr) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) 172px var(--footer-height);gap:28px 36px;padding:40px 48px}
+body[data-theme="pd-ambient"].landscape .connection{grid-column:1/-1;grid-row:1;font-size:25px}
+body[data-theme="pd-ambient"].landscape header{grid-column:1;grid-row:2/4;min-height:0;padding:16px 25px 40px 0;border-right:2px solid var(--line);text-align:left}
+body[data-theme="pd-ambient"].landscape .eyebrow{font-size:32px;margin-bottom:62px;letter-spacing:2px}
+body[data-theme="pd-ambient"].landscape .eyebrow span{font-size:22px;letter-spacing:3px;margin-left:16px}
+body[data-theme="pd-ambient"].landscape #clock{font-size:245px;letter-spacing:-10px}
+body[data-theme="pd-ambient"].landscape #clock span{display:block;font-size:58px;letter-spacing:-1px;margin:24px 0 0}
+body[data-theme="pd-ambient"].landscape .date{display:block;text-align:left;margin-top:54px}
+body[data-theme="pd-ambient"].landscape .date b{font-size:29px;letter-spacing:4px}
+body[data-theme="pd-ambient"].landscape .date div{font-size:27px;margin-top:12px}
+body[data-theme="pd-ambient"].landscape .processors{grid-column:2/4;grid-row:2;gap:24px}
+body[data-theme="pd-ambient"].landscape .processor{padding:20px 22px;grid-template-rows:48px 58px minmax(0,1fr);column-gap:22px}
+body[data-theme="pd-ambient"].landscape .processor-head b{font-size:36px}
+body[data-theme="pd-ambient"].landscape .model{font-size:24px}
+body[data-theme="pd-ambient"].landscape .util,body[data-theme="pd-ambient"].landscape .stat{padding:10px 0 0;gap:10px}
+body[data-theme="pd-ambient"].landscape .util label,body[data-theme="pd-ambient"].landscape .stat label{font-size:22px;letter-spacing:.5px}
+body[data-theme="pd-ambient"].landscape .util .reading strong,body[data-theme="pd-ambient"].landscape .stat .reading strong{font-size:61px}
+body[data-theme="pd-ambient"].landscape .reading small,body[data-theme="pd-ambient"].landscape .util .reading small{font-size:24px}
+body[data-theme="pd-ambient"].landscape .power{grid-column:2;grid-row:3;gap:24px;border:0;padding:8px 0 0}
+body[data-theme="pd-ambient"].landscape .power-cell{display:block;padding:0}
+body[data-theme="pd-ambient"].landscape .power-cell label{font-size:22px;letter-spacing:.5px;max-width:none;white-space:nowrap}
+body[data-theme="pd-ambient"].landscape .power-cell .reading{margin-top:14px}
+body[data-theme="pd-ambient"].landscape .power-cell .reading strong{font-size:64px}
+body[data-theme="pd-ambient"].landscape .power-cell .reading small{font-size:25px}
+body[data-theme="pd-ambient"].landscape .memory{grid-column:3;grid-row:3;gap:28px;padding:8px 0 0}
+body[data-theme="pd-ambient"].landscape .memory-head{min-height:32px;gap:7px}
+body[data-theme="pd-ambient"].landscape .memory-head label{font-size:23px;letter-spacing:1px}
+body[data-theme="pd-ambient"].landscape .memory-head b{font-size:26px}
+body[data-theme="pd-ambient"].landscape .used.reading{height:76px;margin:12px 0 10px}
+body[data-theme="pd-ambient"].landscape .used.reading strong{font-size:64px}
+body[data-theme="pd-ambient"].landscape .used.reading small{font-size:25px}
+body[data-theme="pd-ambient"].landscape footer{grid-column:1/-1;grid-row:4;font-size:24px}
+
+/* Shared network and FPS rules follow the layout in the bundled panel. */
+body[data-theme="pd-ambient"] footer,
+body[data-theme="pd-ambient"].compact footer,
+body[data-theme="pd-ambient"].landscape footer { height:var(--footer-height);min-height:var(--footer-height);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 32px;gap:10px;align-items:stretch;padding:0;font-size:26px;border:0 }
+body[data-theme="pd-ambient"] .net-strip { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;border-top:2px solid var(--line);padding-top:14px;align-items:center;min-width:0 }
+body[data-theme="pd-ambient"] .net-cell { display:flex;align-items:baseline;gap:18px;min-width:0 }
+body[data-theme="pd-ambient"] .net-label { font-size:28px;line-height:1.2;white-space:nowrap;color:var(--muted);font-weight:500 }
+body[data-theme="pd-ambient"] .net-cell .reading { display:flex;align-items:baseline;justify-content:flex-start;gap:8px;width:auto;height:auto;margin:0;min-width:0 }
+body[data-theme="pd-ambient"] .net-cell .reading strong { font-size:62px;line-height:1.12;letter-spacing:-1px;font-weight:500;flex:0 0 auto;color:var(--text) }
+body[data-theme="pd-ambient"] .net-cell .reading small { font-size:27px;line-height:1.12;letter-spacing:0;color:var(--muted) }
+body[data-theme="pd-ambient"] .footer-status { display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:0;font-size:26px;line-height:1.2;color:var(--muted) }
+body[data-theme="pd-ambient"].landscape footer { grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 26px;gap:6px 32px }
+body[data-theme="pd-ambient"].landscape .net-strip { grid-column:1;grid-row:1 }
+body[data-theme="pd-ambient"].landscape .footer-status { grid-column:1;grid-row:2 }
+body[data-theme="pd-ambient"].landscape .net-strip { padding-top:6px;gap:48px }
+body[data-theme="pd-ambient"].landscape .net-cell { gap:18px }
+body[data-theme="pd-ambient"].landscape .net-label { font-size:24px }
+body[data-theme="pd-ambient"].landscape .net-cell .reading strong { font-size:44px }
+body[data-theme="pd-ambient"].landscape .net-cell .reading small { font-size:22px }
+body[data-theme="pd-ambient"].landscape .footer-status { font-size:23px }
+body[data-theme="pd-ambient"].stale .net-cell .reading strong { color:var(--muted) }
+body[data-theme="pd-ambient"] .fps-strip { display:flex;align-items:center;justify-content:space-between;gap:24px;min-width:0;height:144px;margin-top:24px;border:0;padding:24px 28px;border-radius:var(--radius);background:var(--fps-surface,var(--surface));color:var(--text) }
+body[data-theme="pd-ambient"] .fps-value { display:flex;align-items:baseline;gap:20px;flex-shrink:0 }
+body[data-theme="pd-ambient"] .fps-value .reading { display:flex;align-items:baseline;justify-content:flex-start;gap:8px;margin:0;width:auto;height:auto;min-height:0 }
+body[data-theme="pd-ambient"] .fps-value strong { font-size:76px;font-weight:600;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums;color:var(--text) }
+body[data-theme="pd-ambient"] .fps-value small { font-size:27px;color:var(--muted);line-height:1.12 }
+body[data-theme="pd-ambient"] #fps-source { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:24px;font-weight:400;letter-spacing:0;color:var(--muted);text-align:right }
+body[data-theme="pd-ambient"].stale .fps-value strong { color:var(--muted) }
+body[data-theme="pd-ambient"] .fps-strip { width:100%;max-width:780px;align-self:center }
+body[data-theme="pd-ambient"].landscape .fps-strip { flex-shrink:0 }
+body[data-theme="pd-ambient"] { --fps-surface:var(--surface) }
+body[data-theme="pd-ambient"] .fps-strip { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr) 24px;gap:4px 28px;padding:16px 28px }
+body[data-theme="pd-ambient"] .fps-value { grid-column:1;grid-row:1/3;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0 }
+body[data-theme="pd-ambient"] .fps-value .net-label { font-size:24px }
+body[data-theme="pd-ambient"] .fps-details { grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;min-width:0 }
+body[data-theme="pd-ambient"] .fps-detail { display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0 }
+body[data-theme="pd-ambient"] .fps-detail-label { font-size:24px;line-height:1.2;color:var(--muted);white-space:nowrap;font-weight:500;letter-spacing:0 }
+body[data-theme="pd-ambient"] #fps-low-window { font-size:18px;font-style:normal;font-weight:400;margin-left:6px }
+body[data-theme="pd-ambient"] .fps-detail .reading { display:flex;align-items:baseline;justify-content:flex-start;gap:8px;margin:0;width:auto;height:auto;min-height:0 }
+body[data-theme="pd-ambient"] .fps-detail strong { font-size:44px;line-height:1.1;font-weight:500;letter-spacing:-.5px;font-variant-numeric:tabular-nums;color:var(--text) }
+body[data-theme="pd-ambient"] .fps-detail small { font-size:22px;line-height:1.1;color:var(--muted) }
+body[data-theme="pd-ambient"] #fps-source { grid-column:2;grid-row:2;text-align:left;font-size:20px;line-height:24px;max-width:100%;align-self:end }
+body[data-theme="pd-ambient"].stale .fps-detail strong { color:var(--muted) }

@@ -1,0 +1,193 @@
+/* Six Eidolon fragments share the ordinary hardware readings and their availability. */
+body[data-theme="pd-express"] {
+  --bg:#141323; --surface:#262238; --text:#fff1f4; --muted:#d8c5d3;
+  --line:#695663; --track:#51414f; --cpu:#e5b6c8; --gpu:#ffb9d8; --radius:0;
+  font-family:"Segoe UI",Roboto,sans-serif; color-scheme:dark;
+}
+body[data-theme="pd-express"] #panel {
+  display:grid; padding:32px 38px; gap:9px; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"status status" "heading heading" "legend legend"
+    "shards shards" "cpu cpu" "power ram" "network network";
+  grid-template-rows:40px 320px 84px minmax(690px,3fr) minmax(245px,.77fr) 170px var(--footer-height);
+  background:radial-gradient(ellipse at 5% 21%,#49223d,transparent 42%),
+             radial-gradient(ellipse at 88% 56%,#36334c,transparent 55%),#151320;
+}
+body[data-theme="pd-express"] .connection {grid-area:status;height:auto;font:500 24px/1.2 Consolas,monospace;}
+body[data-theme="pd-express"] header {
+  grid-area:heading; display:grid; align-items:center; min-height:0; padding:0; border:0;
+  grid-template:"time" 1fr "fps" 140px / 1fr;
+}
+body[data-theme="pd-express"] .eyebrow {display:none;}
+body[data-theme="pd-express"] .time-row {
+  grid-area:time; display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding-left:94px; background:url('game-express-art.webp') left center / 66px auto no-repeat;
+}
+body[data-theme="pd-express"] #clock { font:400 90px/.97 Georgia,serif; letter-spacing:-4px; }
+body[data-theme="pd-express"] #clock span { font-size:.42em; color:#d6a5b8; letter-spacing:-1px; }
+body[data-theme="pd-express"] .date { display:flex; gap:12px; align-items:baseline; padding:0; }
+body[data-theme="pd-express"] .date b, body[data-theme="pd-express"] .date div { font:500 24px/1 Consolas,monospace; letter-spacing:0; color:var(--muted); }
+
+body[data-theme="pd-express"] .fps-strip {
+  grid-area:fps; height:100%; padding:8px 22px; margin:0; border-block:1px solid #866675;
+  background:linear-gradient(105deg,#4a2940,#292333 68%,#292436);
+}
+body[data-theme="pd-express"] .fps-value strong {font:500 82px/1 Georgia,serif;}
+body[data-theme="pd-express"] :is(.processors,.processor.gpu,.power,.memory) {display:contents;}
+body[data-theme="pd-express"] .gpu .processor-head {grid-area:legend; align-self:center; justify-content:start; padding:0; gap:14px;}
+body[data-theme="pd-express"] .gpu .processor-head b {font:500 48px/1 Georgia,serif; color:#fff0e9;}
+body[data-theme="pd-express"] .gpu .processor-head span {display:none;}
+body[data-theme="pd-express"] #gpu-name {grid-area:legend;align-self:center;justify-self:end;max-width:60%;text-align:right;padding:0;font-size:25px;}
+/* Silhouettes follow the transparent outlines of the six HoYoWiki Eidolon assets.
+   Each anchor is placed in the widest part of its fragment. */
+body[data-theme="pd-express"] [data-eidolon] {
+  --gem:#efc3da; --cut:#a18ba6; --shade:#493346; --depth:#29212e; --angle:145deg;
+  position:relative; isolation:isolate; grid-area:shards; align-self:start; justify-self:start;
+  left:var(--x); top:var(--y); width:var(--w); height:var(--h); min-width:0; min-height:0;
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px;
+  padding:0; margin:0; border:0; border-radius:0; clip-path:var(--silhouette);
+  color:#fff3f3; --muted:#e2cfda;
+  /* A narrow rim catches light above the darker lip on the lower edge. */
+  background:linear-gradient(151deg,#fae6ee 0%,var(--cut) 26%,#625569 50%,#251b30 78%,#594255);
+}
+body[data-theme="pd-express"] [data-eidolon]::before {
+  content:""; position:absolute; inset:2px 2px 5px 2px; z-index:-1; width:auto; height:auto;
+  clip-path:var(--silhouette);
+  background:
+    radial-gradient(ellipse at var(--gleam),#f8e3fa47,transparent 45%),
+    linear-gradient(var(--angle),transparent 14%,#f9e7ff0a 28%,#f9e7ff19 32%,#f9e7ff06 33%,transparent 47%),
+    radial-gradient(ellipse at 83% 110%,#0d0a2490,transparent 64%),
+    linear-gradient(150deg,var(--shade),var(--depth) 89%);
+}
+body[data-theme="pd-express"] [data-eidolon] > :is(label,.util-row,.reading,.memory-head,.track) {
+  position:relative; left:var(--anchor-x); top:calc(var(--anchor-y) - 50%);
+}
+body[data-theme="pd-express"] [data-eidolon]::after {
+  content:""; position:absolute; left:calc(var(--anchor-x) - 21px); top:var(--anchor-y);
+  width:10px; height:10px; transform:translateY(-50%) rotate(45deg);
+  border:2px solid #bc99ac; background:#332334;
+}
+body[data-theme="pd-express"]:not(.stale) [data-eidolon]:is(:not([data-eidolon="6"]):has([data-available="true"]),[data-eidolon="6"]:has([data-key="vramLoad"][data-available="true"]))::after {
+  border-color:#fff0dd; background:var(--gem); box-shadow:0 0 12px var(--gem);
+}
+body[data-theme="pd-express"] [data-eidolon] label {font:600 25px/1.2 "Segoe UI",sans-serif;letter-spacing:1px;color:#eddde8;}
+body[data-theme="pd-express"] [data-eidolon] .reading {width:auto;height:auto;margin:0;gap:6px;}
+body[data-theme="pd-express"] [data-eidolon] .reading strong {font:500 77px/1 Georgia,serif;letter-spacing:-3px;}
+body[data-theme="pd-express"] [data-eidolon] .reading small {font-size:27px;}
+body[data-theme="pd-express"] [data-eidolon] :is(label,.reading,.memory-head b) {
+  text-shadow:0 1px 5px #281a2dd9;
+}
+body[data-theme="pd-express"] .gpu .util-row {margin:0;}
+body[data-theme="pd-express"] #gpu-ring,body[data-theme="pd-express"] #cpu-ring {display:none;}
+body[data-theme="pd-express"] [data-eidolon] .memory-head {width:210px;min-height:0;}
+body[data-theme="pd-express"] [data-eidolon] .memory-head b {font-size:30px;}
+body[data-theme="pd-express"] [data-eidolon] .track {width:210px;height:5px;}
+body[data-theme="pd-express"] .processor.cpu {
+  grid-area:cpu; display:grid; grid-template-columns:1.15fr repeat(3,1fr); grid-template-rows:70px minmax(0,1fr);
+  padding:12px 24px; gap:0 16px; background:#312538; border:0; border-block:1px solid #87627a;
+}
+body[data-theme="pd-express"] .cpu .processor-head { padding:0; justify-content:flex-start; gap:12px; }
+body[data-theme="pd-express"] .cpu .processor-head b { font:700 42px/1 Georgia,serif; }
+body[data-theme="pd-express"] .cpu .processor-head span { display:none; }
+body[data-theme="pd-express"] .cpu .model { grid-column:2/-1; align-self:center; text-align:right; font-size:26px; padding:0; }
+body[data-theme="pd-express"] .cpu .util, body[data-theme="pd-express"] .cpu .stat {
+  position:relative; margin:0; padding:8px 0; border:0; border-top:1px solid #967b91;
+  display:flex; flex-direction:column; justify-content:center; gap:4px;
+}
+body[data-theme="pd-express"] .cpu .util label { font-size:23px; }
+body[data-theme="pd-express"] .cpu .util-row { display:block; margin:0; }
+body[data-theme="pd-express"] .cpu .util .reading { height:auto; gap:4px; }
+body[data-theme="pd-express"] .cpu .util .reading strong { font:500 75px/1 Georgia,serif; color:#ffc1d9; letter-spacing:-3px; }
+body[data-theme="pd-express"] .cpu .util .reading small { font-size:28px; }
+
+body[data-theme="pd-express"] .cpu .processor-head b {color:#fff0e7;}
+body[data-theme="pd-express"] .cpu .stat .reading {height:auto;gap:5px;}
+body[data-theme="pd-express"] .cpu .stat label {font-size:23px;}
+body[data-theme="pd-express"] .cpu .stat .reading strong {font-size:58px;}
+body[data-theme="pd-express"] .cpu .stat .reading small {font-size:24px;}
+body[data-theme="pd-express"] .power-cell.cpu,body[data-theme="pd-express"] .memory-cell.cpu {padding:16px 23px;border:0; background:#31283a;}
+body[data-theme="pd-express"] .power-cell.cpu {grid-area:power;}
+body[data-theme="pd-express"] .memory-cell.cpu {grid-area:ram;}
+body[data-theme="pd-express"] .power-cell.cpu::before {display:none;}
+body[data-theme="pd-express"] .power-cell.cpu label,body[data-theme="pd-express"] .memory-cell.cpu .memory-head :is(label,b) {font-size:25px;}
+body[data-theme="pd-express"] .memory-cell.cpu .memory-head {min-height:29px;}
+body[data-theme="pd-express"] :is(.power-cell,.memory-cell).cpu .reading {height:auto;margin:4px 0 6px;gap:5px;}
+body[data-theme="pd-express"] :is(.power-cell,.memory-cell).cpu .reading strong {font:500 61px/1 Georgia,serif;}
+body[data-theme="pd-express"] :is(.power-cell,.memory-cell).cpu .reading small {font-size:25px;}
+body[data-theme="pd-express"] .track {height:5px;border-radius:0;}
+body[data-theme="pd-express"] footer {grid-area:network;}
+body[data-theme="pd-express"].landscape #panel {
+  padding:18px 30px;gap:8px 13px;
+  grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(0,.78fr));
+  grid-template-rows:33px 152px 55px minmax(120px,1fr) minmax(90px,.7fr) minmax(145px,1.7fr) var(--footer-height);
+  grid-template-areas:"status status status status status" "heading heading heading heading heading"
+    "legend legend legend cpu cpu" "shards shards shards cpu cpu" "shards shards shards cpu cpu"
+    "shards shards shards power ram" "network network network network network";
+}
+body[data-theme="pd-express"].landscape header {
+  grid-template:"time fps" 1fr / 1fr 1fr; gap:48px;
+}
+
+
+body[data-theme="pd-express"].landscape #clock {font-size:75px;}
+body[data-theme="pd-express"].landscape .fps-strip {height:135px;}
+body[data-theme="pd-express"].landscape .fps-detail strong {font-size:35px;}
+body[data-theme="pd-express"].landscape .fps-detail small {font-size:17px;}
+body[data-theme="pd-express"].landscape .cpu .stat .reading strong {font-size:47px;}
+body[data-theme="pd-express"].landscape .cpu .stat .reading small {font-size:19px;}
+
+
+body[data-theme="pd-express"].landscape [data-eidolon] .reading strong {font-size:69px;}
+body[data-theme="pd-express"].landscape [data-eidolon] label {font-size:22px;}
+body[data-theme="pd-express"].landscape .gpu .processor-head b {font-size:35px;}
+body[data-theme="pd-express"].landscape :is(.power-cell,.memory-cell).cpu {align-self:stretch;display:flex;flex-direction:column;justify-content:center;}
+
+body[data-theme="pd-express"].landscape .processor.cpu {
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:64px repeat(2,minmax(0,1fr)); gap:0 16px;
+}
+body[data-theme="pd-express"].landscape .cpu .model {grid-column:2; font-size:21px;}
+body[data-theme="pd-express"].landscape .cpu .util .reading strong {font-size:60px;}
+
+body[data-theme="pd-express"] [data-eidolon="1"] {
+  --x:0.0%; --y:0.0%; --w:44.0%; --h:37.26%; --anchor-x:19%; --anchor-y:44%;
+  --silhouette:polygon(0.0% 17.2%, 1.0% 6.4%, 6.3% 0.5%, 18.3% 0.0%, 36.3% 4.4%, 53.7% 3.4%, 81.0% 19.2%, 89.0% 28.0%, 100.0% 94.8%, 94.9% 100.0%, 73.7% 99.3%, 33.4% 83.8%, 14.6% 66.8%, 0.0% 29.0%);
+  --gleam:22% 4%; --shade:#67445e; --depth:#302336; --cut:#d8aabe; --angle:145deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="1"] { --x:0%; --y:0%; --w:32%; --h:53%; }
+
+body[data-theme="pd-express"] [data-eidolon="2"] {
+  --x:44.0%; --y:-0.38%; --w:40.44%; --h:38.02%; --anchor-x:24%; --anchor-y:53%;
+  --silhouette:polygon(0.0% 62.1%, 2.5% 39.8%, 8.3% 33.6%, 35.2% 23.4%, 52.4% 10.8%, 82.5% 0.0%, 93.7% 0.2%, 100.0% 5.7%, 99.5% 18.6%, 85.6% 63.5%, 59.7% 96.3%, 38.5% 100.0%, 26.1% 99.8%, 0.5% 73.3%);
+  --gleam:64% 7%; --shade:#50465f; --depth:#252135; --cut:#b9afc9; --angle:117deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="2"] { --x:43%; --y:1%; --w:26%; --h:48%; }
+
+body[data-theme="pd-express"] [data-eidolon="3"] {
+  --x:17.33%; --y:36.88%; --w:44.0%; --h:26.24%; --anchor-x:28%; --anchor-y:60%;
+  --silhouette:polygon(0.0% 56.7%, 32.3% 25.2%, 38.5% 14.7%, 65.5% 0.0%, 76.8% 0.0%, 100.0% 26.1%, 96.5% 51.9%, 98.9% 79.6%, 92.5% 89.2%, 75.7% 97.1%, 37.8% 100.0%, 5.1% 77.7%, 0.0% 70.4%);
+  --gleam:80% 13%; --shade:#624358; --depth:#2c2031; --cut:#c5a0b4; --angle:55deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="3"] { --x:26%; --y:40%; --w:27%; --h:36%; }
+
+body[data-theme="pd-express"] [data-eidolon="4"] {
+  --x:0.0%; --y:64.26%; --w:37.78%; --h:32.7%; --anchor-x:16%; --anchor-y:45%;
+  --silhouette:polygon(0.0% 50.5%, 1.6% 42.2%, 36.6% 6.6%, 82.7% 0.0%, 93.7% 0.2%, 100.0% 6.0%, 97.3% 37.7%, 84.5% 56.7%, 80.7% 77.9%, 60.4% 89.6%, 49.2% 100.0%, 21.4% 98.7%, 14.6% 92.7%, 1.4% 67.8%);
+  --gleam:21% 13%; --shade:#664457; --depth:#302331; --cut:#d2adbd; --angle:122deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="4"] { --x:0%; --y:55%; --w:24.5%; --h:44%; }
+
+body[data-theme="pd-express"] [data-eidolon="5"] {
+  --x:63.11%; --y:31.18%; --w:37.33%; --h:39.54%; --anchor-x:22%; --anchor-y:56%;
+  --silhouette:polygon(0.0% 51.6%, 7.2% 38.9%, 11.2% 21.9%, 22.7% 5.8%, 31.0% 0.0%, 42.5% 0.0%, 73.3% 20.9%, 97.9% 48.4%, 100.0% 95.5%, 94.1% 100.0%, 80.8% 100.0%, 19.0% 77.2%, 0.3% 62.4%);
+  --gleam:29% 7%; --shade:#574454; --depth:#292137; --cut:#c8abcd; --angle:156deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="5"] { --x:72.5%; --y:12%; --w:26%; --h:55%; }
+
+body[data-theme="pd-express"] [data-eidolon="6"] {
+  --x:36.0%; --y:67.3%; --w:51.11%; --h:33.08%; --anchor-x:20%; --anchor-y:45%;
+  --silhouette:polygon(0.0% 49.7%, 2.4% 32.9%, 6.7% 27.1%, 45.0% 0.0%, 90.1% 0.3%, 100.0% 9.4%, 100.0% 22.0%, 88.8% 41.1%, 76.1% 72.8%, 53.4% 100.0%, 20.0% 98.0%, 14.4% 90.6%, 8.4% 74.3%, 0.2% 62.6%);
+  --gleam:59% 2%; --shade:#484458; --depth:#282337; --cut:#bfb4ce; --angle:103deg;
+}
+body[data-theme="pd-express"].landscape [data-eidolon="6"] { --x:48%; --y:61%; --w:38%; --h:38%; }
+
+body[data-theme="pd-express"].landscape [data-eidolon="4"] .reading strong {font-size:56px;}
+body[data-theme="pd-express"].landscape [data-eidolon="3"] .reading strong {font-size:60px;}

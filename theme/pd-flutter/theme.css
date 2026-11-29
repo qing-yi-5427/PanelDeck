@@ -1,0 +1,15 @@
+body[data-theme="pd-flutter"] { --bg:#f5f2fc;--surface:#fff;--text:#292343;--muted:#645975;--line:#ded7ed;--track:#e5dcf4;--cpu:#7143bf;--gpu:#b73b68;--radius:42px;color-scheme:light;font-family:"Roboto","Segoe UI",sans-serif }
+body[data-theme="pd-flutter"] header { border-color:transparent }
+body[data-theme="pd-flutter"] .eyebrow { color:#7143bf }
+body[data-theme="pd-flutter"] #clock { font-weight:700 }
+body[data-theme="pd-flutter"] .processor { border-color:transparent;box-shadow:0 9px 0 #ddd4ed }
+body[data-theme="pd-flutter"] .processor-head { background:#eaddff;border-radius:0 0 38px 0 }
+body[data-theme="pd-flutter"] .processor.gpu .processor-head { background:#ffe0e9;border-radius:0 0 0 38px }
+body[data-theme="pd-flutter"] .processor-head b { font-weight:800 }
+body[data-theme="pd-flutter"] .processor-head span { font-weight:600 }
+body[data-theme="pd-flutter"] .power-cell,
+body[data-theme="pd-flutter"] .memory-cell { border-color:transparent;background:#eae2f7 }
+body[data-theme="pd-flutter"] .power-cell:before { display:none }
+body[data-theme="pd-flutter"] .ring:after { inset:18px }
+
+body[data-theme="pd-flutter"] { --fps-surface:#eae2f7 }

@@ -35,6 +35,22 @@
 
 </details>
 
+## 安装与新增主题
+
+**安装现成主题**（Windows 和 Android 2.10.0 起）
+
+1. 从下表任选一套下载 ZIP。在 Windows 打开「设置与配对 → 面板外观 → 打开主题文件夹」。
+2. 把 ZIP **解压到刚打开的文件夹**。以千岩词条为例，解压后应能直接找到 `%LOCALAPPDATA%\PanelDeck\themes\pd-teyvat\theme.json`，同目录还有 `theme.css` 和素材。
+3. 重新打开「面板外观」，选择名称带「（主题包）」的条目并保存。已配对手机会自动下载，之后可以离线显示。
+
+| 游戏 | 主题包一 | 主题包二 |
+| --- | --- | --- |
+| 原神 | [风起 · 元素罗盘](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-genshin.zip) | [圣遗物 · 千岩词条](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-teyvat.zip) |
+| 崩坏：星穹铁道 | [光锥 · 银河时刻](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-starrail.zip) | [星穹铁道](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-express.zip) |
+| 绝区零 | [街区 · 荧光终端](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-zzz.zip) | [六分街 · 深夜频道](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-interknot.zip) |
+
+**制作自己的主题。** 仓库的 `theme/` 目录收录全部 15 套可安装主题。复制一套作为起点，同时修改文件夹名、清单 ID 和 CSS 选择器；添加素材时把文件名列入清单的 `assets`。从上一级压缩整个主题文件夹即可单独分发。更新同一套主题时沿用原 ID，解压覆盖后会同步到手机。[浏览全部主题与制作步骤](theme/) · [清单示例](themes/README.md#扩展主题包)
+
 ## 电脑端能做什么
 
 **PC 2.9.5 · 桌面概览（示例读数）**
@@ -48,8 +64,6 @@
 - **看硬件和游戏帧率。** 查看 CPU、GPU、内存、显存、功耗、温度、风扇及网速。帧率采集跟随前台全屏游戏，提供显示 FPS、平均帧时间与滚动 30 秒 1% Low。硬件未提供的读数显示为 `—`。
 - **让手机跟着电脑亮灭。** 默认随电脑开关机和睡眠。也可跟随 Windows 报告的显示器状态，在收到点亮通知后延迟 0–60 秒再亮屏。
 - **坐在电脑前换主题。** 打开“设置与配对 → 面板外观”，点击预览图并保存，已配对手机会同步。也可以在手机上向上滑动进入设置，直接更换主题。
-
-**安装新主题。** 两端升级至 2.10.0 后，把主题包解压到电脑的 `%LOCALAPPDATA%\PanelDeck\themes\<主题 ID>\`。重新打开面板外观即可选择，已配对手机连接后会下载并缓存新增或修改的主题。[主题包格式与示例](themes/README.md#扩展主题包)
 
 ## 开始使用
 
