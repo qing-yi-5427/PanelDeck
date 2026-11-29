@@ -13,7 +13,9 @@ void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.W
 NetworkMonitorTests.Run(Check);
 await FrameRateTests.Run(Check);
 DisplayFrameTests.Run(Check);
-DisplayPowerMonitorTests.Run(Check);
+// Creating a Form installs a WinForms synchronization context. Keep it off the
+// console runner's thread, which has no message loop for async continuations.
+await Task.Run(() => DisplayPowerMonitorTests.Run(Check));
 await AutomaticCollectorTests.Run(Check);
 // Unique local pipes and synthetic data only. No production service, hardware or UI is used.
 var frame = new HardwareFrame(123, "TEST CPU", "TEST GPU", new() { ["cpuTemp"] = new("测试", "C", 42, "synthetic") }, [], null);

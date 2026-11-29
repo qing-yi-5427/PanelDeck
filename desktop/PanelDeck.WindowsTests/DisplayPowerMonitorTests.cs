@@ -41,8 +41,25 @@ internal static class DisplayPowerMonitorTests
             Marshal.WriteInt32(buffer, 20, 1);
             SendMessage(monitor.Handle, DisplayPowerMonitor.WmPowerBroadcast, (IntPtr)DisplayPowerMonitor.PbtPowerSettingChange, buffer);
             check(!monitor.DisplayOff && changes == 2 && !last, "Power broadcast restores display-follow when lit");
+            SendMessage(monitor.Handle, DisplayPowerMonitor.WmPowerBroadcast, (IntPtr)DisplayPowerMonitor.PbtPowerSettingChange, buffer);
+            check(changes == 3, "Duplicate valid reports reach the single controller state owner");
+
+            long now = 0;
+            var state = new DisplayFollowState(() => now);
+            state.Attach(true, false);
+            monitor.Changed += state.ReportDisplay;
+            state.ReportPower(true);
+            state.ReportPower(false);
+            check(state.Read(ScreenFollowModes.Display, 1).Decide(false).Mode == "off", "Resume waits for a display report even if the monitor cached on");
+            SendMessage(monitor.Handle, DisplayPowerMonitor.WmPowerBroadcast, (IntPtr)DisplayPowerMonitor.PbtPowerSettingChange, buffer);
+            check(state.Read(ScreenFollowModes.Display, 1).Warming, "A duplicate OS on report confirms the post-suspend display state");
+            now = 500;
+            Marshal.WriteInt32(buffer, 20, 2);
+            SendMessage(monitor.Handle, DisplayPowerMonitor.WmPowerBroadcast, (IntPtr)DisplayPowerMonitor.PbtPowerSettingChange, buffer);
+            now = 1000;
+            check(state.Read(ScreenFollowModes.Display, 1).Decide(false).Mode == "on", "Dim counts as on without restarting an active warm-up");
         } finally { Marshal.FreeHGlobal(buffer); }
-        check(true, "Display power monitor registers and releases its notification");
+        check(true, "Synthetic display power messages are handled and the monitor is disposed");
     }
 
     [DllImport("user32.dll")]

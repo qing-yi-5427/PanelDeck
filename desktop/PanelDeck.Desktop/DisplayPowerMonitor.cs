@@ -17,7 +17,8 @@ internal sealed class DisplayPowerMonitor : Form
     // POWERBROADCAST_SETTING: GUID PowerSetting; DWORD DataLength; UCHAR Data[1].
     private const int DataOffset = 20;
     private IntPtr registration;
-    internal bool DisplayOff { get; private set; }
+    // Wait for Windows' initial notification before allowing display-follow to wake the phone.
+    internal bool DisplayOff { get; private set; } = true;
     internal bool Available => registration != IntPtr.Zero;
     internal event Action<bool>? Changed;
 
@@ -40,8 +41,11 @@ internal sealed class DisplayPowerMonitor : Form
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WmPowerBroadcast && m.WParam.ToInt64() == PbtPowerSettingChange
-            && TryReadDisplayState(m.LParam, out bool off) && off != DisplayOff) {
+            && TryReadDisplayState(m.LParam, out bool off)) {
             DisplayOff = off;
+            // The controller invalidates its display state at suspend. Forward even
+            // an unchanged OS report so this cache cannot swallow resume confirmation.
+            // Transition deduplication and warm-up timing belong to that one state owner.
             Changed?.Invoke(off);
         }
         base.WndProc(ref m);

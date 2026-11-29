@@ -33,6 +33,7 @@ Console.WriteLine($"PASS Settings validation: {passed + 1} checks");
 
 // Integration checks use an ephemeral loopback port and synthetic readings only.
 void Assert(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
+DisplayFollowStateTests.Run(Assert);
 var legacy = System.Text.Json.JsonSerializer.Deserialize<Settings>("""
 {"Brightness":65,"IdleMinutes":10,"DimSeconds":30,"LockSeconds":60,"Serial":"old-phone","AdbPath":"old-adb","Port":8081,"Token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
 """)!;
@@ -53,7 +54,7 @@ var sensors = new List<Reading> {
     new("6", "Board", "Motherboard", "Fan #1", "Fan", 1200),
     new("7", "Board", "Motherboard", "Fan #2", "Fan", 800),
 };
-Assert(SensorSelection.Pick(sensors, "GPU", "Temperature", "GPU Core", "GPU Hot Spot", "GPU VR SoC")?.Name == "GPU VR SoC", "Integrated GPU temperature falls back to the SoC sensor");
+Assert(SensorSelection.PickPositive(sensors, "GPU", "Temperature", "GPU Core", "GPU Hot Spot", "GPU VR SoC")?.Name == "GPU VR SoC", "Integrated GPU temperature falls back to the SoC sensor");
 Assert(SensorSelection.Pick(sensors, "GPU", "Power", "GPU Package", "GPU Board", "GPU Core", "GPU SoC")?.Name == "GPU Core", "APU GPU power uses the GPU Core sensor");
 Assert(SensorSelection.Pick(sensors, "GPU", "Power", "GPU Package", "GPU SoC")?.Name == "GPU SoC", "Preferred GPU power names win over the fallback");
 Assert(SensorSelection.Pick(sensors, "Other", "Temperature", "GPU Core")?.Name == "GPU Core", "Sensors are matched by their own hardware device");
@@ -64,9 +65,31 @@ var cpuNamed = sensors.Append(new Reading("8", "Board", "Motherboard", "CPU Fan"
 Assert(SensorSelection.PickFan(cpuNamed, "", false, out provisionalFan)?.Name == "CPU Fan" && !provisionalFan, "CPU-labelled fan is preferred without being provisional");
 Assert(SensorSelection.PickFan(new[] { new Reading("9", "Board", "Motherboard", "DIMM #0", "Temperature", 53) }, "", false, out _) == null, "No fan sensors yields no fan");
 Assert(MetricMath.Percent(2288, 4096) is float vram && Math.Abs(vram - 55.859375f) < 0.001f, "VRAM percentage derives from used and total");
-Assert(MetricMath.Percent(null, 4096) == null && MetricMath.Percent(2288, 0) == null && MetricMath.Percent(0, 4096) == null, "Missing or zero VRAM values yield no percentage");
+Assert(MetricMath.Percent(null, 4096) == null && MetricMath.Percent(2288, 0) == null, "Missing usage or zero capacity yields no percentage");
+Assert(MetricMath.Percent(0, 4096) == 0f, "Known idle VRAM usage is zero percent");
 Assert(MetricMath.Percent(5000, 4096) == 100f, "VRAM percentage is clamped to 100");
 Assert(MetricMath.Percent(-1, 4096) == null, "Negative VRAM usage yields no percentage");
+Assert(MetricMath.Percent(float.PositiveInfinity, 4096) == null && MetricMath.Percent(1, float.PositiveInfinity) == null && MetricMath.Percent(float.NaN, 4096) == null, "Non-finite VRAM inputs stay unknown");
+Assert(MetricMath.Percent(float.MaxValue, float.MaxValue) == 100f, "Large finite VRAM values retain their ratio");
+var idleSensors = new[] {
+    new Reading("used", "GPU", "GpuAmd", "GPU Memory Used", "SmallData", 0),
+    new Reading("total", "GPU", "GpuAmd", "GPU Memory Total", "SmallData", 4096),
+    new Reading("power", "GPU", "GpuAmd", "GPU Core", "Power", 0),
+    new Reading("socPower", "GPU", "GpuAmd", "GPU SoC", "Power", 2),
+};
+Assert(SensorSelection.Pick(idleSensors, "GPU", "SmallData", "GPU Memory Used")?.Value == 0f, "Zero VRAM usage never selects the capacity sensor");
+Assert(SensorSelection.Pick(idleSensors, "GPU", "Power", "GPU Core", "GPU SoC")?.Value == 0f, "Known idle GPU power keeps its preferred source");
+var partialMemory = new[] { new Reading("used", "GPU", "GpuAmd", "GPU Memory Used", "SmallData", 2288) };
+Assert(SensorSelection.Pick(partialMemory, "GPU", "SmallData", "GPU Memory Total") == null, "Missing capacity never falls back to usage");
+var unrelatedSensors = new[] {
+    new Reading("shared", "GPU", "GpuIntel", "D3D Shared Memory Used", "SmallData", 300),
+    new Reading("vramTemp", "GPU", "GpuNvidia", "GPU Memory Junction", "Temperature", 90),
+    new Reading("pinPower", "GPU", "GpuNvidia", "12VHPWR Pin 1", "Power", 15),
+    new Reading("invalid", "GPU", "GpuNvidia", "GPU Package", "Power", float.PositiveInfinity),
+};
+Assert(SensorSelection.Pick(unrelatedSensors, "GPU", "SmallData", "GPU Memory Used") == null && SensorSelection.Pick(unrelatedSensors, "GPU", "SmallData", "GPU Memory Total") == null, "Shared-memory counters do not impersonate a VRAM pair");
+Assert(SensorSelection.PickPositive(unrelatedSensors, "GPU", "Temperature", "GPU Core", "GPU Hot Spot", "GPU VR SoC") == null, "VRAM temperature does not impersonate GPU temperature");
+Assert(SensorSelection.Pick(unrelatedSensors, "GPU", "Power", "GPU Package", "GPU Core") == null, "Invalid or unrelated power sensors stay unknown");
 Assert(LanServer.IsLocalNetwork(System.Net.IPAddress.Parse("192.168.1.10")), "LAN address accepted");
 Assert(!LanServer.IsLocalNetwork(System.Net.IPAddress.Parse("8.8.8.8")), "Public address rejected");
 long fakeTime = 1000;

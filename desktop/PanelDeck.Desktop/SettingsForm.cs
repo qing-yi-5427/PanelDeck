@@ -90,8 +90,9 @@ public sealed class SettingsForm : BorderlessForm
         screenOnDelay.Enabled = ((ScreenFollowOption)follow.SelectedItem!).Id == ScreenFollowModes.Display;
         Row(display, "亮屏延迟 · 秒", screenOnDelay);
         Hint(display, "显示器点亮后等待这么多秒再让手机亮屏，用来等显示器预热出画面；0 表示立即亮屏。只在“随电脑显示器”时生效。");
-        Hint(display, "锁屏、静置和游戏均不影响亮屏。电脑恢复运行并重新连接后，手机自动亮屏。连接中断时保留 45 秒缓冲，避免网络抖动导致反复亮灭。");
-        Hint(display, "显示器状态由 Windows 报告：系统按电源计划关闭显示器或执行“关闭显示器”时生效；用显示器电源键、KVM 或拔线直接断电时，电脑无法感知。");
+        Hint(display, "开关机模式下，锁屏、静置和游戏均不影响亮屏。显示器模式下，以 Windows 报告的亮灭状态为准；后台恢复运行不代表显示器已亮。断连保留 45 秒缓冲。");
+        Hint(display, "显示器模式需要同时更新电脑端和手机端。旧版手机仍按开关机联动，请保持开关机模式，避免手机仍亮而帧率采集暂停。");
+        Hint(display, "跟随 Windows 报告的控制台显示状态，不选择单个显示器。显示器电源键、KVM 或拔线不保证触发本功能；多屏行为请按实际连接验证。");
         if (!controller.DisplayStateAvailable) Hint(display, "当前 Windows 会话无法读取显示器电源状态；选择“随电脑显示器”时仍按电脑开关机联动。", 9, UiTheme.Blue);
         Section(display, "在手机上设置");
         Hint(display, "亮度由手机系统自动调节。显示主题可在电脑的“面板外观”或手机设置中选择；息屏方式在手机上设置。");
@@ -104,8 +105,10 @@ public sealed class SettingsForm : BorderlessForm
         gameFps.Checked = s.EnableGameFps; Row(hardware, "游戏帧率", gameFps);
         Hint(hardware, "授权后自动跟随前台全屏或无边框全屏程序，无需游戏名单或额外安装。仅手机在线且亮屏时采集。FPS 统计系统显示事件，含可追踪的生成帧；暂不支持时显示 —。帧率本身不需要 PawnIO 驱动。");
         fan.DropDownStyle = ComboBoxStyle.DropDownList; fan.Items.Add(new FanOption("", "自动识别（部分主板为暂定）"));
+        var current = controller.Current;
+        current.Metrics.TryGetValue("cpuFan", out var cpuFan);
         foreach (var f in controller.Readings.Where(x => x.Type == "Fan" && !x.Kind.StartsWith("Gpu"))) {
-            string hint = f.Id == "/lpc/it8689e/0/fan/0" && controller.Current.Warning?.Contains("CPU_FAN 暂按") == true ? " · 推定 CPU_FAN" : "";
+            string hint = SensorSelection.IsProvisionalFanWarning(current.Warning) && cpuFan?.Source == f.Hardware + " · " + f.Name ? " · 推定 CPU_FAN" : "";
             fan.Items.Add(new FanOption(f.Id, f.Name + " · " + (f.Value.HasValue ? $"{f.Value:0} RPM" : "不可用") + hint));
         }
         if (s.CpuFanId.Length > 0 && !fan.Items.Cast<FanOption>().Any(f => f.Id == s.CpuFanId)) fan.Items.Add(new FanOption(s.CpuFanId, "已选接口（当前不可用）"));

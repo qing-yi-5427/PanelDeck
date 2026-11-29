@@ -5,6 +5,10 @@ final class DesktopScreenPolicy {
     static boolean needsWake(boolean connected, String mode, boolean interactive, boolean locked, boolean panelResumed) {
         return connected && "on".equals(mode) && (!interactive || (locked && !panelResumed));
     }
+    static boolean wakeAttemptDue(boolean modeChanged, long now, long lastAttempt) {
+        // A new off-to-on transition is a new request, not a retry of the previous wake.
+        return modeChanged || lastAttempt == 0 || now - lastAttempt >= 15000L;
+    }
     static String decide(boolean suspended, boolean manualOff, boolean displayOff, boolean followDisplay) {
         return suspended || manualOff || (followDisplay && displayOff) ? "off" : "on";
     }

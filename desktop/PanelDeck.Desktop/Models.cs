@@ -110,16 +110,27 @@ public sealed class Settings
 
 public static class SensorSelection
 {
-    /// <summary>Picks a sensor of one hardware device by preferred names, then by any positive reading of that type.</summary>
+    public const string ProvisionalFanWarning = "CPU 风扇为自动推测的接口，建议与 BIOS 读数核对；可在设置中手动选择。";
+    private const string LegacyProvisionalFanWarning = "CPU_FAN 暂按同系列映射使用 Fan #1，建议与 BIOS 读数核对；可手动选择接口。";
+    public static bool IsProvisionalFanWarning(string? warning) => warning == ProvisionalFanWarning || warning == LegacyProvisionalFanWarning;
+
+    /// <summary>Picks a finite, non-negative reading by known names on one device. Missing names stay missing.</summary>
     public static Reading? Pick(IEnumerable<Reading> readings, string hardware, string type, params string[] preferredNames)
+        => PickKnown(readings, hardware, type, false, preferredNames);
+
+    /// <summary>Temperature sensors may expose zero as an unavailable value; require a positive reading explicitly.</summary>
+    public static Reading? PickPositive(IEnumerable<Reading> readings, string hardware, string type, params string[] preferredNames)
+        => PickKnown(readings, hardware, type, true, preferredNames);
+
+    private static Reading? PickKnown(IEnumerable<Reading> readings, string hardware, string type, bool requirePositive, string[] preferredNames)
     {
-        var candidates = readings.Where(r => r.Hardware == hardware && r.Type == type && r.Value is > 0).ToList();
-        if (candidates.Count == 0) return null;
+        var candidates = readings.Where(r => r.Hardware == hardware && r.Type == type &&
+            r.Value is float value && float.IsFinite(value) && (requirePositive ? value > 0 : value >= 0)).ToList();
         foreach (var name in preferredNames) {
             var hit = candidates.FirstOrDefault(r => r.Name == name);
             if (hit != null) return hit;
         }
-        return candidates[0];
+        return null;
     }
 
     /// <summary>Explicit id first, then a CPU-labelled fan, then any non-GPU fan. Fan tachometers may legitimately read zero.</summary>
@@ -142,9 +153,13 @@ public static class SensorSelection
 
 public static class MetricMath
 {
-    /// <summary>Percentage of part within total, clamped to 0-100. Null when either side is missing or non-positive.</summary>
+    /// <summary>Percentage of a non-negative part within a positive total. Missing or non-finite inputs stay unknown.</summary>
     public static float? Percent(float? part, float? total)
-        => part is > 0 && total is > 0 ? Math.Clamp(part.Value / total.Value * 100f, 0f, 100f) : null;
+    {
+        if (part is not float used || total is not float capacity ||
+            !float.IsFinite(used) || !float.IsFinite(capacity) || used < 0 || capacity <= 0) return null;
+        return (float)Math.Clamp((double)used / capacity * 100d, 0d, 100d);
+    }
 }
 
 public static class ScreenPolicy

@@ -45,9 +45,8 @@ public sealed class Controller : IDisposable
         set { bool previous = dashboardVisible; dashboardVisible = value; if (value && !previous) RequestSample(); }
     }
     private void RequestSample() { if (Volatile.Read(ref disposed) != 0) return; try { if (sampleRequested.CurrentCount == 0) sampleRequested.Release(); } catch (SemaphoreFullException) { } }
-    private volatile bool manualOff, suspended, displayLit = true;
-    // Tick of the most recent "display lit" transition; 0 means the display was already lit when we started.
-    private long displayLitAt;
+    private volatile bool manualOff;
+    private readonly DisplayFollowState displayState = new();
     private long phoneSeen = -60000;
     private volatile int phoneBattery = -1;
     private volatile bool phoneCharging;
@@ -75,31 +74,17 @@ public sealed class Controller : IDisposable
     }
     public void Auto() { manualOff = false; }
     public void Off() { manualOff = true; }
-    public bool DisplayStateAvailable { get; private set; }
-    public void AttachDisplay(bool available, bool displayOffNow) { DisplayStateAvailable = available; displayLit = !displayOffNow; Interlocked.Exchange(ref displayLitAt, 0); }
-    public void DisplayChanged(bool off) {
-        if (off) { displayLit = false; return; }
-        // Repeated "lit" reports must not restart the warm-up window.
-        if (displayLit) return;
-        Interlocked.Exchange(ref displayLitAt, Environment.TickCount64);
-        displayLit = true;
-    }
-    private bool FollowsDisplay => settings.ScreenFollow == ScreenFollowModes.Display;
-    private bool DisplayWarmingNow() {
-        int seconds = settings.ScreenOnDelaySeconds;
-        if (!displayLit || seconds <= 0) return false;
-        long litAt = Interlocked.Read(ref displayLitAt);
-        return litAt != 0 && Environment.TickCount64 - litAt < seconds * 1000L;
-    }
-    internal bool DisplayWarming => DisplayWarmingNow();
-    internal bool DisplayOffNow => !displayLit || DisplayWarmingNow();
+    public bool DisplayStateAvailable => displayState.Available;
+    public void AttachDisplay(bool available, bool displayOffNow) => displayState.Attach(available, displayOffNow);
+    public void DisplayChanged(bool off) => displayState.ReportDisplay(off);
+    private DisplayFollowSnapshot DisplayStatus(Settings config) => displayState.Read(config.ScreenFollow, config.ScreenOnDelaySeconds);
     public void PowerChanged(bool sleeping) {
         networkMonitor.Reset();
-        suspended = sleeping;
-        // Suspend always darkens the display; resume lights it again and the warm-up delay applies.
-        displayLit = !sleeping;
-        Interlocked.Exchange(ref displayLitAt, sleeping ? 0 : Environment.TickCount64);
-        if (sleeping) snapshot = snapshot with { Screen = ScreenPolicy.Decide(true, manualOff, true, FollowsDisplay), Pc = new(true, manualOff, true, settings.ScreenFollow) };
+        displayState.ReportPower(sleeping);
+        if (sleeping) {
+            var state = DisplayStatus(settings); bool manual = manualOff;
+            snapshot = snapshot with { Screen = state.Decide(manual), Pc = new(state.Suspended, manual, state.DisplayOff, state.FollowMode) };
+        }
     }
     public string[] Addresses() {
         if (Settings.ListenAddress != "0.0.0.0") return [$"http://{Settings.ListenAddress}:{Settings.Port}"];
@@ -160,6 +145,10 @@ public sealed class Controller : IDisposable
         } finally { Volatile.Write(ref configuringAutomatic, 0); collectorGate.Release(); settingsGate.Release(); }
     }
     public async Task Start() {
+        // An SSE client may connect before the first monitor iteration.
+        var initial = DisplayStatus(settings);
+        bool initialManualOff = manualOff;
+        snapshot = snapshot with { Screen = initial.Decide(initialManualOff), Pc = new(initial.Suspended, initialManualOff, initial.DisplayOff, initial.FollowMode) };
         try { await StartServer(); }
         catch (Exception ex) { Error = "连接服务未启动，请检查设置中的地址和端口：" + ex.Message; }
         monitorTask = Task.Run(async () => {
@@ -170,13 +159,14 @@ public sealed class Controller : IDisposable
             try {
                 while (!stop.IsCancellationRequested) {
                     var reading = frame;
-                    bool sleeping = suspended, manual = manualOff, online = PhoneOnline;
-                    bool display = DisplayOffNow, warming = DisplayWarming;
-                    var theme = settings.PanelTheme;
-                    var followMode = settings.ScreenFollow;
-                    bool follow = followMode == ScreenFollowModes.Display;
+                    var config = settings; var state = DisplayStatus(config);
+                    bool sleeping = state.Suspended, manual = manualOff, online = PhoneOnline;
+                    bool display = state.DisplayOff, warming = state.Warming;
+                    var theme = config.PanelTheme;
+                    var followMode = state.FollowMode;
+                    bool follow = state.FollowsDisplay;
                     if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
-                        snapshot = new(reading.Timestamp, Environment.MachineName, ScreenPolicy.Decide(sleeping, manual, display, follow, warming), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
+                        snapshot = new(reading.Timestamp, Environment.MachineName, state.Decide(manual), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
                             new PcState(sleeping, manual, display, followMode), PanelTheme: theme);
                         lastFrame = reading; lastSuspended = sleeping; lastManual = manual; lastDisplay = display; lastWarming = warming; lastFollow = follow;
                         lastTheme = theme;
@@ -241,10 +231,10 @@ public sealed class Controller : IDisposable
                         if (config.CpuFanId.Length > 0) {
                             var fan = next.Readings.FirstOrDefault(r => r.Type == "Fan" && r.Id == config.CpuFanId);
                             var metrics = new Dictionary<string, Metric>(next.Metrics) { ["cpuFan"] = new("CPU 风扇", "RPM", fan?.Value, fan == null ? null : fan.Hardware + " · " + fan.Name) };
-                            next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : next.Warning?.Contains("CPU_FAN 暂按") == true ? null : next.Warning };
+                            next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : SensorSelection.IsProvisionalFanWarning(next.Warning) ? null : next.Warning };
                         }
                         var network = networkMonitor.Sample();
-                        bool captureFrames = config.EnableGameFps && PhoneOnline && !suspended && !manualOff && !(config.ScreenFollow == ScreenFollowModes.Display && DisplayOffNow);
+                        bool captureFrames = DisplayStatus(config).CaptureFrames(config.EnableGameFps, PhoneOnline, manualOff);
                         var fps = FrameRateMonitor.Missing(!config.EnableGameFps ? "帧率监控已关闭" : !captureFrames ? "手机离线 / 面板息屏" : "请在电脑授权完整读取（UAC）");
                         if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe)
                             fps = await FrameRatePipe.Read(framesPipe, captureFrames, stop.Token);

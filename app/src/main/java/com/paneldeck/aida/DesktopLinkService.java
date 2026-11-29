@@ -129,7 +129,7 @@ public final class DesktopLinkService extends Service {
         long now = SystemClock.elapsedRealtime();
         boolean locked = getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
         if (DesktopScreenPolicy.needsWake(connected(), proposed, power.isInteractive(), locked, MainActivity.panelResumed)
-                && now - lastWakeAttempt >= 15000L) {
+                && DesktopScreenPolicy.wakeAttemptDue(changed, now, lastWakeAttempt)) {
             lastWakeAttempt = now; ScreenWake.wake(this);
         }
         if ("off".equals(proposed) && !"off".equals(appliedMode)) {

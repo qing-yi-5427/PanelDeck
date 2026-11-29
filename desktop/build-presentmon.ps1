@@ -15,7 +15,8 @@ try {
     $env:INCLUDE = "$MsvcRoot/include;$SdkIncludeRoot/ucrt;$SdkIncludeRoot/um;$SdkIncludeRoot/shared"
     $env:LIB = "$MsvcRoot/lib/x64;$SdkLibRoot/um/x64;$SdkLibRoot/ucrt/x64"
     $sources = @('Debug.cpp','GpuTrace.cpp','InterPresentActivity.cpp','NvidiaTraceConsumer.cpp','PresentMonTraceConsumer.cpp','TraceConsumer.cpp','PresentMonTraceSession.cpp','TraceLogging.cpp') | ForEach-Object { Join-Path $PSScriptRoot "third_party/PresentMon/PresentData/$_" }
-    $mode = if ($TestOnly) { @() } else { @('/LD') }
+    $mode = @()
+    if (!$TestOnly) { $mode = @('/LD') }
     $entry = if ($TestOnly) { 'BridgeTests.cpp' } else { 'Bridge.cpp' }
     $binary = if ($TestOnly) { 'BridgeTests.exe' } else { 'PanelDeck.PresentMon.dll' }
     & $compiler /nologo @mode /O2 /MT /EHsc /std:c++20 /DNDEBUG /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /D_WIN32_WINNT=0x0A00 /DNTDDI_VERSION=0x0A000000 /utf-8 /W3 "/Fo$obj/" (Join-Path $PSScriptRoot "PanelDeck.PresentMon/$entry") @sources /link "/OUT:$output/$binary" /OPT:REF /OPT:ICF "/IMPLIB:$output/PanelDeck.PresentMon.lib" advapi32.lib tdh.lib user32.lib
