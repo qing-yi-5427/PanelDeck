@@ -1,7 +1,7 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert/strict'), path = require('path');
-const source = fs.readFileSync(path.join(__dirname, '../panel/panel.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, '../panel/index.html'), 'utf8');
-const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match => fs.readFileSync(path.join(__dirname, '../panel', match[1]), 'utf8')).join('\n');
+const source = fs.readFileSync(path.join(__dirname, '../themes/panel.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../themes/index.html'), 'utf8');
+const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match => fs.readFileSync(path.join(__dirname, '../themes', match[1]), 'utf8')).join('\n');
 const themeContract = fs.readFileSync(path.join(__dirname, '../app/src/main/java/com/paneldeck/aida/PanelTheme.java'), 'utf8');
 const themes = themeContract.match(/String\[\] IDS = \{([^}]+)\}/)[1].match(/"[^"]+"/g).map(value => JSON.parse(value));
 let checks = 0;

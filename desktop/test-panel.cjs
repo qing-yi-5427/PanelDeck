@@ -12,7 +12,7 @@ const context = {
   window: {}, performance: {now: () => now}, Date, innerWidth: 1200, innerHeight: 2608,
   addEventListener() {}, setInterval(callback) { tick = callback; }, location: {protocol: 'file:'}
 };
-vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '../panel/panel.js'), 'utf8'), context);
+vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '../themes/panel.js'), 'utf8'), context);
 const data = {timestamp: 1, sampleAgeMs: 50, metrics: {}, screen: {reason: 'awake'}, cpu: 'CPU', gpu: 'GPU'};
 context.window.PanelDeck.update(data);
 assert.equal(node('freshness').textContent, 'LIVE'); // Phone wall clock and PC timestamp intentionally disagree.

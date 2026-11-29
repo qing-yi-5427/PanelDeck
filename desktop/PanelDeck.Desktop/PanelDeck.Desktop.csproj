@@ -22,7 +22,7 @@
     <EmbeddedResource Include="Assets/paneldeck.ico" LogicalName="PanelDeck.AppIcon" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
-    <Content Include="../../panel/*" Link="panel/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../themes/*.html;../../themes/*.css;../../themes/*.js" Link="panel/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckPresentMonBridge" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('../PanelDeck.PresentMon/bin/PanelDeck.PresentMon.dll')" Text="Build the in-process capture library first: desktop/build-presentmon.ps1 (see desktop/PanelDeck.PresentMon/README.md)." />

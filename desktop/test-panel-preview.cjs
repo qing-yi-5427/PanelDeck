@@ -1,7 +1,7 @@
 // Isolated browser server and synthetic readings; never opens the user's browser.
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-const root=path.resolve(__dirname,'../panel'),out=path.resolve(__dirname,'../artifacts/ui-theme-sync');
+const root=path.resolve(__dirname,'../themes'),out=path.resolve(__dirname,'../artifacts/ui-theme-sync');
 const android=fs.readFileSync(path.resolve(__dirname,'../app/src/main/java/com/paneldeck/aida/PanelTheme.java'),'utf8');
 const themes=android.match(/String\[\] IDS = \{([^}]+)\}/)[1].match(/"[^"]+"/g).map(JSON.parse);
 const catalog=fs.readFileSync(path.resolve(__dirname,'PanelDeck.Desktop/Models.cs'),'utf8');

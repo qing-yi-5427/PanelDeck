@@ -17,10 +17,8 @@ if (-not (Test-Path -LiteralPath $bootstrapCompiler)) { throw '构建启动检�
 if ($LASTEXITCODE -ne 0) { throw '启动检查器构建失败' }
 Copy-Item (Join-Path $PSScriptRoot 'Install-Runtime.ps1') $output -Force
 Copy-Item (Join-Path $PSScriptRoot 'README.md') (Join-Path $output '使用说明.md') -Force
-Copy-Item (Join-Path $PSScriptRoot 'VALIDATION.md') $output -Force
 Copy-Item (Join-Path $PSScriptRoot 'THIRD-PARTY.md') $output -Force
 Copy-Item (Join-Path $PSScriptRoot 'licenses') $output -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'research') $output -Recurse -Force
 Copy-Item (Join-Path $PSScriptRoot 'Install-Collector.ps1') $output -Force
 Copy-Item (Join-Path $PSScriptRoot 'Configure-LAN.ps1') $output -Force
 Copy-Item (Join-Path $PSScriptRoot 'Setup-Windows.ps1') $output -Force

@@ -32,13 +32,9 @@ FPS 本身不需要 PawnIO；部分 CPU / 主板读数仍受驱动和硬件支�
 | --- | --- |
 | [电脑端使用](desktop/README.md) | 安装、配对、授权、设置与常见问题 |
 | [手机与屏幕联动](docs/android.md) | 主题操作、亮灭屏、HyperOS 权限 |
-| [主题说明](panel/THEMES.md) | 九套主题、布局层级和两端同步 |
-| [帧率统计](desktop/research/game-fps.md) | 显示 FPS、帧时间、1% Low 的口径与开销控制 |
-| [PresentMon 指标](desktop/research/presentmon-metrics.md) | 已支持和可扩展的指标 |
+| [主题 HTML 编写指南](themes/README.md) | 共享 HTML 入口、数据绑定、新增主题与双端预览 |
 | [构建与测试](docs/development.md) | 本地依赖、构建顺序和验证入口 |
-| [验证记录](desktop/VALIDATION.md) | 当前验收、历史游戏资源采样及未验证项 |
 | [AIDA64 兼容模式](docs/aida64-mode.md) | 外部 RemoteSensor 网页与原始模板 |
-| [调研与历史记录](desktop/research/README.md) | 实现调研及旧版验收归档 |
 | [第三方组件](desktop/THIRD-PARTY.md) | 依赖来源和许可证 |
 
 数据通过可信私有局域网的 HTTP/SSE 传输，无云端账户或上传。配对令牌不是传输加密，请勿向公网开放端口或分享本地配置文件。

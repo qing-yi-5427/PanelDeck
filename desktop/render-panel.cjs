@@ -60,7 +60,7 @@ async function inspect(page, classic) {
   }, classic);
 }
 (async()=> {
-  const output=path.resolve(__dirname,'../artifacts/ui-2.8.0'); fs.mkdirSync(output,{recursive:true});
+  const output=path.resolve(__dirname,'../artifacts/theme-layout'); fs.mkdirSync(output,{recursive:true});
   const browser=await chromium.launch({headless:true,executablePath:process.env.PANELDECK_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
   const errors=[], failures=[]; let checks=0;
   try {
@@ -68,7 +68,7 @@ async function inspect(page, classic) {
     for(const [width,height] of sizes) for(const theme of selected) {
       assert.ok(allThemes.includes(theme),'Unknown test theme');
       await page.setViewportSize({width,height});
-      await page.goto(pathToFileURL(path.resolve(__dirname,'../panel/index.html')).href+'#theme='+theme);
+      await page.goto(pathToFileURL(path.resolve(__dirname,'../themes/index.html')).href+'#theme='+theme);
       await page.evaluate(data=>{window.PanelDeck.update(data);window.PanelDeck.battery(83,true);window.PanelDeck.pause(true);document.getElementById('clock').innerHTML='21:48<span>:36</span>';},snapshot(baseMetrics));
       assert.equal(await page.locator('body').getAttribute('data-theme'),theme);
       assert.equal(await page.locator('#cpu-fan-label').innerText(),'FAN 1');
@@ -100,7 +100,7 @@ async function inspect(page, classic) {
     await page.evaluate(()=>window.PanelDeck.setTheme('unknown'));
     assert.equal(await page.locator('body').getAttribute('data-theme'),'classic'); assert.deepEqual(errors,[]); checks+=2;
     fs.writeFileSync(path.join(output,'layout-results.json'),JSON.stringify({checks,failures,errors},null,2));
-    assert.deepEqual(failures,[], 'Theme layout failures; see artifacts/ui-2.8.0/layout-results.json');
+    assert.deepEqual(failures,[], 'Theme layout failures; see artifacts/theme-layout/layout-results.json');
     console.log(`PASS: ${checks} headless theme, portrait/landscape, baseline, missing/max/offline and zoom checks; screenshots: ${output}`);
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

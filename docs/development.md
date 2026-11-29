@@ -40,7 +40,7 @@ node desktop/render-panel.cjs
 node desktop/test-panel-preview.cjs
 ```
 
-原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前九主题渲染产物位于 `artifacts/ui-2.8.0/`，均为明确标注的示例数据。`render-panel-gallery.cjs` 是旧版四方案对比工具，不作为当前九主题验收入口。
+原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前九主题渲染产物位于 `artifacts/theme-layout/`，均为明确标注的示例数据。
 
 普通测试不会安装运行时、配置防火墙或请求 UAC。真机测试使用独立夹具与临时 ADB 转发，仅用于测试，不属于产品的日常连接方式。
 
@@ -49,5 +49,3 @@ Android 仪器测试结束后会停止被测试应用。需重新启动 `com.pan
 ## 发布与验收
 
 发布前确认两端版本、原生 DLL、第三方许可证及完整包内容一致，安装包随 Release 提供 SHA-256 校验文件。不要把配对令牌、设备配置或签名私钥放入仓库。
-
-合成事件与布局检查不等于真实游戏兼容性或性能校准。当前已完成与尚未完成的范围见 [验证记录](../desktop/VALIDATION.md)，旧测量见 [历史索引](../desktop/research/README.md)。
