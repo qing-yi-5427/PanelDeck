@@ -5,9 +5,8 @@ namespace PanelDeck;
 public sealed class MainForm : BorderlessForm
 {
     private readonly Controller controller;
-    private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Padding = new Point(22, 8) };
-    private readonly TabPage overviewTab = new("概览") { BackColor = UiTheme.Background };
-    private readonly TabPage settingsTab = new("设置与配对") { BackColor = UiTheme.Background };
+    private readonly DashboardNavigation navigation = new();
+    private readonly Panel content = new() { Dock = DockStyle.Fill };
     private readonly TableLayoutPanel overviewPage = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
     private SettingsView? settingsPage;
     private readonly bool preview;
@@ -35,20 +34,10 @@ public sealed class MainForm : BorderlessForm
         StartPosition = FormStartPosition.CenterScreen; BackColor = UiTheme.Background; ForeColor = UiTheme.Ink;
         Font = UiTheme.Font(10); AutoScaleMode = AutoScaleMode.None;
         var root = overviewPage;
-        tabs.TabPages.AddRange([overviewTab, settingsTab]);
-        tabs.Selecting += (_, e) => { if (settingsPage?.Saving == true) e.Cancel = true; };
-        tabs.Selected += (_, e) => {
-            if (e.TabPage == settingsTab) {
-                var view = EnsureSettings();
-                view.ActivateTab();
-                AcceptButton = view.SaveButton;
-            } else {
-                settingsPage?.DeactivateTab();
-                AcceptButton = null;
-            }
-        };
-        Controls.Add(tabs);
-        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); overviewTab.Controls.Add(root);
+        navigation.Overview.Click += (_, _) => ReturnToOverview();
+        navigation.Settings.Click += (_, _) => SelectTab(true);
+        Controls.Add(content);
+        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); content.Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0), Padding = new(18) };
         var logo = new PictureBox { Image = AppIcon.Value.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new(22, 30, 44, 44) }; sidebar.Controls.Add(logo);
         var brand = UiTheme.Label("曜屏", 20, bold: true); brand.Location = new(76, 26); sidebar.Controls.Add(brand);
@@ -99,7 +88,7 @@ public sealed class MainForm : BorderlessForm
         }
         RefreshState();
         Shown += (_, _) => Application.Idle += PreparePairingTab;
-        InstallChrome(tabs);
+        InstallChrome(content, navigation);
         UiTheme.ApplyBackground(this);
         // Changing AutoScaleMode clears its baseline; assign the 96-DPI design size afterwards.
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
@@ -112,7 +101,8 @@ public sealed class MainForm : BorderlessForm
     private SettingsView EnsureSettings() {
         if (settingsPage != null) return settingsPage;
         settingsPage = new SettingsView(controller, ResetSettings);
-        settingsTab.Controls.Add(settingsPage);
+        settingsPage.Visible = false;
+        content.Controls.Add(settingsPage);
         return settingsPage;
     }
     private void ResetSettings(bool saved) {
@@ -120,7 +110,9 @@ public sealed class MainForm : BorderlessForm
         AcceptButton = null;
         settingsPage.Dispose();
         settingsPage = null;
-        var view = ShowSettingsPage(section);
+        var view = EnsureSettings();
+        view.SelectPage(section);
+        view.Show();
         view.ActivateTab();
         view.ShowResult(saved ? "设置已保存。" : "已放弃此次修改。");
         AcceptButton = view.SaveButton;
@@ -128,10 +120,38 @@ public sealed class MainForm : BorderlessForm
     internal SettingsView ShowSettingsPage(int index) {
         var view = EnsureSettings();
         view.SelectPage(index);
-        tabs.SelectedTab = settingsTab;
+        SelectTab(true);
         return view;
     }
-    internal void ReturnToOverview() => tabs.SelectedTab = overviewTab;
+    private void SelectTab(bool settings) {
+        if (settingsPage?.Saving == true || navigation.Settings.Checked == settings) return;
+        navigation.Settings.Checked = settings;
+        navigation.Overview.Checked = !settings;
+        content.SuspendLayout();
+        if (settings) {
+            var view = EnsureSettings();
+            view.ActivateTab();
+            overviewPage.Hide();
+            view.Show();
+            AcceptButton = view.SaveButton;
+        } else {
+            settingsPage?.DeactivateTab();
+            settingsPage?.Hide();
+            overviewPage.Show();
+            AcceptButton = null;
+        }
+        content.ResumeLayout(true);
+    }
+    internal void ReturnToOverview() => SelectTab(false);
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
+        if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab)
+            || (navigation.ContainsFocus && keyData is Keys.Left or Keys.Right)) {
+            SelectTab(!navigation.Settings.Checked);
+            (navigation.Settings.Checked ? navigation.Settings : navigation.Overview).Focus();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
     protected override void OnFormClosing(FormClosingEventArgs e) {
         if (settingsPage?.Saving == true && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
         base.OnFormClosing(e);

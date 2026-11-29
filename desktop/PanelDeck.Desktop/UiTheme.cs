@@ -53,6 +53,7 @@ internal sealed class UiButton : Button
 {
     protected override void Dispose(bool disposing) { var font = Font; base.Dispose(disposing); if (disposing) font.Dispose(); }
     [System.ComponentModel.DefaultValue(false)] public bool Primary { get; set; }
+    [System.ComponentModel.DefaultValue(false)] public bool SidebarItem { get; set; }
     private bool selected;
     [System.ComponentModel.DefaultValue(false)] public bool Selected { get => selected; set { if (selected != value) { selected = value; Invalidate(); } } }
     private bool hover;
@@ -70,14 +71,26 @@ internal sealed class UiButton : Button
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         bool strong = Primary || Selected;
         Color fill = !Enabled ? Color.FromArgb(230, 233, 239) : strong ? (hover ? Color.FromArgb(26, 90, 201) : UiTheme.Blue) : hover ? Color.FromArgb(230, 236, 247) : Color.White;
+        if (SidebarItem) fill = Selected ? Color.White : hover ? Color.FromArgb(239, 243, 248) : Surface;
         using var path = UiTheme.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 9 * (DeviceDpi / 96f));
         using var brush = new SolidBrush(fill); e.Graphics.FillPath(brush, path);
-        using var pen = new Pen(strong && Enabled ? fill : UiTheme.Border); e.Graphics.DrawPath(pen, path);
+        using var pen = new Pen(strong && Enabled ? fill : UiTheme.Border); if (!SidebarItem) e.Graphics.DrawPath(pen, path);
         float paintScale = DeviceDpi / 96f;
         using var textFont = new Font(Font.FontFamily, Font.SizeInPoints * 96f / 72f * paintScale, Font.Style, GraphicsUnit.Pixel);
-        using var textBrush = new SolidBrush(!Enabled ? UiTheme.Muted : strong ? Color.White : UiTheme.Ink);
+        var ink = SidebarItem ? (Selected ? UiTheme.Blue : UiTheme.Muted) : strong ? Color.White : UiTheme.Ink;
+        using var textBrush = new SolidBrush(Enabled ? ink : UiTheme.Muted);
         using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-        e.Graphics.DrawString(Text, textFont, textBrush, ClientRectangle, format);
+        var bounds = ClientRectangle;
+        if (SidebarItem) {
+            int inset = (int)(18 * paintScale);
+            bounds = new Rectangle(inset, 0, Width - inset, Height);
+            format.Alignment = StringAlignment.Near;
+            if (Selected) {
+                using var mark = new Pen(UiTheme.Blue, 3 * paintScale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                e.Graphics.DrawLine(mark, 6 * paintScale, Height * .34f, 6 * paintScale, Height * .66f);
+            }
+        }
+        e.Graphics.DrawString(Text, textFont, textBrush, bounds, format);
         if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -5, -5));
     }
 }

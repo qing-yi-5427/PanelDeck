@@ -39,7 +39,7 @@
 
 ## 开始使用
 
-1. 在 Windows 完整解压 `PanelDeck-PC-2.9.4-Lite.zip`，运行 `PanelDeck.Launcher.exe`。启动助手会检查所需的 .NET 10 运行时。
+1. 在 Windows 完整解压 `PanelDeck-PC-2.9.5-Lite.zip`，运行 `PanelDeck.Launcher.exe`。启动助手会检查所需的 .NET 10 运行时。
 2. 在手机安装 `PanelDeck-Android-2.8.2.apk`。两端接入同一可信局域网，在电脑“设置与配对 → 连接与配对”允许局域网连接并生成配对码，然后在手机输入电脑地址和配对码。
 3. 如需游戏 FPS 或更多硬件读数，在电脑概览中点击“授权完整读取”。也可在“采集与运行”启用登录后自动完整采集。
 

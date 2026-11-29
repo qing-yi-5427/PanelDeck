@@ -14,9 +14,10 @@ public class BorderlessForm : Form
     private const int WmNcPaint = 0x0085, WmNcActivate = 0x0086;
     private const int WmNcLeftButtonDown = 0x00A1, HtCaption = 2;
     private const int WsThickFrame = 0x00040000, WsSysMenu = 0x00080000, WsMinimizeBox = 0x00020000, WsMaximizeBox = 0x00010000;
-    private const int DesignBarHeight = 40, DesignBorder = 6;
+    private const int DesignBarHeight = 48, DesignBorder = 6;
     private TableLayoutPanel? frame;
     private Panel? titleBar;
+    private Control? navigation;
     private CaptionTitle? caption;
     private CaptionButton? minimize, maximize, close;
     private bool canMaximize = true, canMinimize = true;
@@ -28,13 +29,14 @@ public class BorderlessForm : Form
     }
 
     /// <summary>
-    /// Adds a 40px title bar and a 6px resize edge at the 96-DPI design baseline.
+    /// Adds a 48px title bar and a 6px resize edge at the 96-DPI design baseline.
     /// Existing content dimensions are preserved. Call before final autoscaling.
     /// </summary>
-    protected void InstallChrome(Control content, bool allowMaximize = true, bool allowMinimize = true)
+    protected void InstallChrome(Control content, Control navigation, bool allowMaximize = true, bool allowMinimize = true)
     {
         if (frame != null) throw new InvalidOperationException("Window chrome is already installed.");
         if (content.Parent != this) throw new ArgumentException("Content must be a direct child of this form.", nameof(content));
+        this.navigation = navigation;
         canMaximize = allowMaximize; canMinimize = allowMinimize;
         MaximizeBox = canMaximize; MinimizeBox = canMinimize;
         var previousClient = ClientSize; var previousMinimum = MinimumSize;
@@ -53,7 +55,7 @@ public class BorderlessForm : Form
         minimize.Click += (_, _) => WindowState = FormWindowState.Minimized;
         maximize.Click += (_, _) => ToggleMaximize();
         close.Click += (_, _) => Close(); // Keeps the derived form's FormClosing / tray contract.
-        titleBar.Controls.AddRange([caption, minimize, maximize, close]);
+        titleBar.Controls.AddRange([caption, navigation, minimize, maximize, close]);
         titleBar.MouseDown += DragTitleBar; caption.MouseDown += DragTitleBar;
         titleBar.MouseDoubleClick += DoubleClickTitleBar; caption.MouseDoubleClick += DoubleClickTitleBar;
         titleBar.Layout += (_, _) => LayoutCaption();
@@ -76,7 +78,11 @@ public class BorderlessForm : Form
         }
         Place(close, true); Place(maximize, canMaximize); Place(minimize, canMinimize);
         int inset = Math.Max(8, titleBar.Height / 3);
-        caption.SetBounds(inset, 0, Math.Max(0, right - inset * 2), titleBar.Height);
+        int width = titleBar.Height * 5;
+        int height = titleBar.Height * 3 / 4;
+        int left = (titleBar.Width - width) / 2;
+        navigation!.SetBounds(left, (titleBar.Height - height) / 2, width, height);
+        caption.SetBounds(inset, 0, Math.Max(0, left - inset * 2), titleBar.Height);
     }
 
     private void DragTitleBar(object? sender, MouseEventArgs e)
@@ -204,10 +210,13 @@ public class BorderlessForm : Form
         protected override void OnPaint(PaintEventArgs e) {
             // Geometry is already DPI-scaled by the form; derive the caption font
             // from the bar height so detached previews follow the same proportions.
-            using var font = new Font(Font.FontFamily, Math.Max(10, Height * 0.30f), FontStyle.Regular, GraphicsUnit.Pixel);
+            using var font = new Font(Font.FontFamily, Math.Max(10, Height * 0.30f), FontStyle.Bold, GraphicsUnit.Pixel);
             using var brush = new SolidBrush(ForeColor);
             using var format = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            e.Graphics.DrawString(Text, font, brush, ClientRectangle, format);
+            int icon = Height / 2;
+            e.Graphics.DrawIcon(AppIcon.Value, new Rectangle(0, (Height - icon) / 2, icon, icon));
+            int left = icon + Height / 6;
+            e.Graphics.DrawString(Text, font, brush, new Rectangle(left, 0, Math.Max(0, Width - left), Height), format);
         }
     }
 

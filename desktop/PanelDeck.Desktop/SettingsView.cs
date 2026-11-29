@@ -30,9 +30,9 @@ internal sealed class SettingsView : UserControl
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
         root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0) }; root.Controls.Add(sidebar);
-        var title = UiTheme.Label("设置", 24, bold: true); title.Location = new(24, 28); sidebar.Controls.Add(title);
+        var title = UiTheme.Label("设置", 17, bold: true); title.Location = new(24, 28); sidebar.Controls.Add(title);
         foreach (var name in sectionNames) {
-            int index = navButtons.Count; var nav = UiTheme.Button(name, () => SelectPage(index)); nav.SetBounds(18, 90 + index * 53, 172, 42); navButtons.Add(nav); sidebar.Controls.Add(nav);
+            int index = navButtons.Count; var nav = UiTheme.Button(name, () => SelectPage(index)); nav.SidebarItem = true; nav.SetBounds(16, 78 + index * 46, 176, 40); navButtons.Add(nav); sidebar.Controls.Add(nav);
         }
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(28, 25, 28, 18), Margin = new(0) };
         body.RowStyles.Add(new(SizeType.Percent, 100)); body.RowStyles.Add(new(SizeType.Absolute, 52)); body.RowStyles.Add(new(SizeType.Absolute, 44)); root.Controls.Add(body, 1, 0); body.Controls.Add(pages);

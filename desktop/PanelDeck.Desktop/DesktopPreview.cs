@@ -76,7 +76,7 @@ public static class DesktopPreview
         main.ApplySnapshot(Sample(), true, 100, true);
         Capture(main, Path.Combine(directory, "desktop-runtime.png"));
         Require(Math.Abs(main.ClientSize.Width - 1092 * main.DeviceDpi / 96f) <= 2, "Main content did not scale with its font/DPI");
-        Require(Math.Abs(main.ClientSize.Height - 812 * main.DeviceDpi / 96f) <= 2, "Main vertical DPI baseline lost");
+        Require(Math.Abs(main.ClientSize.Height - 820 * main.DeviceDpi / 96f) <= 2, "Main vertical DPI baseline lost");
         main.Size = main.MinimumSize;
         Capture(main, Path.Combine(directory, "desktop-minimum.png"));
         for (int page = 0; page < 5; page++) {
