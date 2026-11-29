@@ -6,6 +6,8 @@ internal sealed class SettingsView : UserControl
 {
     private readonly Controller controller;
     private readonly List<ThemeTile> tiles = new();
+    private TableLayoutPanel? themeGallery;
+    private ThemePackDescriptor[] externalThemes = [];
     private string selectedTheme = PanelThemes.All[0].Id;
     private bool themeEdited, refreshingTheme;
     internal bool Saving { get; private set; }
@@ -56,6 +58,7 @@ internal sealed class SettingsView : UserControl
         if (SelectedSection < 0) SelectPage(0);
         tabActive = true;
         if (SelectedSection == 0) refreshAddresses?.Invoke();
+        if (SelectedSection == 1) RefreshThemeGallery();
         RefreshThemeSelection();
         timer.Start();
     }
@@ -94,6 +97,7 @@ internal sealed class SettingsView : UserControl
         navButtons[index].Selected = true;
         section.Show();
         if (index == 0 && tabActive) refreshAddresses?.Invoke();
+        if (index == 1) RefreshThemeGallery();
     }
     private TableLayoutPanel BuildNetwork() {
         var s = controller.Settings;
@@ -154,26 +158,21 @@ internal sealed class SettingsView : UserControl
     }
     private TableLayoutPanel BuildAppearance() {
         var appearance = Page("面板外观", "电脑预览与手机面板，共用同一套主题。");
-        var gallery = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new(0) };
-        for (int i = 0; i < 3; i++) gallery.ColumnStyles.Add(new(SizeType.Percent, 100f / 3));
-        foreach (var theme in PanelThemes.All) {
-            int index = tiles.Count;
-            if (index % 3 == 0) gallery.RowStyles.Add(new(SizeType.Absolute, 154));
-            var tile = new ThemeTile(theme) { Dock = DockStyle.Fill, Margin = new(3, 4, 7, 6) };
-            tile.CheckedChanged += (_, _) => {
-                if (!tile.Checked) return;
-                selectedTheme = theme.Id;
-                if (!refreshingTheme) themeEdited = true;
-            };
-            tile.Click += (_, _) => themeEdited = true;
-            tiles.Add(tile);
-            gallery.Controls.Add(tile, index % 3, index / 3);
-        }
+        themeGallery = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new(0) };
+        for (int i = 0; i < 3; i++) themeGallery.ColumnStyles.Add(new(SizeType.Percent, 100f / 3));
         int galleryRow = appearance.RowCount++;
         appearance.RowStyles.Add(new(SizeType.AutoSize));
-        appearance.Controls.Add(gallery, 0, galleryRow);
-        appearance.SetColumnSpan(gallery, 2);
-        RefreshThemeSelection();
+        appearance.Controls.Add(themeGallery, 0, galleryRow);
+        appearance.SetColumnSpan(themeGallery, 2);
+        var openFolder = UiTheme.Button("打开主题文件夹 ↗", () => {
+            try {
+                var path = System.IO.Directory.CreateDirectory(controller.Themes.Root).FullName;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            } catch (Exception ex) { message.Text = "无法打开主题文件夹：" + ex.Message; }
+        });
+        openFolder.Width = 178;
+        Row(appearance, "外置主题", openFolder);
+        Hint(appearance, "把主题包放入主题文件夹，重新打开面板外观后即可选择。");
         Section(appearance, "预览所选主题");
         void Preview(bool landscape) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             controller.PreviewUrl(selectedTheme, landscape)) { UseShellExecute = true });
@@ -182,6 +181,39 @@ internal sealed class SettingsView : UserControl
         Row(appearance, "手机比例", portraitPreview); Row(appearance, "横屏布局", landscapePreview);
         Hint(appearance, "保存后同步到已配对手机；手机离线时会在下次连接后应用。");
         return appearance;
+    }
+    private void RefreshThemeGallery() {
+        var gallery = themeGallery;
+        if (gallery == null) return;
+        var packs = controller.Themes.Refresh(force: true);
+        if (tiles.Count != 0 && externalThemes.Select(pack => (pack.Id, pack.Version)).SequenceEqual(packs.Select(pack => (pack.Id, pack.Version)))) return;
+        externalThemes = packs;
+        gallery.SuspendLayout();
+        try {
+            int Px(int value) => (value * gallery.DeviceDpi + 48) / 96;
+            foreach (var tile in tiles) tile.Dispose();
+            tiles.Clear();
+            gallery.RowStyles.Clear();
+            var options = PanelThemes.All.Concat(packs.Select(pack => new PanelThemeOption(pack.Id, pack.Name, pack.Description)));
+            foreach (var theme in options) {
+                int index = tiles.Count;
+                if (index % 3 == 0) gallery.RowStyles.Add(new(SizeType.Absolute, Px(154)));
+                var tile = new ThemeTile(theme) { Dock = DockStyle.Fill, Margin = new(Px(3), Px(4), Px(7), Px(6)) };
+                tile.CheckedChanged += (_, _) => {
+                    if (!tile.Checked) return;
+                    selectedTheme = theme.Id;
+                    if (!refreshingTheme) themeEdited = true;
+                };
+                tile.Click += (_, _) => themeEdited = true;
+                tiles.Add(tile);
+                gallery.Controls.Add(tile, index % 3, index / 3);
+            }
+            if (!controller.Themes.IsKnown(selectedTheme)) {
+                themeEdited = false;
+                selectedTheme = PanelThemes.All[0].Id;
+            }
+            SetThemeSelection(themeEdited ? selectedTheme : controller.Settings.PanelTheme);
+        } finally { gallery.ResumeLayout(true); }
     }
     private TableLayoutPanel BuildDisplay() {
         var s = controller.Settings;
@@ -303,7 +335,9 @@ internal sealed class SettingsView : UserControl
     }
     private void RefreshThemeSelection() {
         if (themeEdited || tiles.Count == 0) return;
-        var id = controller.Settings.PanelTheme;
+        SetThemeSelection(controller.Settings.PanelTheme);
+    }
+    private void SetThemeSelection(string id) {
         var tile = tiles.FirstOrDefault(t => t.ThemeId == id) ?? tiles[0];
         refreshingTheme = true;
         try { tile.Checked = true; } finally { refreshingTheme = false; }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="PanelDeck 曜屏" Language="2052" Codepage="936"
+           Version="$(var.ProductVersion)" Manufacturer="PanelDeck" UpgradeCode="FD579CBE-EFFC-4BC4-A25A-0BF39DE922D2">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" SummaryCodepage="936" />
+    <MajorUpgrade DowngradeErrorMessage="已经安装了更新版本的 PanelDeck。" Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon" SourceFile="$(var.AppIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder"><Directory Id="INSTALLFOLDER" Name="PanelDeck" /></Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Feature Id="PanelDeck" Title="PanelDeck" Level="1"><ComponentGroupRef Id="PublishedFiles" /></Feature>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <UIRef Id="WixUI_InstallDir" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="5">NOT Installed</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="5">1</Publish>
+    </UI>
+  </Product>
+</Wix>

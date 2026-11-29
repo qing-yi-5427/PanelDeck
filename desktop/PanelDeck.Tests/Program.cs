@@ -112,6 +112,7 @@ await using var server = new LanServer("127.0.0.1", 0, () => frame, () => token,
 });
 await server.Start();
 using var client = new HttpClient { BaseAddress = new Uri(server.Address), Timeout = TimeSpan.FromSeconds(5) };
+await ThemePackTests.Run(frame, token, Assert);
 foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio" }) {
     using var style = await client.GetAsync("/layout-" + theme + ".css");
     Assert(style.IsSuccessStatusCode && style.Content.Headers.ContentType?.MediaType == "text/css" &&

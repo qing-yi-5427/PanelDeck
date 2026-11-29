@@ -22,6 +22,15 @@
 | PC 自包含版 | `artifacts/PanelDeck-Desktop-<项目版本>/` |
 | Android Debug APK | `app/build/outputs/apk/debug/app-debug.apk` |
 
+发布 Windows MSI 时，以干净目录作为发布目录，再运行下面的命令。WiX 3.14 的 `bin` 目录需包含 heat、candle、light 和 WixUIExtension。安装包包含开始菜单入口，沿用启动助手的运行时检查。
+
+```powershell
+./desktop/build-desktop.ps1 -FrameworkDependent -OutputDirectory artifacts/publish-windows
+./desktop/build-installer.ps1 -WixBin C:/tools/wix314 -PublishDirectory artifacts/publish-windows -OutputDirectory artifacts/release
+```
+
+Android 发行包运行 `./gradlew.bat assembleRelease`，使用 Android SDK 的 `apksigner` 签名，并与上一版 APK 的签名证书 SHA-256 比对后发布。
+
 省略 `-FrameworkDependent` 可生成附带 .NET 运行时的自包含包。`-OutputDirectory` 可指定独立输出目录，避免覆盖运行中的版本；`-IncludeDriver` 可额外打包 PawnIO 安装程序。运行包不是源码目录，更新前应从托盘完整退出旧程序。
 
 ## 验证入口
@@ -41,6 +50,8 @@ node desktop/test-panel-preview.cjs
 ```
 
 原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前十五主题渲染产物位于 `artifacts/theme-layout/`，均为明确标注的示例数据。
+
+扩展主题的安卓端到端测试使用 Android 模拟器和临时局域网服务。用 `./gradlew.bat -PthemePackTest=true assembleDebugAndroidTest` 构建测试 APK，安装对应应用及测试 APK 后执行 `adb shell am instrument -w com.paneldeck.aida.test/com.paneldeck.aida.ThemePackInstrumentation`。
 
 普通测试不会安装运行时、配置防火墙或请求 UAC。真机测试使用独立夹具与临时 ADB 转发，仅用于测试，不属于产品的日常连接方式。
 

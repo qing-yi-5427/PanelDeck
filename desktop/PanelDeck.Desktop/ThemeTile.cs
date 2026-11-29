@@ -4,7 +4,7 @@ namespace PanelDeck;
 
 internal sealed class ThemeTile : RadioButton
 {
-    private readonly Bitmap thumbnail;
+    private readonly Bitmap? thumbnail;
     private readonly string title, subtitle;
     internal string ThemeId { get; }
 
@@ -16,10 +16,12 @@ internal sealed class ThemeTile : RadioButton
         var name = theme.Name.Split(" · ", 2);
         title = name[0];
         subtitle = name.Length == 2 ? name[1] : "";
-        using var stream = typeof(ThemeTile).Assembly.GetManifestResourceStream($"PanelDeck.Themes.{theme.Id}.png")
-            ?? throw new InvalidOperationException($"缺少主题预览图 {theme.Id}");
-        using var image = Image.FromStream(stream);
-        thumbnail = new Bitmap(image);
+        if (PanelThemes.IsKnown(theme.Id)) {
+            using var stream = typeof(ThemeTile).Assembly.GetManifestResourceStream($"PanelDeck.Themes.{theme.Id}.png")
+                ?? throw new InvalidOperationException($"缺少主题预览图 {theme.Id}");
+            using var image = Image.FromStream(stream);
+            thumbnail = new Bitmap(image);
+        } else if (subtitle.Length == 0) subtitle = "外置主题";
         Appearance = Appearance.Button;
         Cursor = Cursors.Hand;
         SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -39,11 +41,14 @@ internal sealed class ThemeTile : RadioButton
         g.FillPath(fill, outline);
         g.DrawPath(stroke, outline);
         int height = bounds.Height - Px(18);
-        int width = height * thumbnail.Width / thumbnail.Height;
-        var picture = new Rectangle(bounds.Left + Px(9), bounds.Top + Px(9), width, height);
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(thumbnail, picture);
-        int left = picture.Right + Px(9);
+        int left = bounds.Left + Px(12);
+        if (thumbnail != null) {
+            int width = height * thumbnail.Width / thumbnail.Height;
+            var picture = new Rectangle(bounds.Left + Px(9), bounds.Top + Px(9), width, height);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(thumbnail, picture);
+            left = picture.Right + Px(9);
+        }
         int labelHeight = Px(23);
         int textHeight = subtitle.Length == 0 ? labelHeight : labelHeight + Px(25);
         var label = new Rectangle(left, bounds.Top + (bounds.Height - textHeight) / 2, Math.Max(1, bounds.Right - left - Px(5)), labelHeight);
@@ -58,7 +63,7 @@ internal sealed class ThemeTile : RadioButton
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) thumbnail.Dispose();
+        if (disposing) thumbnail?.Dispose();
         base.Dispose(disposing);
     }
 }

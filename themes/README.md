@@ -50,14 +50,38 @@ PanelDeck.update({
 });
 ```
 
-## 新增一个可在两端选择的主题
+## 扩展主题包
 
-以新 ID `slate` 为例。主题 ID 会写入设置并在两端同步，发布后应保持稳定。
+从 2.10.0 开始，可在 Windows 的“设置与配对 → 面板外观”打开主题文件夹。每个主题使用独立子目录，目录名和清单的 `id` 一致。下面的例子使用 `%LOCALAPPDATA%\PanelDeck\themes\slate\`。
 
-1. 在 `panel.css` 中增加 `body[data-theme="slate"]` 规则，以现有双列主题为起点。需要独立布局时，可参考 `layout-editorial.css` 新建 `layout-slate.css`，在共享 `index.html` 加入样式链接，并在桌面服务 [LanServer.cs](../desktop/PanelDeck.Desktop/LanServer.cs) 的布局样式路由中加入 `slate`。
-2. 在 [panel.js](panel.js) 的 `themes` 加入 ID。若实现了横屏专用布局，同时加入 `layoutThemes`，并编写该主题的横屏规则。竖屏设计画布宽 1200 像素，独立横屏画布宽 2000 像素；缩放由共享脚本负责。
-3. 在 Android 的 [PanelTheme.java](../app/src/main/java/com/paneldeck/aida/PanelTheme.java) 为 `IDS`、`NAMES`、`DESCRIPTIONS` 在同一位置添加条目；在 PC 的 [Models.cs](../desktop/PanelDeck.Desktop/Models.cs) 中更新 `PanelThemes.All`。在 [preview.js](preview.js) 的 `names` 中加入相同 ID 和显示名称。将该主题的竖屏预览缩略图存入 `desktop/PanelDeck.Desktop/Assets/Themes/slate.png`（建议 180 × 390 像素），电脑端的选图卡片会按 ID 读取该图片。
-4. 在 [render-panel.cjs](../desktop/render-panel.cjs) 的主题列表中加入新主题，共享双列布局的主题放入 `legacy` 列表。检查竖屏、横屏、长型号、缺失读数与离线状态。重新构建 PC 和 APK 后，在两端分别选择、预览并保存新主题，检查设置同步。
+**theme.json**
+
+```json
+{
+  "id": "slate",
+  "name": "石青",
+  "description": "深青底色搭配浅青色 GPU 读数。",
+  "landscape": false,
+  "assets": []
+}
+```
+
+**theme.css**
+
+```css
+body[data-theme="slate"] {
+  --bg: #102226;
+  --surface: #183137;
+  --text: #f2f8f7;
+  --gpu: #76dfcf;
+}
+```
+
+将这两个 UTF-8 文件放在同一目录，重新打开面板外观即可预览和保存。已配对的 Android 手机连接后会下载主题，之后可离线显示。沿用相同 ID 修改样式或替换资源，程序会按内容识别更新。删除整个主题目录后，两端在下次刷新时移除该选项。
+
+主题 ID 使用小写英文字母开头，其余可用小写字母、数字和连字符，最多 40 个字符，且与内置主题和其他主题互异。将图片或字体放在同一目录，把文件名列入 `assets`，再从 CSS 用相对路径引用，例如 `url("flower.webp")`。样式作用于现有的时钟和硬件读数元素。需要横屏重排时，将 `landscape` 设为 `true`，用 `body.landscape[data-theme="slate"]` 编写横屏规则。竖屏画布宽 1200 像素，独立横屏画布宽 2000 像素。
+
+可用的资源格式包括 PNG、JPEG、WebP、GIF、AVIF、WOFF 和 WOFF2。文件名使用英文字母、数字、下划线或连字符，扩展名前最多 64 个字符，首字符为字母或数字。CSS 最大 1 MiB，每项资源最大 12 MiB，每包最多 24 项资源、合计 32 MiB。程序一次可载入最多 64 个扩展主题、合计 96 MiB。
 
 ## 验证
 

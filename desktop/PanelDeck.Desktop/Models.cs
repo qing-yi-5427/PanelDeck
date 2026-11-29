@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace PanelDeck;
 
@@ -34,6 +35,7 @@ public sealed record PanelThemeOption(string Id, string Name, string Description
 
 public static class PanelThemes
 {
+    private static readonly Regex PackId = new(@"\A[a-z][a-z0-9-]{0,39}\z", RegexOptions.CultureInvariant);
     public static readonly PanelThemeOption[] All = [
         new("classic", "经典 · 仪表盘", "经典双列仪表，大字读数与清晰分区。"),
         new("material", "Material · 安卓", "柔和配色与圆角卡片。"),
@@ -51,9 +53,15 @@ public static class PanelThemes
         new("express", "星穹铁道", "六块碎片分别显示 GPU 占用率、温度、风扇转速、频率、功耗和显存占用率，对应读数有效时节点点亮。"),
         new("interknot", "六分街 · 深夜频道", "奶油色 CRT 和荧光帧率读数，显示连接状态与帧时间。")
     ];
-    public static bool IsKnown(string? id) => All.Any(theme => theme.Id == id);
-    public static string PreviewPath(string? theme = null, bool landscape = false) =>
-        "/preview?orientation=" + (landscape ? "landscape" : "portrait") + (IsKnown(theme) ? "&theme=" + theme : "");
+    public static bool IsKnown(string? id)
+    {
+        foreach (var theme in All)
+            if (theme.Id == id) return true;
+        return false;
+    }
+    public static bool IsPackId(string? id) => id != null && PackId.IsMatch(id);
+    public static string PreviewPath(string? theme = null, bool landscape = false, bool installedPack = false) =>
+        "/preview?orientation=" + (landscape ? "landscape" : "portrait") + (IsKnown(theme) || (installedPack && IsPackId(theme)) ? "&theme=" + theme : "");
 }
 
 public sealed class Settings
@@ -93,7 +101,7 @@ public sealed class Settings
     {
         if (AutoFullCollection) StartWithWindows = true;
         CpuFanId ??= "";
-        if (!PanelThemes.IsKnown(PanelTheme)) PanelTheme = "";
+        if (!PanelThemes.IsPackId(PanelTheme)) PanelTheme = "";
         ScreenFollow = ScreenFollowModes.Normalize(ScreenFollow);
         ScreenOnDelaySeconds = Math.Clamp(ScreenOnDelaySeconds, 0, 60);
         Port = Math.Clamp(Port, 1024, 65535);

@@ -74,7 +74,9 @@ public final class MainActivity extends Activity {
     private boolean batteryReceiverRegistered;
     private String activeTheme = "classic";
     private Dialog controlDialog;
-    private boolean desktopPageReady;
+    private volatile boolean desktopPageReady;
+    private Object appliedPackRevision;
+    private String appliedPanelTheme;
     private boolean themePreview;
 
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -107,6 +109,7 @@ public final class MainActivity extends Activity {
         ScheduleManager.ensureDefaults(this);
         HolidaySync.ensureOfflineData(this);
         prefs = ScheduleManager.prefs(this);
+        ThemePacks.load(this, prefs.getString(DesktopLinkService.KEY_URL, ""), prefs.getString(DesktopLinkService.KEY_TOKEN, ""));
         activeTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
         prepareWakeWindow();
         buildInterface();
@@ -400,6 +403,17 @@ public final class MainActivity extends Activity {
         panel.setBackgroundColor(Color.BLACK);
         panel.setOverScrollMode(View.OVER_SCROLL_NEVER);
         panel.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String url=request.getUrl().toString();
+                if(url.startsWith(ThemePacks.ORIGIN)) {
+                    if (!desktopPageReady) return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+                    android.webkit.WebResourceResponse response=ThemePacks.response(url);
+                    return response != null ? response : new android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+                }
+                if(desktopPageReady && (url.startsWith("http://") || url.startsWith("https://")))
+                    return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+                return null;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String scheme = request.getUrl().getScheme();
                 return !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme));
@@ -408,13 +422,19 @@ public final class MainActivity extends Activity {
                 handler.cancel();
                 Toast.makeText(MainActivity.this, "面板证书无效，已停止加载", Toast.LENGTH_LONG).show();
             }
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                if (!PanelTheme.isLocalUrl(url)) desktopPageReady = false;
+            }
             @Override public void onPageFinished(WebView view, String url) {
                 if (PanelTheme.isLocalUrl(url)) {
+                    appliedPackRevision = null;
+                    appliedPanelTheme = null;
                     desktopPageReady = true;
                     applyPanelTheme(activeTheme);
                     updateDesktopPanel();
                     return;
                 }
+                desktopPageReady = false;
                 // Some sensor pages disable user scaling in their viewport. Re-enable it for panel inspection.
                 view.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');"
                         + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}"
@@ -539,14 +559,17 @@ public final class MainActivity extends Activity {
         // A separate, scrollable choice dialog has room for both the theme name
         // and its description even on narrow screens and in landscape. OEM
         // spinner dropdown templates can impose a fixed, single-line row height.
+        final String[][] themeSnapshot = PanelTheme.snapshot();
+        final String[] themeIds = themeSnapshot[0], themeNames = themeSnapshot[1], themeDescriptions = themeSnapshot[2];
+        final int initialThemeIndex = Math.max(0, java.util.Arrays.asList(themeIds).indexOf(activeTheme));
         Spinner themePicker = new Spinner(this, Spinner.MODE_DIALOG);
         themePicker.setContentDescription("选择面板主题");
         themePicker.setPrompt("选择面板主题");
         themePicker.setMinimumHeight(dp(52));
-        ArrayAdapter<String> themeAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, PanelTheme.NAMES) {
+        ArrayAdapter<String> themeAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, themeNames) {
             @Override public View getView(int position, View convertView, ViewGroup parent) {
                 TextView label = convertView instanceof TextView ? (TextView) convertView : new TextView(MainActivity.this);
-                label.setText(PanelTheme.NAMES[position]);
+                label.setText(themeNames[position]);
                 label.setTextColor(INK);
                 label.setTextSize(16);
                 label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -562,20 +585,20 @@ public final class MainActivity extends Activity {
             @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
                 android.widget.CheckedTextView label = convertView instanceof android.widget.CheckedTextView
                         ? (android.widget.CheckedTextView) convertView : new android.widget.CheckedTextView(MainActivity.this);
-                bindThemeChoice(label, position, position == themePicker.getSelectedItemPosition());
+                bindThemeChoice(label, themeNames[position], themeDescriptions[position], position == themePicker.getSelectedItemPosition());
                 return label;
             }
         };
         themePicker.setAdapter(themeAdapter);
-        themePicker.setSelection(PanelTheme.indexOf(activeTheme));
-        TextView themeDescription = text(PanelTheme.DESCRIPTIONS[PanelTheme.indexOf(activeTheme)], 13, Color.rgb(99, 105, 101));
+        themePicker.setSelection(initialThemeIndex);
+        TextView themeDescription = text(themeDescriptions[initialThemeIndex], 13, Color.rgb(99, 105, 101));
         themeDescription.setLineSpacing(dp(2), 1f);
         themeDescription.setPadding(dp(4), dp(2), dp(4), dp(12));
         themePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (controlDialog != dialog) return;
-                applyPanelTheme(PanelTheme.IDS[position]);
-                themeDescription.setText(PanelTheme.DESCRIPTIONS[position]);
+                applyPanelTheme(themeIds[position]);
+                themeDescription.setText(themeDescriptions[position]);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
@@ -589,7 +612,7 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "保存电脑联动设置后，即可预览内置面板主题", Toast.LENGTH_SHORT).show();
                 return;
             }
-            applyPanelTheme(PanelTheme.IDS[themePicker.getSelectedItemPosition()]);
+            applyPanelTheme(themeIds[themePicker.getSelectedItemPosition()]);
             // Preview is local and temporary: it never sends a hold/wake request to the PC.
             themePreview = true;
             applyScreenMode();
@@ -786,6 +809,8 @@ public final class MainActivity extends Activity {
                 if (!endpoint.equals(pairedAddress[0]) || !pairedToken[0].matches("[a-fA-F0-9]{64}")) { pairStatus.setText("请先配对此电脑。"); return; }
             }
             String normalized = normalizeUrl(url);
+            boolean changedPc = !pairedAddress[0].equals(p.getString(DesktopLinkService.KEY_URL, ""))
+                    || !pairedToken[0].equals(p.getString(DesktopLinkService.KEY_TOKEN, ""));
             activeTheme = DesktopLinkService.saveTheme(p, activeTheme, themeAtOpen);
             p.edit().putBoolean(KEY_CONFIGURED, true)
                     .putBoolean(DesktopLinkService.KEY_ENABLED, desktop.isChecked())
@@ -797,6 +822,14 @@ public final class MainActivity extends Activity {
                     .putInt(ScheduleManager.KEY_WORK_START, workStart[0]).putInt(ScheduleManager.KEY_WORK_END, workEnd[0])
                     .putInt(ScheduleManager.KEY_REST_START, restStart[0]).putInt(ScheduleManager.KEY_REST_END, restEnd[0])
                     .putLong(ScheduleManager.KEY_OVERRIDE_UNTIL, 0L).apply();
+            ThemePacks.load(this, pairedAddress[0], pairedToken[0]);
+            if (changedPc) {
+                String newTheme = PanelTheme.normalize(activeTheme);
+                p.edit().putString(PanelTheme.KEY, newTheme).remove(PanelTheme.PENDING).apply();
+                activeTheme = newTheme;
+            } else {
+                activeTheme = PanelTheme.normalize(activeTheme);
+            }
             desktopPageReady = false;
             if (desktop.isChecked()) {
                 panel.loadUrl(PanelTheme.url(activeTheme));
@@ -837,9 +870,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void bindThemeChoice(android.widget.CheckedTextView label, int position, boolean checked) {
-        String name = PanelTheme.NAMES[position];
-        android.text.SpannableString content = new android.text.SpannableString(name + "\n" + PanelTheme.DESCRIPTIONS[position]);
+    private void bindThemeChoice(android.widget.CheckedTextView label, String name, String description, boolean checked) {
+        android.text.SpannableString content = new android.text.SpannableString(name + "\n" + description);
         content.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, name.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         content.setSpan(new android.text.style.RelativeSizeSpan(13f / 16f), name.length() + 1, content.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         content.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(99, 105, 101)), name.length() + 1, content.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -907,6 +939,7 @@ public final class MainActivity extends Activity {
             String savedTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
             if (!savedTheme.equals(activeTheme)) applyPanelTheme(savedTheme);
         }
+        applyPanelTheme(activeTheme);
         String json = DesktopLinkService.json();
         if (json == null) panel.evaluateJavascript("window.PanelDeck && PanelDeck.offline()", null);
         else panel.evaluateJavascript("window.PanelDeck && PanelDeck.update(" + json + ")", null);
@@ -921,7 +954,17 @@ public final class MainActivity extends Activity {
     private void applyPanelTheme(String theme) {
         activeTheme = PanelTheme.normalize(theme);
         if (panel == null || !desktopPageReady || !PanelTheme.isLocalUrl(panel.getUrl())) return;
-        panel.evaluateJavascript("window.PanelDeck && PanelDeck.setTheme('" + activeTheme + "')", null);
+        Object revision = ThemePacks.revision();
+        if (revision == appliedPackRevision && activeTheme.equals(appliedPanelTheme)) return;
+        boolean catalogChanged = revision != appliedPackRevision;
+        boolean themeChanged = !activeTheme.equals(appliedPanelTheme);
+        String script = "window.PanelDeck && (";
+        if (catalogChanged) script += "(PanelDeck.setThemePacks && PanelDeck.setThemePacks(" + ThemePacks.descriptors().toString() + "))";
+        if (catalogChanged && themeChanged) script += ",";
+        if (themeChanged) script += "PanelDeck.setTheme(" + org.json.JSONObject.quote(activeTheme) + ")";
+        panel.evaluateJavascript(script + ")", null);
+        appliedPackRevision = revision;
+        appliedPanelTheme = activeTheme;
     }
 
     @SuppressWarnings("deprecation")

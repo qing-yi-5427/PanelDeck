@@ -3,7 +3,6 @@
   const query = new URLSearchParams(location.search), frame = document.getElementById('panel-frame');
   const device = document.getElementById('device'), mode = document.getElementById('mode');
   const requested = query.get('theme');
-  const theme = Object.hasOwn(names, requested) ? requested : null;
   let landscape = query.get('orientation') === 'landscape';
   function fit() {
     const main = document.querySelector('main');
@@ -16,8 +15,22 @@
     document.getElementById('portrait').setAttribute('aria-pressed', String(!landscape));
     document.getElementById('landscape').setAttribute('aria-pressed', String(landscape));
   }
-  function follow() { frame.src = '/'; mode.textContent = '跟随已保存主题 · 与手机同步'; }
-  if (theme) { frame.src = '/#theme=' + theme; mode.textContent = names[theme] + ' · 仅预览，尚未保存'; } else follow();
+  let following = false;
+  function follow() { following = true; frame.src = '/'; mode.textContent = '跟随已保存主题 · 与手机同步'; }
+  async function openDraft() {
+    let name = Object.hasOwn(names, requested) && names[requested];
+    if (!name && /^[a-z][a-z0-9-]{0,39}$/.test(requested || '')) {
+      try {
+        const response = await fetch('/api/themes', {cache:'no-store'});
+        if (response.ok) name = (await response.json()).find(pack => pack.id === requested)?.name;
+      } catch { /* Use the saved theme when the catalog is unavailable. */ }
+    }
+    if (following) return;
+    if (!name) { follow(); return; }
+    frame.src = '/#theme=' + requested;
+    mode.textContent = name + ' · 仅预览，尚未保存';
+  }
+  openDraft();
   document.getElementById('portrait').onclick = () => { landscape = false; fit(); };
   document.getElementById('landscape').onclick = () => { landscape = true; fit(); };
   document.getElementById('follow').onclick = follow;

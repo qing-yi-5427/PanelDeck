@@ -9,7 +9,12 @@ internal static class SettingsNavigationTests
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() => {
-            try { Exercise(check); completion.SetResult(); }
+            try {
+                var temp = Directory.CreateTempSubdirectory("PanelDeck-SettingsThemes-");
+                try { Exercise(check, temp.FullName); }
+                finally { temp.Delete(recursive: true); }
+                completion.SetResult();
+            }
             catch (Exception error) { completion.SetException(error); }
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
@@ -17,7 +22,7 @@ internal static class SettingsNavigationTests
         return completion.Task;
     }
 
-    private static void Exercise(Action<bool, string> check)
+    private static void Exercise(Action<bool, string> check, string themeRoot)
     {
         using var port = new TcpListener(IPAddress.Loopback, 0);
         port.Start();
@@ -26,7 +31,8 @@ internal static class SettingsNavigationTests
         port.Stop();
         string? saved = null;
         using var controller = new Controller(config, persist: settings => saved = settings.PanelTheme,
-            configureAutomatic: _ => Task.CompletedTask, automaticReady: () => true, registerStartup: _ => { });
+            configureAutomatic: _ => Task.CompletedTask, automaticReady: () => true, registerStartup: _ => { },
+            themePacks: new ThemePacks(themeRoot));
         using var form = new MainForm(controller, preview: true, visiblePreview: true) { Opacity = 0, ShowInTaskbar = false };
         form.Show();
         nint handle = form.Handle;
@@ -61,7 +67,30 @@ internal static class SettingsNavigationTests
         check(next.IsDisposed && saved == "studio" && Current().SelectedSection == 1 && controller.Settings.Port == config.Port
             && controller.Settings.SampleSeconds == 7 && controller.Settings.ScreenOnDelaySeconds == 19 && controller.Settings.Token == config.Token,
             "Saving stays in the settings tab and preserves untouched values");
-
+        tabs.Overview.PerformClick();
+        var themeDir = Directory.CreateDirectory(Path.Combine(themeRoot, "example")).FullName;
+        File.WriteAllText(Path.Combine(themeDir, "theme.json"),
+            """{"id":"example","name":"Custom sample","description":"External theme","landscape":true,"assets":[]}""");
+        var css = Path.Combine(themeDir, "theme.css");
+        File.WriteAllText(css, "body[data-theme=example]{color:white}");
+        tabs.Settings.PerformClick();
+        check(Find<Button>("打开主题文件夹 ↗").Visible &&
+            Descendants(Current()).OfType<ThemeTile>().Count() == PanelThemes.All.Length + 1,
+            "Reopening appearance discovers external packs and retains the built-in gallery");
+        var reopenedTiles = Descendants(Current()).OfType<ThemeTile>().ToArray();
+        var gallery = (TableLayoutPanel)reopenedTiles[0].Parent!;
+        var expectedRowHeight = (154 * gallery.DeviceDpi + 48) / 96;
+        check(gallery.RowStyles.Cast<RowStyle>().All(row => Math.Abs(row.Height - expectedRowHeight) <= 1) &&
+            reopenedTiles.All(tile => Math.Abs(tile.Height + tile.Margin.Vertical - expectedRowHeight) <= 1),
+            $"Rebuilt built-in and external tiles use the same {gallery.DeviceDpi} DPI row height");
+        Descendants(Current()).OfType<ThemeTile>().Single(t => t.ThemeId == "example").Checked = true;
+        check(controller.PreviewUrl("example").Contains("theme=example", StringComparison.Ordinal), "Installed external pack can be previewed");
+        tabs.Overview.PerformClick();
+        File.Delete(css);
+        tabs.Settings.PerformClick();
+        check(Descendants(Current()).OfType<ThemeTile>().All(t => t.ThemeId != "example") &&
+            Descendants(Current()).OfType<ThemeTile>().Single(t => t.Checked).ThemeId == "studio",
+            "Removing a draft external theme restores the saved selection");
     }
 
     private static IEnumerable<Control> Descendants(Control root)

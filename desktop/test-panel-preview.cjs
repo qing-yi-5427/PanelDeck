@@ -7,7 +7,16 @@ const themes=android.match(/String\[\] IDS = \{([^}]+)\}/)[1].match(/"[^"]+"/g).
 const catalog=fs.readFileSync(path.resolve(__dirname,'PanelDeck.Desktop/Models.cs'),'utf8');
 for(const theme of themes) assert(catalog.includes(`new("${theme}",`),`PC theme missing: ${theme}`);
 let selected='glass',checks=0;
+let packCatalog=[];
 const server=http.createServer((req,res)=>{
+  if(req.url==='/api/themes') {
+    res.setHeader('Content-Type','application/json');
+    res.end(JSON.stringify(packCatalog));return;
+  }
+  if(req.url.startsWith('/theme-packs/test-slate/theme.css?v=')) {
+    res.setHeader('Content-Type','text/css');
+    res.end('body[data-theme="test-slate"]{--test-version:'+new URL(req.url,'http://localhost').searchParams.get('v')+'}');return;
+  }
   if(req.url==='/api/preview') {res.setHeader('Content-Type','application/json');res.end(JSON.stringify({panelTheme:selected,cpu:'PREVIEW CPU',gpu:'PREVIEW GPU',metrics:{},screen:{reason:'合成测试数据'},sampleAgeMs:0}));return;}
   const pathname=new URL(req.url,'http://localhost').pathname;
   const name=pathname==='/'?'index.html':pathname==='/preview'?'preview.html':pathname.slice(1);
@@ -54,6 +63,19 @@ const server=http.createServer((req,res)=>{
     await panel.locator('body[data-theme="ambient"]').waitFor();checks++;
     await page.setViewportSize({width:540,height:680});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);checks++;
+    const pack={id:'test-slate',name:'测试主题',landscape:true,version:'first',assets:[]};
+    packCatalog=[pack];
+    await page.goto(base+'/preview?theme=test-slate&orientation=landscape');
+    await panel.locator('body.landscape[data-theme="test-slate"]').waitFor();
+    assert.match(await page.locator('#mode').textContent(),/测试主题/);checks+=2;
+    const livePanel=page.frames().find(frame=>frame.url().includes('#theme=test-slate'));
+    const cssVersion=v=>livePanel.waitForFunction(expected=>getComputedStyle(document.body).getPropertyValue('--test-version').trim()===expected,v);
+    await cssVersion('first');checks++;
+    packCatalog=[{...pack,version:'second'}];
+    await cssVersion('second');checks++;
+    packCatalog=[];
+    await panel.locator('body[data-theme="classic"]').waitFor();checks++;
+    assert.equal(await panel.locator('link[href*="theme-packs"]').count(),0);checks++;
     assert.deepEqual(errors,[]);checks++;
     fs.writeFileSync(path.join(out,'preview-checks.txt'),`PASS ${checks} browser preview and shared-theme checks.\n`);
     console.log(`PASS ${checks} browser preview and shared-theme checks`);

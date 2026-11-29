@@ -9,6 +9,7 @@ public sealed class Controller : IDisposable
     private volatile Settings settings;
     public Settings Settings => settings;
     public readonly PairingWindow Pairing = new();
+    public ThemePacks Themes { get; }
     private readonly CancellationTokenSource stop = new();
     private LanServer? server;
     private readonly SessionCollector sessionCollector = new();
@@ -53,7 +54,7 @@ public sealed class Controller : IDisposable
     private volatile Snapshot snapshot;
     private IReadOnlyList<Reading> readings = Array.Empty<Reading>();
     public Snapshot Current {
-        get { var current = snapshot; var theme = settings.PanelTheme; return current.PanelTheme == theme ? current : current with { PanelTheme = theme }; }
+        get { var current = snapshot; var theme = Themes.EffectiveTheme(settings.PanelTheme); return current.PanelTheme == theme ? current : current with { PanelTheme = theme }; }
     }
     public IReadOnlyList<Reading> Readings => readings;
     public int PhoneBattery => phoneBattery;
@@ -62,8 +63,10 @@ public sealed class Controller : IDisposable
     public string? Error { get; private set; }
     public string CollectorStatus { get; private set; } = "正在检测采集服务";
     public Controller(Settings value, Func<Settings, CancellationToken, Task<HardwareFrame>>? sampleOverride = null, Action<Settings>? persist = null,
-        Func<bool, Task>? configureAutomatic = null, Func<bool>? automaticReady = null, Action<bool>? registerStartup = null) {
+        Func<bool, Task>? configureAutomatic = null, Func<bool>? automaticReady = null, Action<bool>? registerStartup = null,
+        ThemePacks? themePacks = null) {
         settings = value;
+        Themes = themePacks ?? new ThemePacks();
         this.persist = persist ?? (next => next.Save());
         this.sampleOverride = sampleOverride;
         this.configureAutomatic = configureAutomatic ?? AutomaticCollector.Configure;
@@ -94,20 +97,22 @@ public sealed class Controller : IDisposable
             .Select(ip => $"http://{ip}:{Settings.Port}").Distinct().ToArray();
     }
     public string PreviewUrl(string? theme = null, bool landscape = false) =>
-        $"http://127.0.0.1:{Settings.Port}" + PanelThemes.PreviewPath(theme, landscape);
+        $"http://127.0.0.1:{Settings.Port}" + PanelThemes.PreviewPath(theme, landscape, Themes.Contains(theme));
     public async Task<string> ChangePanelTheme(string theme, bool initialize = false) {
-        if (!PanelThemes.IsKnown(theme)) throw new ArgumentException("未知面板主题。", nameof(theme));
         await settingsGate.WaitAsync();
         try {
-            if ((initialize && settings.PanelTheme.Length > 0) || settings.PanelTheme == theme) return settings.PanelTheme;
+            if (!PanelThemes.IsKnown(theme)) Themes.Refresh();
+            if (!Themes.IsKnown(theme)) throw new ArgumentException("未知面板主题。", nameof(theme));
+            if ((initialize && settings.PanelTheme.Length > 0) || settings.PanelTheme == theme) return Themes.EffectiveTheme(settings.PanelTheme);
             var next = settings.Copy(); next.PanelTheme = theme;
             persist(next); settings = next;
             return theme;
         } finally { settingsGate.Release(); }
     }
     private async Task StartServer() {
+        Themes.Refresh();
         var next = new LanServer(Settings.ListenAddress, Settings.Port, () => Current, () => Settings.Token, Pairing,
-            (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); }, Auto, ChangePanelTheme);
+            (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); }, Auto, ChangePanelTheme, Themes);
         try { await next.Start(); server = next; Error = null; }
         catch { await next.DisposeAsync(); throw; }
     }
@@ -117,7 +122,8 @@ public sealed class Controller : IDisposable
         await collectorGate.WaitAsync();
         try {
         // A settings window may have been open while the phone changed its theme.
-        next.PanelTheme = selectedTheme ?? settings.PanelTheme;
+        if (selectedTheme != null && !PanelThemes.IsKnown(selectedTheme)) Themes.Refresh(force: true);
+        next.PanelTheme = selectedTheme == null ? settings.PanelTheme : Themes.EffectiveTheme(selectedTheme);
         next.Validate();
         var old = settings;
         bool networkChanged = old.Port != next.Port || old.ListenAddress != next.ListenAddress || server == null;
@@ -156,13 +162,19 @@ public sealed class Controller : IDisposable
             HardwareFrame? lastFrame = null;
             bool? lastSuspended = null, lastManual = null, lastDisplay = null, lastWarming = null, lastFollow = null;
             string? lastTheme = null;
+            long nextThemeCheck = 0;
             try {
                 while (!stop.IsCancellationRequested) {
                     var reading = frame;
                     var config = settings; var state = DisplayStatus(config);
                     bool sleeping = state.Suspended, manual = manualOff, online = PhoneOnline;
                     bool display = state.DisplayOff, warming = state.Warming;
-                    var theme = config.PanelTheme;
+                    var selectedTheme = config.PanelTheme;
+                    if (selectedTheme.Length > 0 && !PanelThemes.IsKnown(selectedTheme) && Environment.TickCount64 >= nextThemeCheck) {
+                        Themes.Refresh();
+                        nextThemeCheck = Environment.TickCount64 + 2000;
+                    }
+                    var theme = Themes.EffectiveTheme(selectedTheme);
                     var followMode = state.FollowMode;
                     bool follow = state.FollowsDisplay;
                     if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
@@ -265,6 +277,7 @@ public sealed class Controller : IDisposable
         try { Task.WaitAll(new[] { monitorTask ?? Task.CompletedTask, samplingTask ?? Task.CompletedTask }, 3000); } catch { }
         if (server != null) try { Task.Run(async () => await server.DisposeAsync()).Wait(4000); } catch { }
         sessionCollector.Dispose();
+        Themes.Dispose();
         stop.Dispose();
     }
 }

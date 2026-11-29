@@ -2,13 +2,15 @@
   const panel = document.getElementById('panel');
   const themes = ['classic', 'material', 'winui', 'flutter', 'glass', 'editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
   const layoutThemes = ['editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
+  let packs = new Map(), packLink, requestedTheme = 'classic';
   const fit = () => {
     // A fixed origin avoids the unscaled canvas affecting percentage centering.
     // visualViewport also covers a WebView with page zoom or a resized keyboard.
     const viewport = window.visualViewport;
     const width = Math.max(1, viewport?.width || innerWidth);
     const availableHeight = Math.max(1, viewport?.height || innerHeight);
-    const landscape = width > availableHeight && layoutThemes.includes(document.body.dataset?.theme);
+    const id = document.body.dataset?.theme;
+    const landscape = width > availableHeight && (layoutThemes.includes(id) || packs.get(id)?.landscape);
     const canvasWidth = landscape ? 2000 : 1200;
     const height = landscape ? Math.max(1040, Math.min(1700, canvasWidth * availableHeight / width)) :
       Math.max(2200, Math.min(3200, canvasWidth * availableHeight / width));
@@ -56,8 +58,32 @@
     el('fps-low-window').textContent = '30s';
   }
   window.PanelDeck = {
+    setThemePacks(entries) {
+      if (!Array.isArray(entries)) return;
+      const next = new Map();
+      for (const pack of entries) {
+        if (!pack || !/^[a-z][a-z0-9-]{0,39}$/.test(pack.id) || themes.includes(pack.id)) continue;
+        const stylesheet = location.protocol === 'file:' ? pack.stylesheet :
+          '/theme-packs/' + pack.id + '/theme.css?v=' + encodeURIComponent(pack.version);
+        if (typeof stylesheet === 'string' && stylesheet) next.set(pack.id, {stylesheet, landscape:pack.landscape === true});
+      }
+      packs = next;
+      this.setTheme(requestedTheme);
+    },
     setTheme(id) {
-      const theme = themes.includes(id) ? id : 'classic';
+      requestedTheme = id;
+      const pack = packs.get(id);
+      const theme = pack || themes.includes(id) ? id : 'classic';
+      if (packLink && packLink.getAttribute('href') !== pack?.stylesheet) {
+        packLink.remove();
+        packLink = null;
+      }
+      if (pack && !packLink) {
+        packLink = document.createElement('link');
+        packLink.rel = 'stylesheet';
+        packLink.href = pack.stylesheet;
+        document.head.append(packLink);
+      }
       if (document.body.dataset) document.body.dataset.theme = theme;
       fit();
       return theme;
@@ -65,7 +91,7 @@
     update(data) {
       // File-based Android previews are owned by the app. Browser drafts with
       // an explicit hash stay isolated from the saved, synchronised theme.
-      if (location.protocol !== 'file:' && !/(?:^#|&)theme=/.test(location.hash || '') && themes.includes(data.panelTheme) && document.body.dataset?.theme !== data.panelTheme) {
+      if (location.protocol !== 'file:' && !/(?:^#|&)theme=/.test(location.hash || '') && data.panelTheme && requestedTheme !== data.panelTheme) {
         window.PanelDeck.setTheme(data.panelTheme);
       }
       connected = true; receivedAt = performance.now(); sampleAge = Math.max(0, Number(data.sampleAgeMs) || 0);
@@ -103,6 +129,14 @@
   applyThemeHash();
   tick(); setInterval(tick, 1000);
   if (location.protocol !== 'file:') {
+    const refreshPacks = async () => {
+      try {
+        const response = await fetch('/api/themes', {cache:'no-store'});
+        if (response.ok) window.PanelDeck.setThemePacks(await response.json());
+      } catch { /* Keep the last catalog while the PC is reconnecting. */ }
+      finally { setTimeout(refreshPacks, document.hidden ? 60000 : 10000); }
+    };
+    refreshPacks();
     const fetchData = async () => { try { const r = await fetch('/api/preview', {cache:'no-store'}); if (!r.ok) throw Error(); window.PanelDeck.update(await r.json()); } catch { window.PanelDeck.offline(); } finally { poll = setTimeout(fetchData, document.hidden ? 15000 : 1000); } };
     fetchData();
   }

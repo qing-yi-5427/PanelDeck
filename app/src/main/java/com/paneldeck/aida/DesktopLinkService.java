@@ -38,7 +38,8 @@ public final class DesktopLinkService extends Service {
     private static volatile boolean requestHold;
     private static volatile DesktopLinkService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private ExecutorService worker;
+    private ExecutorService worker, packWorker;
+    private final java.util.concurrent.atomic.AtomicBoolean packBusy = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean destroyed;
     private volatile HttpURLConnection activeConnection;
     private PowerManager.WakeLock networkWake;
@@ -47,7 +48,7 @@ public final class DesktopLinkService extends Service {
     private final Semaphore retry = new Semaphore(0);
     private volatile int generation;
     private volatile boolean pairingInvalid;
-    private boolean retryTheme;
+    private volatile boolean retryTheme;
     private ConnectivityManager connectivity;
     private final ConnectivityManager.NetworkCallback networks = new ConnectivityManager.NetworkCallback() {
         @Override public void onAvailable(Network network) { interruptConnection(); }
@@ -55,6 +56,7 @@ public final class DesktopLinkService extends Service {
     };
     private synchronized void interruptConnection() {
         generation++;
+        nextPackSync=0;
         retry.release();
         HttpURLConnection connection = activeConnection;
         if (connection != null) new Thread(connection::disconnect, "panel-disconnect").start();
@@ -99,6 +101,7 @@ public final class DesktopLinkService extends Service {
         networkWake.setReferenceCounted(false);
         connectivity = getSystemService(ConnectivityManager.class);
         connectivity.registerDefaultNetworkCallback(networks);
+        packWorker = Executors.newSingleThreadExecutor();
         worker = Executors.newSingleThreadExecutor(); worker.execute(this::runConnection);
         handler.post(watchdog);
     }
@@ -174,6 +177,7 @@ public final class DesktopLinkService extends Service {
                 String base = LanAddress.normalize(p.getString(KEY_URL, ""));
                 String token = p.getString(KEY_TOKEN, "");
                 if (!token.matches("[a-fA-F0-9]{64}")) { pairingInvalid = true; throw new IllegalStateException("请先在设置中配对电脑"); }
+                syncPacksSafely(base, token, attempt);
                 syncThemeSafely(base, token, attempt);
                 if (requestHold) { request(base + "/api/phone/hold", token, null); requestHold = false; }
                 HttpURLConnection connection = connection(base + "/api/phone/events" + batteryQuery(), token);
@@ -193,6 +197,7 @@ public final class DesktopLinkService extends Service {
                             if (now - opened > 10000) failures = 0;
                             if (now >= nextStatus) {
                                 request(base + "/api/phone/status" + batteryQuery(), token, null);
+                                syncPacksSafely(base, token, attempt);
                                 if (retryTheme) syncThemeSafely(base, token, attempt);
                                 nextStatus = now + 10000;
                             }
@@ -212,6 +217,26 @@ public final class DesktopLinkService extends Service {
                 } catch (InterruptedException e) { return; }
             }
         }
+    }
+    private volatile long nextPackSync;
+    private void syncPacksSafely(String base, String token, int expectedGeneration) {
+        long now = SystemClock.elapsedRealtime();
+        if (now < nextPackSync || !packBusy.compareAndSet(false, true)) return;
+        nextPackSync = now + 30000;
+        try {
+            packWorker.execute(() -> {
+                try {
+                    if (ThemePacks.sync(this, base, token) && expectedGeneration == generation && !destroyed) {
+                        retryTheme = true;
+                        sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()));
+                    }
+                } catch (Exception e) {
+                    android.util.Log.w("PanelDeckLink", "Theme packs deferred: " + e.getClass().getSimpleName());
+                } finally {
+                    packBusy.set(false);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) { packBusy.set(false); }
     }
     private void syncThemeSafely(String base, String token, int expectedGeneration) throws Exception {
         try { syncTheme(base, token, expectedGeneration); retryTheme = false; }
@@ -277,6 +302,7 @@ public final class DesktopLinkService extends Service {
         destroyed = true; instance = null; handler.removeCallbacksAndMessages(null);
         if (activeConnection != null) activeConnection.disconnect();
         if (worker != null) worker.shutdownNow();
+        if (packWorker != null) packWorker.shutdownNow();
         if (connectivity != null) connectivity.unregisterNetworkCallback(networks);
         if (networkWake != null && networkWake.isHeld()) networkWake.release();
         ScreenWake.release(); latest = null; lastSeen = 0; startedAt = 0;

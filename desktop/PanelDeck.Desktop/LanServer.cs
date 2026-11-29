@@ -30,13 +30,16 @@ public sealed class PairingWindow
 public sealed class LanServer : IAsyncDisposable
 {
     private readonly WebApplication server;
+    private readonly ThemePacks? ownedPacks;
     private readonly CancellationTokenSource stopped = new();
     private readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
     private int streams;
     public string Address => server.Urls.First();
     public LanServer(string address, int port, Func<Snapshot> snapshot, Func<string> token,
-        PairingWindow pairing, Action<int, bool> seen, Action hold, Func<string, bool, Task<string>>? changeTheme = null)
+        PairingWindow pairing, Action<int, bool> seen, Action hold, Func<string, bool, Task<string>>? changeTheme = null,
+        ThemePacks? themePacks = null)
     {
+        var packs = themePacks ?? (ownedPacks = new ThemePacks());
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
         // Retain a loopback endpoint for the local preview when bound to a particular NIC.
@@ -48,7 +51,9 @@ public sealed class LanServer : IAsyncDisposable
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             var remote = context.Connection.RemoteIpAddress;
             if (remote == null || !IsLocalNetwork(remote)) { context.Response.StatusCode = 403; return; }
-            if (context.Request.Path.StartsWithSegments("/api/phone")) {
+            var path = context.Request.Path;
+            bool packRequest = path.StartsWithSegments("/api/themes") || path.StartsWithSegments("/theme-packs");
+            if (path.StartsWithSegments("/api/phone") || (packRequest && !IPAddress.IsLoopback(remote))) {
                 var supplied = context.Request.Headers.Authorization.ToString();
                 var expected = "Bearer " + token();
                 if (supplied.Length != expected.Length || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(supplied), System.Text.Encoding.UTF8.GetBytes(expected))) { context.Response.StatusCode = 401; return; }
@@ -80,8 +85,11 @@ public sealed class LanServer : IAsyncDisposable
             try { request = await c.Request.ReadFromJsonAsync<ThemeRequest>(c.RequestAborted); }
             catch (JsonException) { return Results.BadRequest(); }
             catch (BadHttpRequestException ex) { return Results.StatusCode(ex.StatusCode); }
-            if (request == null || !PanelThemes.IsKnown(request.Theme)) return Results.BadRequest();
-            return Results.Json(new { theme = await changeTheme(request.Theme, request.Initialize) });
+            if (request == null || !PanelThemes.IsPackId(request.Theme)) return Results.BadRequest();
+            if (!PanelThemes.IsKnown(request.Theme)) packs.Refresh();
+            if (!packs.IsKnown(request.Theme)) return Results.BadRequest();
+            try { return Results.Json(new { theme = await changeTheme(request.Theme, request.Initialize) }); }
+            catch (ArgumentException) { return Results.BadRequest(); }
         });
         // SSE is a normal HTTP connection. State changes arrive without USB or repeated polling.
         server.MapGet("/api/phone/events", async (HttpContext c) => {
@@ -109,6 +117,12 @@ public sealed class LanServer : IAsyncDisposable
             finally { Interlocked.Decrement(ref streams); }
         });
         server.MapGet("/api/preview", () => Results.Json(Fresh()));
+        server.MapGet("/api/themes", () => Results.Json(packs.Refresh()));
+        server.MapGet("/theme-packs/{id}/{file}", (HttpContext context, string id, string file) => {
+            var version = context.Request.Query.TryGetValue("v", out var value) ? value.ToString() : null;
+            var asset = packs.Find(id, file, version);
+            return asset == null ? Results.NotFound() : Results.Bytes(asset.Bytes, asset.Mime);
+        });
         foreach (var (route, file, mime) in new[] { ("/preview", "preview.html", "text/html"), ("/preview.js", "preview.js", "text/javascript"), ("/preview.css", "preview.css", "text/css") }) {
             server.MapGet(route, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), mime));
         }
@@ -132,7 +146,7 @@ public sealed class LanServer : IAsyncDisposable
         stopped.Cancel();
         using var timeout = new CancellationTokenSource(3000);
         try { await server.StopAsync(timeout.Token); } catch (OperationCanceledException) { }
-        await server.DisposeAsync(); stopped.Dispose();
+        await server.DisposeAsync(); stopped.Dispose(); ownedPacks?.Dispose();
     }
     public static bool IsLocalNetwork(IPAddress address) {
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();

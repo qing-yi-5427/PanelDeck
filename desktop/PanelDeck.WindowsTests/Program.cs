@@ -9,6 +9,7 @@ if (args.Length >= 2 && args[0] == "--display-probe") {
     await DisplayFrameTests.Probe(args[1], args.Length > 2 ? int.Parse(args[2]) : 30); return;
 }
 
+System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
 NetworkMonitorTests.Run(Check);
 await FrameRateTests.Run(Check);
