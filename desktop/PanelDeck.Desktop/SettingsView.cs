@@ -2,11 +2,16 @@ using System.Net.NetworkInformation;
 
 namespace PanelDeck;
 
-public sealed class SettingsForm : BorderlessForm
+internal sealed class SettingsView : UserControl
 {
     private readonly Controller controller;
-    private readonly ComboBox address = new(), fan = new(), panelTheme = new();
-    private bool themeEdited, refreshingTheme, saving;
+    private readonly ComboBox address = new(), fan = new();
+    private readonly List<ThemeTile> tiles = new();
+    private string selectedTheme = PanelThemes.All[0].Id;
+    private bool themeEdited, refreshingTheme;
+    internal bool Saving { get; private set; }
+    internal Button SaveButton { get; }
+    internal Button BackButton { get; }
     private readonly NumericUpDown port = Number(1024, 65535), sample = Number(1, 10), sleepingSample = Number(5, 60), screenOnDelay = Number(0, 60);
     private readonly CheckBox collector = new() { Text = "复用已安装的后台采集服务", AutoSize = true }, startup = new() { Text = "登录 Windows 后启动", AutoSize = true }, minimized = new() { Text = "启动时只显示托盘图标", AutoSize = true },
         gameFps = new() { Text = "手机显示全屏游戏 FPS", AutoSize = true },
@@ -18,16 +23,16 @@ public sealed class SettingsForm : BorderlessForm
     private readonly List<Control> pageControls = new();
     private readonly List<UiButton> navButtons = new();
     private string pairingCode = "";
-    public SettingsForm(Controller controller)
+    internal SettingsView(Controller controller, Action done)
     {
         SuspendLayout(); this.controller = controller; var s = controller.Settings;
-        Icon = AppIcon.Value; Text = "曜屏 · 设置"; ClientSize = new(950, 770); MinimumSize = new(900, 750); StartPosition = FormStartPosition.CenterParent;
+        Dock = DockStyle.Fill; Size = new(1080, 760);
         Font = UiTheme.Font(10); BackColor = UiTheme.Background; ForeColor = UiTheme.Ink; AutoScaleMode = AutoScaleMode.None;
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
         root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0) }; root.Controls.Add(sidebar);
         var title = UiTheme.Label("设置", 24, bold: true); title.Location = new(24, 28); sidebar.Controls.Add(title);
-        var caption = UiTheme.Label("让曜屏适合你的桌面", 9, UiTheme.Muted); caption.Location = new(24, 78); sidebar.Controls.Add(caption);
+        var back = UiTheme.Button("← 返回概览", done); back.SetBounds(18, 75, 172, 36); sidebar.Controls.Add(back);
         foreach (var name in new[] { "连接与配对", "面板外观", "手机屏幕", "采集与运行", "运行环境" }) {
             int index = navButtons.Count; var nav = UiTheme.Button(name, () => SelectPage(index)); nav.SetBounds(18, 130 + index * 53, 172, 42); navButtons.Add(nav); sidebar.Controls.Add(nav);
         }
@@ -39,7 +44,7 @@ public sealed class SettingsForm : BorderlessForm
         Row(network, "电脑地址", urls);
         var pair = UiTheme.Button("生成配对码", () => { pairingCode = controller.Pairing.Open(); RefreshPairing(); timer.Start(); }, primary: true); pair.Width = 160; Row(network, "临时配对", pair);
         Row(network, "配对码", pairing);
-        Hint(network, "在手机中填写电脑地址和配对码。配对码 5 分钟内有效，仅可使用一次；关闭此窗口后失效。");
+        Hint(network, "在手机中填写电脑地址和配对码。配对码 5 分钟内有效，仅可使用一次；离开设置页后失效。");
         Section(network, "连接选项");
         address.DropDownStyle = ComboBoxStyle.DropDownList; address.Items.Add("0.0.0.0");
         foreach (var ip in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up).SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
@@ -57,24 +62,33 @@ public sealed class SettingsForm : BorderlessForm
         Row(network, "无法连接时", setup); Row(network, "配对管理", revoke);
         Hint(network, "仅用于可信的家庭或办公室网络，请勿开放到公网。端口改变后需重新允许局域网连接。");
         var appearance = Page("面板外观", "电脑预览与手机面板，共用同一套主题。");
-        Section(appearance, "显示主题");
-        panelTheme.DropDownStyle = ComboBoxStyle.DropDownList;
-        panelTheme.Items.AddRange(PanelThemes.All);
-        RefreshThemeSelection(); Row(appearance, "CSS 样式", panelTheme);
-        var themeDescription = Hint(appearance, ((PanelThemeOption)panelTheme.SelectedItem!).Description, 11, UiTheme.Ink);
-        panelTheme.SelectedIndexChanged += (_, _) => {
-            if (!refreshingTheme) themeEdited = true;
-            themeDescription.Text = ((PanelThemeOption)panelTheme.SelectedItem!).Description;
-        };
-        Hint(appearance, "保存后同步到已配对手机；手机暂时离线时，重新连接后应用。在手机端保存主题，也会同步回电脑。");
-        Section(appearance, "预览当前选择");
+        var gallery = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new(0) };
+        for (int i = 0; i < 3; i++) gallery.ColumnStyles.Add(new(SizeType.Percent, 100f / 3));
+        foreach (var theme in PanelThemes.All) {
+            int index = tiles.Count;
+            if (index % 3 == 0) gallery.RowStyles.Add(new(SizeType.Absolute, 154));
+            var tile = new ThemeTile(theme) { Dock = DockStyle.Fill, Margin = new(3, 4, 7, 6) };
+            tile.CheckedChanged += (_, _) => {
+                if (!tile.Checked) return;
+                selectedTheme = theme.Id;
+                if (!refreshingTheme) themeEdited = true;
+            };
+            tile.Click += (_, _) => themeEdited = true;
+            tiles.Add(tile);
+            gallery.Controls.Add(tile, index % 3, index / 3);
+        }
+        int galleryRow = appearance.RowCount++;
+        appearance.RowStyles.Add(new(SizeType.AutoSize));
+        appearance.Controls.Add(gallery, 0, galleryRow);
+        appearance.SetColumnSpan(gallery, 2);
+        RefreshThemeSelection();
+        Section(appearance, "预览所选主题");
         void Preview(bool landscape) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            controller.PreviewUrl(((PanelThemeOption)panelTheme.SelectedItem!).Id, landscape)) { UseShellExecute = true });
+            controller.PreviewUrl(selectedTheme, landscape)) { UseShellExecute = true });
         var portraitPreview = UiTheme.Button("竖屏预览 ↗", () => Preview(false)); portraitPreview.Width = 178;
         var landscapePreview = UiTheme.Button("横屏预览 ↗", () => Preview(true)); landscapePreview.Width = 178;
         Row(appearance, "手机比例", portraitPreview); Row(appearance, "横屏布局", landscapePreview);
-        Hint(appearance, "在浏览器内按手机比例显示，使用与 APK 完全相同的 CSS 和实时数据。预览不会修改手机主题，取消设置也不会保存。前五套主题保留竖版布局，后四套可横屏重排。");
-        Hint(appearance, "首次连接会沿用手机已保存的主题。两端都升级后支持同步；旧版 APK 仍可显示数据，但无法接收主题设置。");
+        Hint(appearance, "保存后同步到已配对手机；手机离线时会在下次连接后应用。");
         var display = Page("手机屏幕", "简单联动，让手机跟随电脑的开关状态。");
         Section(display, "自动亮灭屏");
         var follow = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -143,31 +157,30 @@ public sealed class SettingsForm : BorderlessForm
         Hint(environment, "自包含版已附带运行环境，不需要额外安装。精简版需要桌面运行时与 ASP.NET Core 运行时；运行时缺失时无法进入本设置页，因此保留独立启动检查入口。");
         message.AutoSize = false; message.Dock = DockStyle.Fill; message.Padding = new(0, 8, 0, 0); body.Controls.Add(message);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, Margin = new(0) };
-        var save = UiTheme.Button("保存设置", primary: true); var cancel = UiTheme.Button("取消"); cancel.DialogResult = DialogResult.Cancel;
-        save.Click += async (_, _) => {
+        SaveButton = UiTheme.Button("保存设置", primary: true); BackButton = UiTheme.Button("取消并返回", done);
+        SaveButton.Click += async (_, _) => {
             var next = s.Copy(); next.ListenAddress = address.Text; next.Port = (int)port.Value; next.SampleSeconds = (int)sample.Value; next.SleepSampleSeconds = (int)sleepingSample.Value; next.CpuFanId = (fan.SelectedItem as FanOption)?.Id ?? "";
             if (revoke.Checked) next.Token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
             next.ScreenFollow = ((ScreenFollowOption)follow.SelectedItem!).Id;
             next.ScreenOnDelaySeconds = (int)screenOnDelay.Value;
             next.UseCollectorService = collector.Checked; next.EnableGameFps = gameFps.Checked; next.AutoFullCollection = autoFull.Checked; next.StartWithWindows = startup.Checked; next.StartMinimized = minimized.Checked;
-            saving = true; Enabled = false;
-            try { await controller.ApplySettings(next, themeEdited ? ((PanelThemeOption)panelTheme.SelectedItem!).Id : null); saving = false; DialogResult = DialogResult.OK; Close(); }
+            Saving = true; Enabled = false;
+            try { await controller.ApplySettings(next, themeEdited ? selectedTheme : null); Saving = false; done(); }
             catch (Exception ex) { message.Text = "保存失败：" + ex.Message; }
-            finally { saving = false; if (!IsDisposed) Enabled = true; }
+            finally { Saving = false; if (!IsDisposed) Enabled = true; }
         };
-        actions.Controls.AddRange([save, cancel]); body.Controls.Add(actions); CancelButton = cancel; AcceptButton = save;
-        FormClosing += (_, e) => { if (saving) e.Cancel = true; };
+        actions.Controls.AddRange([SaveButton, BackButton]); body.Controls.Add(actions);
         timer.Tick += (_, _) => { RefreshPairing(); RefreshThemeSelection(); }; timer.Start(); SelectPage(0);
-        InstallChrome(root, allowMaximize: false, allowMinimize: false);
         UiTheme.ApplyBackground(this);
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
     }
     internal void SelectPage(int index) { for (int i = 0; i < pageControls.Count; i++) { pageControls[i].Visible = i == index; navButtons[i].Selected = i == index; navButtons[i].Invalidate(); } }
     private void RefreshThemeSelection() {
-        if (themeEdited || panelTheme.Items.Count == 0) return;
-        int index = Math.Max(0, Array.FindIndex(PanelThemes.All, theme => theme.Id == controller.Settings.PanelTheme));
+        if (themeEdited) return;
+        var id = controller.Settings.PanelTheme;
+        var tile = tiles.FirstOrDefault(t => t.ThemeId == id) ?? tiles[0];
         refreshingTheme = true;
-        try { panelTheme.SelectedIndex = index; } finally { refreshingTheme = false; }
+        try { tile.Checked = true; } finally { refreshingTheme = false; }
     }
     private void RefreshPairing() {
         if (!controller.Pairing.IsActive) { pairing.Text = pairingCode.Length == 0 ? "尚未开启配对" : "配对码已使用或已结束"; return; }

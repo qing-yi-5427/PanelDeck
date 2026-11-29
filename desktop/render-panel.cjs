@@ -5,7 +5,7 @@ const {pathToFileURL} = require('url');
 const legacy = ['classic','material','winui','flutter','glass'];
 const allThemes = [...legacy,'editorial','ambient','telemetry','studio'];
 const selected = process.env.PANELDECK_THEMES?.split(',') || allThemes;
-const sizes = [[1200,2608],[1080,1920],[393,852],[800,1500],[1600,900],[800,600]];
+const sizes = [[1200,2608],[1080,1920],[393,852],[800,1500],[1600,900],[960,432],[800,600]];
 const baseMetrics = {gameFps:144,gameFrameTime:6.9,gameFpsLow:103,cpuPower:105.8,gpuPower:288.6,cpuLoad:42,gpuLoad:98,cpuTemp:67,gpuTemp:73,cpuFan:1840,gpuFan:2150,cpuClock:5250,gpuClock:2820,ramLoad:48,ramUsed:30.7,vramLoad:72,vramUsed:22.4,netDownload:24600000,netUpload:3200000};
 const metrics = values => Object.fromEntries(Object.entries(values).map(([key,value])=>[key,{value,source:key==="gameFps"?"示例游戏 · 显示 FPS":undefined}]));
 const snapshot = values => ({cpu:'AMD Ryzen 7 9800X3D',gpu:'NVIDIA GeForce RTX 5090 D',metrics:metrics(values),sampleAgeMs:0,screen:{reason:'电脑运行中'}});
@@ -47,6 +47,12 @@ async function inspect(page, classic) {
     for(let i=0;i<metricNodes.length;i++) for(let j=i+1;j<metricNodes.length;j++) {
       const a=rect(metricNodes[i]),b=rect(metricNodes[j]);
       if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1) problems.push('metric collision: '+metricNodes[i].dataset.key+' / '+metricNodes[j].dataset.key);
+    }
+    if (document.body.matches('[data-theme="studio"].landscape')) {
+      const zone = rect(document.querySelector('.processor.gpu .util'));
+      const value = rect(document.querySelector('.processor.gpu .util .reading'));
+      if (value.top < zone.top - 1 || value.bottom > zone.bottom + 1)
+        problems.push('GPU load spills into the model or sensor row');
     }
     if(classic) {
       for(const column of ['cpu','gpu']) {

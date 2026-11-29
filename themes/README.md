@@ -54,7 +54,7 @@ PanelDeck.update({
 
 1. 在 `panel.css` 中增加 `body[data-theme="slate"]` 规则，以现有双列主题为起点。需要独立布局时，可参考 `layout-editorial.css` 新建 `layout-slate.css`，在共享 `index.html` 加入样式链接，并在桌面服务 [LanServer.cs](../desktop/PanelDeck.Desktop/LanServer.cs) 的布局样式路由中加入 `slate`。
 2. 在 [panel.js](panel.js) 的 `themes` 加入 ID。若实现了横屏专用布局，同时加入 `layoutThemes`，并编写该主题的横屏规则。竖屏设计画布宽 1200 像素，独立横屏画布宽 2000 像素；缩放由共享脚本负责。
-3. 在 Android 的 [PanelTheme.java](../app/src/main/java/com/paneldeck/aida/PanelTheme.java) 为 `IDS`、`NAMES`、`DESCRIPTIONS` 在同一位置添加条目；在 PC 的 [Models.cs](../desktop/PanelDeck.Desktop/Models.cs) 中更新 `PanelThemes.All`。在 [preview.js](preview.js) 的 `names` 中加入相同 ID 和显示名称。
+3. 在 Android 的 [PanelTheme.java](../app/src/main/java/com/paneldeck/aida/PanelTheme.java) 为 `IDS`、`NAMES`、`DESCRIPTIONS` 在同一位置添加条目；在 PC 的 [Models.cs](../desktop/PanelDeck.Desktop/Models.cs) 中更新 `PanelThemes.All`。在 [preview.js](preview.js) 的 `names` 中加入相同 ID 和显示名称。将该主题的竖屏预览缩略图存入 `desktop/PanelDeck.Desktop/Assets/Themes/slate.png`（建议 180 × 390 像素），电脑端的选图卡片会按 ID 读取该图片。
 4. 在 [render-panel.cjs](../desktop/render-panel.cjs) 的主题列表中加入新主题，共享双列布局的主题放入 `legacy` 列表。检查竖屏、横屏、长型号、缺失读数与离线状态。重新构建 PC 和 APK 后，在两端分别选择、预览并保存新主题，检查设置同步。
 
 ## 验证

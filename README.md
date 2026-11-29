@@ -1,40 +1,48 @@
 # 曜屏 · PanelDeck
 
-让闲置 Android 手机成为 Windows 电脑的桌面监控面板。电脑读取硬件与游戏显示帧率，通过局域网发送到手机；日常无需 AIDA64、HWiNFO、RTSS 或 ADB。
+把闲置 Android 手机变成 Windows 电脑的桌面监控屏。玩游戏时看显示 FPS、帧时间和 1% Low，平时看时钟、温度、风扇和网速。电脑负责采集，手机通过局域网显示，USB 线只需供电。
 
-## 功能
+**[下载 PC 和 Android 安装包](https://github.com/qing-yi-5427/PanelDeck/releases/latest)** · Windows x64 · Android 8.0 及以上
 
-- **硬件监控**：CPU、GPU、内存、显存、温度、功耗、频率、风扇及上下行网速；不支持的读数显示 `—`。集成显卡会按实际可用的传感器回退读取温度、功耗与显存使用率（例如 AMD 核显的 GPU VR SoC、GPU Core，以及用已用/总量推算的显存百分比）。
-- **全屏游戏帧率**：自动跟随前台全屏窗口，显示 FPS、平均帧时间与滚动 30 秒 1% Low。内嵌 PresentMon 分析核心，计入可追踪的生成帧，无需另装监控程序。
-- **九套主题**：保留完整时钟，以较小的辅助读数显示帧时间和 1% Low；PC 与手机可预览、保存并同步主题。
-- **屏幕联动**：可设置手机随「电脑开关机」或「电脑显示器」熄屏。默认随开关机；选择随显示器后，显示器熄灭时手机也息屏，并可用 0–60 秒的亮屏延迟等显示器预热。亮度由手机系统管理。
-- **自动完整采集**：可选一次配置、登录后自动授权；界面与局域网服务保持普通权限。
-- **按需采集**：帧率仅在手机在线、面板亮屏且存在全屏目标时采集；授权采集进程随曜屏退出结束。
+![拼贴主题在 Android 横屏中展示时钟、帧率、GPU、功耗、内存和 CPU](docs/images/phone-studio-landscape.webp)
 
-“随电脑显示器”及亮屏延迟需要电脑端与手机端都包含本次更新。新版手机仍兼容旧电脑端的开关机联动；旧版手机请保持“随电脑开关机”，否则手机会忽略显示器状态，而电脑端仍可能暂停 FPS。显示器联动跟随 Windows 控制台状态，不提供单个显示器选择；物理电源键、KVM、拔线和多屏组合的行为需要实机验证。
+## 手机主题
 
-## 下载与开始使用
+九套主题使用同一组实时读数。纸页、静夜、遥测和拼贴支持横屏重排。下面是 Android 模拟器中的应用截图，使用示例数据。
 
-从 [GitHub Releases](https://github.com/qing-yi-5427/PanelDeck/releases/latest) 下载 **PC 2.9.3** 精简包和 **Android 2.8.2** APK。**显示器联动需要两端一起升级。** 升级后，在电脑“设置 → 手机屏幕 → 熄屏依据”中选择“随电脑显示器”。沿用旧版手机时，请保持默认的“随电脑开关机”。
+| 经典 · 仪表盘 | 静夜 · 桌面时钟 | 拼贴 · 硬件工作室 |
+| :---: | :---: | :---: |
+| <img src="docs/images/phone-classic.webp" width="178" alt="经典主题"> | <img src="docs/images/phone-ambient.webp" width="178" alt="静夜主题"> | <img src="docs/images/phone-studio.webp" width="178" alt="拼贴主题"> |
 
-运行环境：Windows x64、Android 8.0 或更新版本。PC 精简包需要 x64 .NET 10 Desktop 与 ASP.NET Core 运行时；启动助手会检查缺失组件，点击安装后才下载安装。APK 使用开发签名，供直接安装。
+<details>
+<summary>展开另外六套主题</summary>
 
-1. 从托盘退出旧版，完整解压 `PanelDeck-PC-2.9.3-Lite.zip`，运行 `PanelDeck.Launcher.exe`。已启用“登录后自动完整采集”的用户，请在新版设置中保留勾选并保存，按提示确认 UAC，更新授权采集程序。
-2. 覆盖安装 `PanelDeck-Android-2.8.2.apk` 可保留配对和主题设置。手机与电脑接入同一可信局域网。电脑可用有线网络，手机用 Wi-Fi；USB 仅用于充电。允许通知，以便接收自动亮屏权限异常提醒；底部出现权限提示时可点击恢复。
-3. 在 PC 设置的“连接与配对”中允许局域网连接，选择电脑地址并生成配对码。在手机设置中填写地址和配对码，配对后保存。
-4. 在 PC“设置 → 采集与运行”开启“登录后自动完整采集”，保存时确认一次 UAC，以后登录无需重复手动授权。也可保持关闭，仅在需要时使用主界面的本次授权。
+| Material · 安卓 | WinUI · 微软 | Flutter · 清新卡片 |
+| :---: | :---: | :---: |
+| <img src="docs/images/phone-material.webp" width="178" alt="Material 主题"> | <img src="docs/images/phone-winui.webp" width="178" alt="WinUI 主题"> | <img src="docs/images/phone-flutter.webp" width="178" alt="Flutter 主题"> |
 
-FPS 本身不需要 PawnIO；部分 CPU / 主板读数仍受驱动和硬件支持限制。显示 FPS 依据系统显示事件统计，尚未验证所有游戏、驱动与帧生成模式；没有可靠数据时显示 `—`。
+| macOS · 玻璃质感 | 纸页 · 数据周刊 | 遥测 · 性能座舱 |
+| :---: | :---: | :---: |
+| <img src="docs/images/phone-glass.webp" width="178" alt="玻璃主题"> | <img src="docs/images/phone-editorial.webp" width="178" alt="纸页主题"> | <img src="docs/images/phone-telemetry.webp" width="178" alt="遥测主题"> |
 
-## 文档
+</details>
 
-| 文档 | 内容 |
+## 电脑端能做什么
+
+| 桌面概览 | 在主窗口选择主题 |
 | --- | --- |
-| [电脑端使用](desktop/README.md) | 安装、配对、授权、设置与常见问题 |
-| [手机与屏幕联动](docs/android.md) | 主题操作、亮灭屏、HyperOS 权限 |
-| [主题 HTML 编写指南](themes/README.md) | 共享 HTML 入口、数据绑定、新增主题与双端预览 |
-| [构建与测试](docs/development.md) | 本地依赖、构建顺序和验证入口 |
-| [AIDA64 兼容模式](docs/aida64-mode.md) | 外部 RemoteSensor 网页与原始模板 |
-| [第三方组件](desktop/THIRD-PARTY.md) | 依赖来源和许可证 |
+| ![Windows 程序的桌面概览，展示 CPU、GPU 和手机连接状态](docs/images/desktop-overview.webp) | ![设置中的九张主题卡片，点击可选择主题](docs/images/desktop-themes.webp) |
 
-数据通过可信私有局域网的 HTTP/SSE 传输，无云端账户或上传。配对令牌不是传输加密，请勿向公网开放端口或分享本地配置文件。
+- **看硬件和游戏帧率。** 查看 CPU、GPU、内存、显存、功耗、温度、风扇及网速。帧率采集跟随前台全屏游戏，提供显示 FPS、平均帧时间与滚动 30 秒 1% Low。硬件未提供的读数显示为 `—`。
+- **让手机跟着电脑亮灭。** 默认随电脑开关机和睡眠。也可跟随 Windows 报告的显示器状态，在收到点亮通知后延迟 0–60 秒再亮屏。
+- **坐在电脑前换主题。** 打开“设置与配对 → 面板外观”，点击预览图并保存，已配对手机会同步。也可以在手机上向上滑动进入设置，直接更换主题。
+
+## 开始使用
+
+1. 在 Windows 完整解压 `PanelDeck-PC-2.9.3-Lite.zip`，运行 `PanelDeck.Launcher.exe`。启动助手会检查所需的 .NET 10 运行时。
+2. 在手机安装 `PanelDeck-Android-2.8.2.apk`。两端接入同一可信局域网，在电脑“设置与配对 → 连接与配对”允许局域网连接并生成配对码，然后在手机输入电脑地址和配对码。
+3. 如需游戏 FPS 或更多硬件读数，在电脑概览中点击“授权完整读取”。也可在“采集与运行”启用登录后自动完整采集。
+
+**从旧版升级时，显示器联动需要 PC 和 Android 两端一起升级。** 从托盘退出旧 PC 版后替换完整程序包，手机覆盖安装可保留配对和主题。已开启自动完整采集的用户，在新版保留勾选并保存一次，按提示确认 UAC。随后在“手机屏幕 → 熄屏依据”选择“随电脑显示器”。
+
+[电脑使用说明](desktop/README.md) · [手机权限与屏幕联动](docs/android.md) · [主题 HTML 编写指南](themes/README.md) · [本地构建](docs/development.md) · [AIDA64 兼容模式](docs/aida64-mode.md) · [第三方组件](desktop/THIRD-PARTY.md)

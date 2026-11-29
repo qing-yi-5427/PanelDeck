@@ -19,6 +19,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
     <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="1" />
     <RuntimeHostConfigurationOption Include="System.GC.NoAffinitize" Value="true" />
+    <EmbeddedResource Include="Assets/Themes/*.png" LogicalName="PanelDeck.Themes.%(Filename).png" />
     <EmbeddedResource Include="Assets/paneldeck.ico" LogicalName="PanelDeck.AppIcon" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />

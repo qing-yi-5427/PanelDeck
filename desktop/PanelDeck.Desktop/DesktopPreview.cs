@@ -47,11 +47,9 @@ public static class DesktopPreview
         Require(main.Bounds == Screen.FromHandle(main.Handle).WorkingArea, "Maximized custom window must fit the working area");
         CaptureEdge(main, "chrome-maximized");
         main.WindowState = FormWindowState.Normal; CaptureEdge(main, "chrome-restored");
-        using (var settings = new SettingsForm(controller)) {
-            settings.TopMost = true; settings.Show(); ShowChromeWindow(settings.Handle, 5); settings.Activate();
-            CaptureEdge(settings, "chrome-settings");
-            settings.Close();
-        }
+        main.ShowSettingsPage(1);
+        CaptureEdge(main, "chrome-settings");
+        main.ReturnToOverview();
         File.WriteAllText(Path.Combine(output, "chrome-checks.txt"), $"PASS {checks} visible DWM / edge / working-area checks at {main.DeviceDpi} DPI. Synthetic data only.\n");
     }
     [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")]
@@ -82,8 +80,8 @@ public static class DesktopPreview
         main.Size = main.MinimumSize;
         Capture(main, Path.Combine(directory, "desktop-minimum.png"));
         for (int page = 0; page < 5; page++) {
-            using var settings = new SettingsForm(controller); settings.SelectPage(page);
-            Capture(settings, Path.Combine(directory, $"settings-runtime-{page}.png"));
+            var settings = main.ShowSettingsPage(page);
+            Capture(main, Path.Combine(directory, $"settings-runtime-{page}.png"));
             if (page == 3) {
                 var automatic = All(settings).OfType<CheckBox>().Single(c => c.Text == "登录后自动完整采集");
                 var startup = All(settings).OfType<CheckBox>().Single(c => c.Text == "登录 Windows 后启动");
@@ -91,11 +89,12 @@ public static class DesktopPreview
                 Require(startup.Checked && !startup.Enabled, "Automatic collection must keep ordinary logon startup enabled");
                 var scroll = All(settings).OfType<Panel>().First(p => p.AutoScroll && p.Contains(automatic));
                 scroll.ScrollControlIntoView(automatic);
-                Capture(settings, Path.Combine(directory, "settings-automatic-collection.png"));
+                Capture(main, Path.Combine(directory, "settings-automatic-collection.png"));
                 automatic.Checked = false;
                 Require(startup.Enabled, "Disabling automatic collection restores independent startup selection");
             }
         }
+        main.ReturnToOverview();
         // Corner and edge hit tests do not move, resize or show any window.
         foreach (var (point, expected) in new (Point,int)[] { (new(0,0),13),(new(99,0),14),(new(0,99),16),(new(99,99),17),(new(0,50),10),(new(99,50),11),(new(50,0),12),(new(50,99),15),(new(50,50),1) })
             Require(BorderlessForm.ResizeHitTest(point,new(100,100),6)==expected,"Window resize edge mismatch");

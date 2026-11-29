@@ -5,6 +5,9 @@ namespace PanelDeck;
 public sealed class MainForm : BorderlessForm
 {
     private readonly Controller controller;
+    private readonly Panel content = new() { Dock = DockStyle.Fill };
+    private readonly TableLayoutPanel overviewPage = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
+    private SettingsView? settingsPage;
     private readonly bool preview;
     private readonly bool visiblePreview;
     private readonly System.Windows.Forms.Timer refresh = new() { Interval = 1000 };
@@ -29,8 +32,9 @@ public sealed class MainForm : BorderlessForm
         Icon = AppIcon.Value; Text = "曜屏"; ClientSize = new(1080, 760); MinimumSize = new(940, 740);
         StartPosition = FormStartPosition.CenterScreen; BackColor = UiTheme.Background; ForeColor = UiTheme.Ink;
         Font = UiTheme.Font(10); AutoScaleMode = AutoScaleMode.None;
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new(0) };
-        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); Controls.Add(root);
+        var root = overviewPage;
+        Controls.Add(content);
+        root.ColumnStyles.Add(new(SizeType.Absolute, 208)); root.ColumnStyles.Add(new(SizeType.Percent, 100)); content.Controls.Add(root);
         var sidebar = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Sidebar, Margin = new(0), Padding = new(18) };
         var logo = new PictureBox { Image = AppIcon.Value.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new(22, 30, 44, 44) }; sidebar.Controls.Add(logo);
         var brand = UiTheme.Label("曜屏", 20, bold: true); brand.Location = new(76, 26); sidebar.Controls.Add(brand);
@@ -82,12 +86,36 @@ public sealed class MainForm : BorderlessForm
             refresh.Tick += (_, _) => RefreshState();
         }
         RefreshState();
-        InstallChrome(root);
+        InstallChrome(content);
         UiTheme.ApplyBackground(this);
         // Changing AutoScaleMode clears its baseline; assign the 96-DPI design size afterwards.
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
     }
-    private void OpenSettings() { using var dialog = new SettingsForm(controller); dialog.ShowDialog(this); }
+    private void OpenSettings() => ShowSettingsPage(0);
+    internal SettingsView ShowSettingsPage(int index) {
+        if (settingsPage == null) {
+            settingsPage = new SettingsView(controller, ReturnToOverview);
+            content.Controls.Add(settingsPage);
+            overviewPage.Hide();
+            settingsPage.BringToFront();
+            AcceptButton = settingsPage.SaveButton;
+            CancelButton = settingsPage.BackButton;
+        }
+        settingsPage.SelectPage(index);
+        return settingsPage;
+    }
+    internal void ReturnToOverview() {
+        if (settingsPage == null || settingsPage.Saving) return;
+        AcceptButton = CancelButton = null;
+        settingsPage.Dispose();
+        settingsPage = null;
+        overviewPage.Show();
+        overviewPage.SelectNextControl(null, true, true, true, false);
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e) {
+        if (settingsPage?.Saving == true && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+        base.OnFormClosing(e);
+    }
     private void AddValue(TableLayoutPanel parent, string key, string caption, int column, int row) {
         var panel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new(0) };
         var label = UiTheme.Label(caption, 8.5f, UiTheme.Muted); var value = UiTheme.Label("—", row == 0 ? 14 : 10, bold: row == 0); label.Location = new(0, 0); value.Location = new(0, row == 0 ? 21 : 18);
