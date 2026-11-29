@@ -45,7 +45,8 @@ public sealed class Controller : IDisposable
         set { bool previous = dashboardVisible; dashboardVisible = value; if (value && !previous) RequestSample(); }
     }
     private void RequestSample() { if (Volatile.Read(ref disposed) != 0) return; try { if (sampleRequested.CurrentCount == 0) sampleRequested.Release(); } catch (SemaphoreFullException) { } }
-    private volatile bool manualOff, suspended;
+    private volatile bool manualOff;
+    private readonly DisplayFollowState displayState = new();
     private long phoneSeen = -60000;
     private volatile int phoneBattery = -1;
     private volatile bool phoneCharging;
@@ -69,14 +70,21 @@ public sealed class Controller : IDisposable
         this.automaticReady = automaticReady ?? AutomaticCollector.IsReady;
         this.registerStartup = registerStartup ?? StartupRegistration.Set;
         snapshot = new(0, Environment.MachineName, new("on", "正在启动"), "CPU", "GPU", new(), null,
-            new(false, false), PanelTheme: value.PanelTheme);
+            new(false, false, false, value.ScreenFollow), PanelTheme: value.PanelTheme);
     }
     public void Auto() { manualOff = false; }
     public void Off() { manualOff = true; }
+    public bool DisplayStateAvailable => displayState.Available;
+    public void AttachDisplay(bool available, bool displayOffNow) => displayState.Attach(available, displayOffNow);
+    public void DisplayChanged(bool off) => displayState.ReportDisplay(off);
+    private DisplayFollowSnapshot DisplayStatus(Settings config) => displayState.Read(config.ScreenFollow, config.ScreenOnDelaySeconds);
     public void PowerChanged(bool sleeping) {
         networkMonitor.Reset();
-        suspended = sleeping;
-        if (sleeping) snapshot = snapshot with { Screen = new("off", "电脑正在休眠"), Pc = new(true, manualOff) };
+        displayState.ReportPower(sleeping);
+        if (sleeping) {
+            var state = DisplayStatus(settings); bool manual = manualOff;
+            snapshot = snapshot with { Screen = state.Decide(manual), Pc = new(state.Suspended, manual, state.DisplayOff, state.FollowMode) };
+        }
     }
     public string[] Addresses() {
         if (Settings.ListenAddress != "0.0.0.0") return [$"http://{Settings.ListenAddress}:{Settings.Port}"];
@@ -137,22 +145,30 @@ public sealed class Controller : IDisposable
         } finally { Volatile.Write(ref configuringAutomatic, 0); collectorGate.Release(); settingsGate.Release(); }
     }
     public async Task Start() {
+        // An SSE client may connect before the first monitor iteration.
+        var initial = DisplayStatus(settings);
+        bool initialManualOff = manualOff;
+        snapshot = snapshot with { Screen = initial.Decide(initialManualOff), Pc = new(initial.Suspended, initialManualOff, initial.DisplayOff, initial.FollowMode) };
         try { await StartServer(); }
         catch (Exception ex) { Error = "连接服务未启动，请检查设置中的地址和端口：" + ex.Message; }
         monitorTask = Task.Run(async () => {
             string lastMode = ""; bool wasOnline = false;
             HardwareFrame? lastFrame = null;
-            bool? lastSuspended = null, lastManual = null;
+            bool? lastSuspended = null, lastManual = null, lastDisplay = null, lastWarming = null, lastFollow = null;
             string? lastTheme = null;
             try {
                 while (!stop.IsCancellationRequested) {
                     var reading = frame;
-                    bool sleeping = suspended, manual = manualOff, online = PhoneOnline;
-                    var theme = settings.PanelTheme;
-                    if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastTheme != theme) {
-                        snapshot = new(reading.Timestamp, Environment.MachineName, ScreenPolicy.Decide(sleeping, manual), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
-                            new PcState(sleeping, manual), PanelTheme: theme);
-                        lastFrame = reading; lastSuspended = sleeping; lastManual = manual;
+                    var config = settings; var state = DisplayStatus(config);
+                    bool sleeping = state.Suspended, manual = manualOff, online = PhoneOnline;
+                    bool display = state.DisplayOff, warming = state.Warming;
+                    var theme = config.PanelTheme;
+                    var followMode = state.FollowMode;
+                    bool follow = state.FollowsDisplay;
+                    if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
+                        snapshot = new(reading.Timestamp, Environment.MachineName, state.Decide(manual), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
+                            new PcState(sleeping, manual, display, followMode), PanelTheme: theme);
+                        lastFrame = reading; lastSuspended = sleeping; lastManual = manual; lastDisplay = display; lastWarming = warming; lastFollow = follow;
                         lastTheme = theme;
                     }
                     if ((lastMode.Length > 0 && lastMode != snapshot.Screen.Mode) || wasOnline != online) RequestSample();
@@ -215,10 +231,10 @@ public sealed class Controller : IDisposable
                         if (config.CpuFanId.Length > 0) {
                             var fan = next.Readings.FirstOrDefault(r => r.Type == "Fan" && r.Id == config.CpuFanId);
                             var metrics = new Dictionary<string, Metric>(next.Metrics) { ["cpuFan"] = new("CPU 风扇", "RPM", fan?.Value, fan == null ? null : fan.Hardware + " · " + fan.Name) };
-                            next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : next.Warning?.Contains("CPU_FAN 暂按") == true ? null : next.Warning };
+                            next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : SensorSelection.IsProvisionalFanWarning(next.Warning) ? null : next.Warning };
                         }
                         var network = networkMonitor.Sample();
-                        bool captureFrames = config.EnableGameFps && PhoneOnline && !suspended && !manualOff;
+                        bool captureFrames = DisplayStatus(config).CaptureFrames(config.EnableGameFps, PhoneOnline, manualOff);
                         var fps = FrameRateMonitor.Missing(!config.EnableGameFps ? "帧率监控已关闭" : !captureFrames ? "手机离线 / 面板息屏" : "请在电脑授权完整读取（UAC）");
                         if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe)
                             fps = await FrameRatePipe.Read(framesPipe, captureFrames, stop.Token);

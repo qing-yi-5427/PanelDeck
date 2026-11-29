@@ -11,19 +11,85 @@ Check("Awake PC keeps screen on", "on", ScreenPolicy.Decide(false, false));
 Check("Sleeping PC turns screen off", "off", ScreenPolicy.Decide(true, false));
 Check("Manual screen off", "off", ScreenPolicy.Decide(false, true));
 Check("Sleep wins over all overrides", "off", ScreenPolicy.Decide(true, true));
-settings.SampleSeconds = 900; settings.Token = "invalid"; settings.Validate();
-if (settings.SampleSeconds != 10 || settings.Token.Length != 64) throw new Exception("Invalid persisted settings were accepted");
+Check("Display sleep is ignored in power mode", "on", ScreenPolicy.Decide(false, false, true, false));
+Check("Display sleep turns the screen off in display mode", "off", ScreenPolicy.Decide(false, false, true, true));
+Check("A lit display keeps the screen on in display mode", "on", ScreenPolicy.Decide(false, false, false, true));
+Check("Sleep keeps priority in display mode", "off", ScreenPolicy.Decide(true, false, true, true));
+if (ScreenPolicy.Decide(false, false, true, true).Reason != "电脑显示器已熄屏") throw new Exception("Display-follow reason is missing");
+if (ScreenPolicy.Decide(false, false, true, true, true).Reason != "电脑显示器正在点亮，手机稍后亮屏") throw new Exception("Display warm-up reason is missing");
+Check("Warm-up delay is ignored in power mode", "on", ScreenPolicy.Decide(false, false, true, false, true));
+settings.SampleSeconds = 900; settings.Token = "invalid"; settings.ScreenFollow = "unknown"; settings.Validate();
+if (settings.SampleSeconds != 10 || settings.Token.Length != 64 || settings.ScreenFollow != ScreenFollowModes.Power) throw new Exception("Invalid persisted settings were accepted");
+var followRoundTrip = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(new Settings { ScreenFollow = ScreenFollowModes.Display }))!;
+if (followRoundTrip.ScreenFollow != ScreenFollowModes.Display) throw new Exception("Screen-follow mode did not survive settings serialization");
+var delaySettings = new Settings { ScreenOnDelaySeconds = 999 }; delaySettings.Validate();
+if (delaySettings.ScreenOnDelaySeconds != 60) throw new Exception("Screen-on delay was not clamped");
+delaySettings.ScreenOnDelaySeconds = -5; delaySettings.Validate();
+if (delaySettings.ScreenOnDelaySeconds != 0) throw new Exception("Negative screen-on delay was not clamped");
+var delayRoundTrip = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(new Settings { ScreenOnDelaySeconds = 7 }))!;
+if (delayRoundTrip.ScreenOnDelaySeconds != 7) throw new Exception("Screen-on delay did not survive settings serialization");
+passed += 3;
 Console.WriteLine($"PASS Settings validation: {passed + 1} checks");
 
 // Integration checks use an ephemeral loopback port and synthetic readings only.
 void Assert(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
+DisplayFollowStateTests.Run(Assert);
 var legacy = System.Text.Json.JsonSerializer.Deserialize<Settings>("""
 {"Brightness":65,"IdleMinutes":10,"DimSeconds":30,"LockSeconds":60,"Serial":"old-phone","AdbPath":"old-adb","Port":8081,"Token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
 """)!;
 legacy.Validate();
 var migrated = System.Text.Json.JsonSerializer.Serialize(legacy);
 Assert(legacy.Port == 8081 && legacy.Token == new string('A', 64), "Legacy config preserves paired endpoint and token");
+Assert(legacy.ScreenFollow == ScreenFollowModes.Power, "Config without a screen-follow mode keeps the original behaviour");
+Assert(legacy.ScreenOnDelaySeconds == 0, "Config without a screen-on delay keeps the immediate behaviour");
 Assert(!migrated.Contains("Brightness") && !migrated.Contains("IdleMinutes") && !migrated.Contains("AdbPath") && !migrated.Contains("Serial"), "Legacy brightness, activity and USB settings are no longer saved");
+
+// Sensor selection is pure, so integrated-GPU fallbacks are covered without hardware.
+var sensors = new List<Reading> {
+    new("1", "GPU", "GpuAmd", "GPU VR SoC", "Temperature", 59),
+    new("2", "GPU", "GpuAmd", "GPU Core", "Temperature", 0),
+    new("3", "GPU", "GpuAmd", "GPU Core", "Power", 11),
+    new("4", "GPU", "GpuAmd", "GPU SoC", "Power", 2),
+    new("5", "Other", "GpuAmd", "GPU Core", "Temperature", 70),
+    new("6", "Board", "Motherboard", "Fan #1", "Fan", 1200),
+    new("7", "Board", "Motherboard", "Fan #2", "Fan", 800),
+};
+Assert(SensorSelection.PickPositive(sensors, "GPU", "Temperature", "GPU Core", "GPU Hot Spot", "GPU VR SoC")?.Name == "GPU VR SoC", "Integrated GPU temperature falls back to the SoC sensor");
+Assert(SensorSelection.Pick(sensors, "GPU", "Power", "GPU Package", "GPU Board", "GPU Core", "GPU SoC")?.Name == "GPU Core", "APU GPU power uses the GPU Core sensor");
+Assert(SensorSelection.Pick(sensors, "GPU", "Power", "GPU Package", "GPU SoC")?.Name == "GPU SoC", "Preferred GPU power names win over the fallback");
+Assert(SensorSelection.Pick(sensors, "Other", "Temperature", "GPU Core")?.Name == "GPU Core", "Sensors are matched by their own hardware device");
+bool provisionalFan = false;
+Assert(SensorSelection.PickFan(sensors, "", false, out provisionalFan)?.Name == "Fan #1" && provisionalFan, "Fan auto-detection falls back to the first motherboard fan");
+Assert(SensorSelection.PickFan(sensors, "7", false, out provisionalFan)?.Name == "Fan #2" && !provisionalFan, "Explicit fan id wins without being provisional");
+var cpuNamed = sensors.Append(new Reading("8", "Board", "Motherboard", "CPU Fan", "Fan", 1500)).ToList();
+Assert(SensorSelection.PickFan(cpuNamed, "", false, out provisionalFan)?.Name == "CPU Fan" && !provisionalFan, "CPU-labelled fan is preferred without being provisional");
+Assert(SensorSelection.PickFan(new[] { new Reading("9", "Board", "Motherboard", "DIMM #0", "Temperature", 53) }, "", false, out _) == null, "No fan sensors yields no fan");
+Assert(MetricMath.Percent(2288, 4096) is float vram && Math.Abs(vram - 55.859375f) < 0.001f, "VRAM percentage derives from used and total");
+Assert(MetricMath.Percent(null, 4096) == null && MetricMath.Percent(2288, 0) == null, "Missing usage or zero capacity yields no percentage");
+Assert(MetricMath.Percent(0, 4096) == 0f, "Known idle VRAM usage is zero percent");
+Assert(MetricMath.Percent(5000, 4096) == 100f, "VRAM percentage is clamped to 100");
+Assert(MetricMath.Percent(-1, 4096) == null, "Negative VRAM usage yields no percentage");
+Assert(MetricMath.Percent(float.PositiveInfinity, 4096) == null && MetricMath.Percent(1, float.PositiveInfinity) == null && MetricMath.Percent(float.NaN, 4096) == null, "Non-finite VRAM inputs stay unknown");
+Assert(MetricMath.Percent(float.MaxValue, float.MaxValue) == 100f, "Large finite VRAM values retain their ratio");
+var idleSensors = new[] {
+    new Reading("used", "GPU", "GpuAmd", "GPU Memory Used", "SmallData", 0),
+    new Reading("total", "GPU", "GpuAmd", "GPU Memory Total", "SmallData", 4096),
+    new Reading("power", "GPU", "GpuAmd", "GPU Core", "Power", 0),
+    new Reading("socPower", "GPU", "GpuAmd", "GPU SoC", "Power", 2),
+};
+Assert(SensorSelection.Pick(idleSensors, "GPU", "SmallData", "GPU Memory Used")?.Value == 0f, "Zero VRAM usage never selects the capacity sensor");
+Assert(SensorSelection.Pick(idleSensors, "GPU", "Power", "GPU Core", "GPU SoC")?.Value == 0f, "Known idle GPU power keeps its preferred source");
+var partialMemory = new[] { new Reading("used", "GPU", "GpuAmd", "GPU Memory Used", "SmallData", 2288) };
+Assert(SensorSelection.Pick(partialMemory, "GPU", "SmallData", "GPU Memory Total") == null, "Missing capacity never falls back to usage");
+var unrelatedSensors = new[] {
+    new Reading("shared", "GPU", "GpuIntel", "D3D Shared Memory Used", "SmallData", 300),
+    new Reading("vramTemp", "GPU", "GpuNvidia", "GPU Memory Junction", "Temperature", 90),
+    new Reading("pinPower", "GPU", "GpuNvidia", "12VHPWR Pin 1", "Power", 15),
+    new Reading("invalid", "GPU", "GpuNvidia", "GPU Package", "Power", float.PositiveInfinity),
+};
+Assert(SensorSelection.Pick(unrelatedSensors, "GPU", "SmallData", "GPU Memory Used") == null && SensorSelection.Pick(unrelatedSensors, "GPU", "SmallData", "GPU Memory Total") == null, "Shared-memory counters do not impersonate a VRAM pair");
+Assert(SensorSelection.PickPositive(unrelatedSensors, "GPU", "Temperature", "GPU Core", "GPU Hot Spot", "GPU VR SoC") == null, "VRAM temperature does not impersonate GPU temperature");
+Assert(SensorSelection.Pick(unrelatedSensors, "GPU", "Power", "GPU Package", "GPU Core") == null, "Invalid or unrelated power sensors stay unknown");
 Assert(LanServer.IsLocalNetwork(System.Net.IPAddress.Parse("192.168.1.10")), "LAN address accepted");
 Assert(!LanServer.IsLocalNetwork(System.Net.IPAddress.Parse("8.8.8.8")), "Public address rejected");
 long fakeTime = 1000;
@@ -77,6 +143,8 @@ Assert(reports == previousReports + 1, "Phone heartbeat is acknowledged");
 using var snap = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/phone/snapshot"));
 Assert(!snap.RootElement.TryGetProperty("brightness", out _), "PC protocol does not override phone brightness");
 Assert(snap.RootElement.GetProperty("sampleAgeMs").GetInt64() > 20000, "Sample age is computed on PC, independent of phone clock");
+Assert(snap.RootElement.GetProperty("pc").GetProperty("screenFollow").GetString() == ScreenFollowModes.Power, "Snapshot carries the screen-follow mode");
+Assert(!snap.RootElement.GetProperty("pc").GetProperty("displayOff").GetBoolean(), "Snapshot carries the display power state");
 await client.PostAsync("/api/phone/hold", null); Assert(holds == 1, "Authenticated hold request delivered once");
 using var request = new HttpRequestMessage(HttpMethod.Get, "/api/phone/events");
 using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
@@ -88,6 +156,9 @@ frame = frame with { Screen = new("off", "testing off"), Pc = new(true, false) }
 string? line;
 do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("testing off"));
 Assert(line != null, "SSE delivers state transition without reconnect");
+frame = frame with { Screen = new("off", "display test"), Pc = new(false, false, true, ScreenFollowModes.Display) };
+do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("display test"));
+Assert(line != null && line.Contains("\"displayOff\":true") && line.Contains("\"screenFollow\":\"display\""), "SSE delivers the display state and follow mode");
 frame = frame with { PanelTheme = "studio" };
 do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("studio"));
 Assert(line != null, "SSE delivers a theme change even without a new hardware sample");

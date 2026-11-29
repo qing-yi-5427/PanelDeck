@@ -8,10 +8,18 @@ public final class DesktopPolicyTest {
         if (DesktopScreenPolicy.needsWake(true, "on", true, false, false)) throw new AssertionError("Do not interrupt another unlocked app");
         if (DesktopScreenPolicy.needsWake(false, "on", false, true, false)) throw new AssertionError("Offline must not wake");
         if (DesktopScreenPolicy.needsWake(true, "off", false, true, false)) throw new AssertionError("Sleeping PC must not wake phone");
-        check("on", DesktopScreenPolicy.decide(false, false));
-        check("off", DesktopScreenPolicy.decide(true, false));
-        check("off", DesktopScreenPolicy.decide(false, true));
-        check("off", DesktopScreenPolicy.decide(true, true));
+        if (!DesktopScreenPolicy.wakeAttemptDue(false, 5000L, 0L)) throw new AssertionError("First wake must not wait for the retry interval");
+        if (!DesktopScreenPolicy.wakeAttemptDue(true, 105000L, 100000L)) throw new AssertionError("A fresh display off-to-on transition must wake immediately");
+        if (DesktopScreenPolicy.wakeAttemptDue(false, 106000L, 105000L)) throw new AssertionError("Repeated on packets must retain wake retry throttling");
+        if (!DesktopScreenPolicy.wakeAttemptDue(false, 120000L, 105000L)) throw new AssertionError("Wake retries resume after 15 seconds");
+        check("on", DesktopScreenPolicy.decide(false, false, false, false));
+        check("off", DesktopScreenPolicy.decide(true, false, false, false));
+        check("off", DesktopScreenPolicy.decide(false, true, false, false));
+        check("off", DesktopScreenPolicy.decide(true, true, false, false));
+        check("on", DesktopScreenPolicy.decide(false, false, true, false));
+        check("off", DesktopScreenPolicy.decide(false, false, true, true));
+        check("on", DesktopScreenPolicy.decide(false, false, false, true));
+        check("off", DesktopScreenPolicy.decide(true, false, true, true));
         check("on", DesktopScreenPolicy.connectionMode(46000, 1000, 1000, 0, "on"));
         check("off", DesktopScreenPolicy.connectionMode(46001, 1000, 1000, 0, "on"));
         check("off", DesktopScreenPolicy.connectionMode(20000, 1000, 1000, 0, "off"));
@@ -30,6 +38,6 @@ public final class DesktopPolicyTest {
             catch (java.io.IOException expected) { }
         }
         if (EventStream.retryDelay(1) != 1000 || EventStream.retryDelay(100) != 15000) throw new AssertionError("Retry bounds");
-        System.out.println("PASS: Android power/wake policy, LAN addresses, event framing and retry bounds (33 checks)");
+        System.out.println("PASS: Android power/wake policy, LAN addresses, event framing and retry bounds (41 checks)");
     }
 }
