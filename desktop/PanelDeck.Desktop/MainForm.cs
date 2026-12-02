@@ -23,7 +23,7 @@ public sealed class MainForm : BorderlessForm
     private long authorizationNoticeUntil;
     private bool hidden;
     private Snapshot? displayed;
-    private bool displayedOnline, displayedCharging;
+    private bool displayedOnline, displayedCharging, displayedStale;
     private int displayedBattery = -2;
     public MainForm(Controller controller, bool background = false, bool preview = false, bool visiblePreview = false)
     {
@@ -44,6 +44,8 @@ public sealed class MainForm : BorderlessForm
         var sub = UiTheme.Label("你的桌面，随时可见", 9, UiTheme.Muted); sub.Location = new(23, 88); sidebar.Controls.Add(sub);
         var previewButton = UiTheme.Button("打开手机面板 ↗", () => Process.Start(new ProcessStartInfo(controller.PreviewUrl()) { UseShellExecute = true }));
         previewButton.SetBounds(18, 150, 172, 42); sidebar.Controls.Add(previewButton);
+        var sessionsButton = UiTheme.Button("游戏会话回看", () => { using var view = new GameSessionForm(controller.Sessions); view.ShowDialog(this); });
+        sessionsButton.SetBounds(18, 202, 172, 42); sidebar.Controls.Add(sessionsButton);
         var sidebarFoot = UiTheme.Label("局域网连接\n关闭窗口后继续在托盘运行", 9, UiTheme.Muted); sidebarFoot.AutoSize = false; sidebarFoot.Size = new(175, 55);
         sidebarFoot.Location = new(22, ClientSize.Height - 80); sidebar.Controls.Add(sidebarFoot); sidebar.Layout += (_, _) => sidebarFoot.Location = new(sidebar.Padding.Left, sidebar.Height - sidebarFoot.Height - sidebar.Padding.Bottom);
         root.Controls.Add(sidebar, 0, 0);
@@ -176,18 +178,21 @@ public sealed class MainForm : BorderlessForm
         authorize.Enabled = !controller.SessionAuthorized && !controller.AuthorizationPending;
         authorize.Text = controller.AuthorizationPending ? "正在启动完整采集…" : controller.AutomaticallyAuthorized ? "完整采集已自动开启" : controller.SessionAuthorized ? "本次运行已授权" : "授权完整读取（UAC）";
         ApplySnapshot(controller.Current, controller.PhoneOnline, controller.PhoneBattery, controller.PhoneCharging);
-        collectorState.Text = controller.CollectorStatus;
+        collectorState.Text = displayedStale ? "硬件读数已过期 · 等待新采样" : controller.CollectorStatus;
         warning.Text = controller.Error ?? (Environment.TickCount64 < authorizationNoticeUntil ? authorizationNotice : null) ?? controller.AutomaticCollectorNotice ?? controller.Settings.LoadNotice ?? controller.Current.Warning ?? "关闭窗口后，曜屏会在托盘继续运行。";
         hints.SetToolTip(warning, warning.Text);
     }
-    internal void ApplySnapshot(Snapshot s, bool online, int battery, bool charging) {
-        if (ReferenceEquals(displayed, s) && displayedOnline == online && displayedBattery == battery && displayedCharging == charging) return;
+    internal void ApplySnapshot(Snapshot s, bool online, int battery, bool charging, long? now = null) {
+        int interval = s.Screen.Mode == "off" ? controller.Settings.SleepSampleSeconds : controller.Settings.SampleSeconds;
+        bool stale = s.Timestamp > 0 && (now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) - s.Timestamp > Math.Max(20000, (2 * interval + 2) * 1000);
+        if (ReferenceEquals(displayed, s) && displayedOnline == online && displayedBattery == battery && displayedCharging == charging && displayedStale == stale) return;
+        displayedStale = stale;
         displayed = s; displayedOnline = online; displayedBattery = battery; displayedCharging = charging;
-        Metric? M(string key) => s.Metrics.GetValueOrDefault(key);
+        Metric? M(string key) => stale ? null : s.Metrics.GetValueOrDefault(key);
         cpu.Update(s.Cpu, M("cpuLoad"), M("cpuTemp"), M("cpuPower")); gpu.Update(s.Gpu, M("gpuLoad"), M("gpuTemp"), M("gpuPower"));
         connection.Text = online ? "●  手机已连接" : "○  等待手机连接"; connection.ForeColor = online ? UiTheme.Green : UiTheme.Ink;
         device.Text = online ? $"局域网连接{(battery >= 0 ? $" · 电量 {battery}%" : "")}{(charging ? " · 正在充电" : "")}" : "打开手机设置，填写电脑地址与配对码";
-        state.Text = s.Screen.Mode == "off" ? s.Screen.Reason : "电脑醒着，手机就亮着";
+        state.Text = s.Screen.Reason;
         automatic.Selected = s.Pc?.ManualOff != true; off.Selected = s.Pc?.ManualOff == true;
         foreach (var (key, label) in values) { var metric = M(key); label.Text = MetricCard.Format(metric); hints.SetToolTip(label, metric?.Source ?? "暂不可读，可尝试授权完整读取"); }
     }

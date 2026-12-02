@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 public final class DesktopLinkService extends Service {
     static final String ACTION_UPDATE = "com.paneldeck.aida.DESKTOP_UPDATED";
     static final String KEY_ENABLED = "desktop_link_enabled", KEY_TOKEN = "desktop_pairing_token", KEY_URL = "desktop_lan_url", KEY_KEEPALIVE = "desktop_powered_keepalive";
+    static final String WAITING_READING = "awaiting_first_hardware_reading";
     private static final String CHANNEL = "desktop_connection";
     private static volatile String latest, mode = "on", status = "等待连接";
     private static volatile long lastSeen, startedAt, localHoldUntil;
@@ -43,7 +44,10 @@ public final class DesktopLinkService extends Service {
     private volatile boolean destroyed;
     private volatile HttpURLConnection activeConnection;
     private PowerManager.WakeLock networkWake;
-    private String appliedMode = "on";
+    private volatile String appliedMode = "on";
+    private volatile String acknowledgedMode;
+    private static volatile boolean peerFeedback;
+    private String appVersion = "";
     private long nextPowerRefresh, lastWakeAttempt;
     private final Semaphore retry = new Semaphore(0);
     private volatile int generation;
@@ -66,6 +70,14 @@ public final class DesktopLinkService extends Service {
     static boolean connected() { return lastSeen > 0 && SystemClock.elapsedRealtime() - lastSeen < 12000L; }
     static String json() { return connected() ? latest : null; }
     static String status() { return connected() ? "电脑已连接 · 局域网联动" : status; }
+    static String diagnostics(Context c) {
+        String connection = status();
+        if (!connected()) return connection;
+        return connection + (peerFeedback ? " · 支持屏幕反馈" : " · 兼容电脑（无心跳反馈界面）")
+                + "\n上次收到电脑策略 " + ("off".equals(mode) ? "息屏" : "亮屏")
+                + " · " + ((SystemClock.elapsedRealtime() - lastSeen) / 1000) + " 秒前"
+                + " · 系统" + (c.getSystemService(PowerManager.class).isInteractive() ? "亮屏" : "息屏");
+    }
     static String screenMode() {
         return DesktopScreenPolicy.connectionMode(SystemClock.elapsedRealtime(), lastSeen, startedAt, localHoldUntil, mode);
     }
@@ -87,11 +99,13 @@ public final class DesktopLinkService extends Service {
     static void reconnect() {
         DesktopLinkService s = instance;
         latest = null; lastSeen = 0; status = "正在重新连接";
-        if (s != null) { s.pairingInvalid = false; s.interruptConnection(); }
+        if (s != null) { s.pairingInvalid = false; s.acknowledgedMode = null; s.interruptConnection(); }
     }
 
     @Override public void onCreate() {
         super.onCreate(); instance = this; latest = null; lastSeen = 0; mode = "on"; startedAt = SystemClock.elapsedRealtime();
+        try { appVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "电脑连接", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 9100, new Intent(this, MainActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -156,14 +170,46 @@ public final class DesktopLinkService extends Service {
             if (PanelTheme.isKnown(theme) && !prefs.contains(PanelTheme.PENDING) &&
                     !theme.equals(prefs.getString(PanelTheme.KEY, "classic"))) prefs.edit().putString(PanelTheme.KEY, theme).apply();
         }
+        peerFeedback = data.optInt("feedbackVersion") >= 1;
         mode = proposed; latest = data.toString(); lastSeen = SystemClock.elapsedRealtime(); status = "电脑已连接";
-        handler.post(() -> { if (expectedGeneration == generation && !destroyed) applyMode(true); });
+        handler.post(() -> {
+            if (expectedGeneration != generation || destroyed) return;
+            applyMode(true);
+            acknowledgedMode = proposed;
+            SharedPreferences p = ScheduleManager.prefs(this);
+            if (p.getBoolean(WAITING_READING, false) && freshReading(data)) {
+                p.edit().remove(WAITING_READING).apply();
+                sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()).putExtra("firstReading", true));
+            }
+        });
+    }
+    static boolean freshReading(JSONObject data) {
+        long age = data.optLong("sampleAgeMs", Long.MAX_VALUE);
+        if (data.optLong("timestamp") <= 0 || age < 0 || age > 20000) return false;
+        JSONObject metrics = data.optJSONObject("metrics");
+        if (metrics == null) return false;
+        for (String key : new String[]{"cpuLoad","gpuLoad","ramUsed","cpuTemp","gpuTemp","ramLoad"}) {
+            JSONObject metric = metrics.optJSONObject(key);
+            if (metric != null && metric.opt("value") instanceof Number) return true;
+        }
+        return false;
+    }
+    private int displayState() {
+        android.view.Display display = getSystemService(android.hardware.display.DisplayManager.class)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        return display == null ? android.view.Display.STATE_UNKNOWN : display.getState();
     }
     private String batteryQuery() {
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int level = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
         boolean plugged = battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-        return "?battery=" + level + "&charging=" + (plugged ? 1 : 0);
+        String ack = acknowledgedMode;
+        return "?battery=" + level + "&charging=" + (plugged ? 1 : 0) + "&feedback=1&version=" + android.net.Uri.encode(appVersion)
+                + "&display=" + displayState()
+                + "&interactive=" + (getSystemService(PowerManager.class).isInteractive() ? 1 : 0)
+                + "&visible=" + (MainActivity.panelVisible ? 1 : 0)
+                + "&wake=" + (android.provider.Settings.canDrawOverlays(this) ? 1 : 0)
+                + (connected() && ack != null ? "&ack=" + ack : "");
     }
     private void runConnection() {
         int failures = 0;
@@ -189,14 +235,20 @@ public final class DesktopLinkService extends Service {
                     String type = connection.getContentType();
                     if (type == null || !type.startsWith("text/event-stream")) throw new java.io.IOException("Invalid stream");
                     long nextStatus = 0;
+                    int previousFlags = -1;
                     try (InputStream in = new java.io.BufferedInputStream(connection.getInputStream())) {
                         while (!destroyed && attempt == generation) {
                             String event = EventStream.readEvent(in);
                             accept(event, attempt);
                             long now = SystemClock.elapsedRealtime();
                             if (now - opened > 10000) failures = 0;
-                            if (now >= nextStatus) {
+                            String ack = acknowledgedMode;
+                            int flags = (MainActivity.panelVisible ? 1 : 0) | ("off".equals(ack) ? 2 : 0)
+                                    | (getSystemService(PowerManager.class).isInteractive() ? 4 : 0)
+                                    | (ack != null ? 8 : 0) | (displayState() << 4);
+                            if (now >= nextStatus || flags != previousFlags) {
                                 request(base + "/api/phone/status" + batteryQuery(), token, null);
+                                previousFlags = flags;
                                 syncPacksSafely(base, token, attempt);
                                 if (retryTheme) syncThemeSafely(base, token, attempt);
                                 nextStatus = now + 10000;
@@ -290,7 +342,11 @@ public final class DesktopLinkService extends Service {
                 c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
                 try (java.io.OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
             }
-            if (c.getResponseCode() != 200) throw new IllegalStateException("配对失败，请检查电脑地址、配对码与防火墙");
+            int statusCode = c.getResponseCode();
+            if (statusCode != 200) {
+                if (url.endsWith("/api/pair") && statusCode == 401) throw new IllegalStateException("配对码错误、已使用或已过期，请在电脑重新生成");
+                throw new java.io.IOException("电脑返回 HTTP " + statusCode);
+            }
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096]; int n;
                 while ((n = in.read(buffer)) != -1) { if (out.size() + n > 128 * 1024) throw new IllegalStateException("数据异常"); out.write(buffer, 0, n); }

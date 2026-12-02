@@ -3,6 +3,9 @@
   <ItemGroup>
     <Compile Include="../PanelDeck.Desktop/Models.cs" Link="Models.cs" />
     <Compile Include="../PanelDeck.Desktop/LanServer.cs" Link="LanServer.cs" />
+    <Compile Include="../PanelDeck.Desktop/PhonePresence.cs" Link="PhonePresence.cs" />
+    <Compile Include="../PanelDeck.Desktop/ThemePacks.cs" Link="ThemePacks.cs" />
+    <Compile Include="../PanelDeck.Desktop/ThemeArchive.cs" Link="ThemeArchive.cs" />
     <Compile Include="../PanelDeck.Desktop/DiagnosticLog.cs" Link="DiagnosticLog.cs" />
   </ItemGroup>
 </Project>

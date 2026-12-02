@@ -9,6 +9,11 @@ if ($Remove) {
 }
 $exe = Join-Path $PSScriptRoot 'PanelDeck.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw '请在完整发行包目录中运行。' }
-Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-New-NetFirewallRule -Name $ruleName -DisplayName '曜屏局域网面板' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Program $exe -Profile Private -RemoteAddress LocalSubnet | Out-Null
+$scope = @{ Name = $ruleName; Direction = 'Inbound'; Action = 'Allow'; Protocol = 'TCP'; LocalPort = $Port
+    Program = $exe; Profile = 'Private'; RemoteAddress = 'LocalSubnet'; Enabled = 'True'; PolicyStore = 'PersistentStore' }
+if (Get-NetFirewallRule -Name $ruleName -PolicyStore PersistentStore -ErrorAction SilentlyContinue) {
+    Set-NetFirewallRule @scope | Out-Null
+} else {
+    New-NetFirewallRule @scope -DisplayName '曜屏局域网面板' | Out-Null
+}
 Write-Output "已允许曜屏在专用网络中使用 TCP $Port，仅限本地子网。"

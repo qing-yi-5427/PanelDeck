@@ -59,9 +59,10 @@ internal static class Program
         Application.ThreadException += (_, e) => DiagnosticLog.Write("ui", e.Exception);
         try
         {
+            bool firstLaunch = !File.Exists(Settings.FilePath);
             var settings = Settings.Load();
             try { settings.Save(); } catch (Exception ex) { DiagnosticLog.Write("settings-save", ex); settings.LoadNotice = "设置无法保存，请检查当前用户的数据目录权限。"; }
-            using var app = new DesktopApplicationContext(settings, args.Contains("--background") || (settings.StartMinimized && !args.Contains("--show")));
+            using var app = new DesktopApplicationContext(settings, args.Contains("--background") || (!firstLaunch && settings.StartMinimized && !args.Contains("--show")), showPairing: firstLaunch);
             Application.Run(app);
         }
         finally { mutex.ReleaseMutex(); }

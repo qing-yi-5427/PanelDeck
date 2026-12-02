@@ -5,9 +5,9 @@ final class PanelTheme {
     static final String KEY = "panel_theme";
     static final String PENDING = "panel_theme_pending";
     static final String LOCAL_URL = "file:///android_asset/index.html";
-    static String[] IDS = { "classic", "material", "winui", "flutter", "glass", "editorial", "ambient", "telemetry", "studio", "genshin", "starrail", "zzz", "teyvat", "express", "interknot" };
-    static String[] NAMES = { "经典 · 仪表盘", "Material · 安卓", "WinUI · 微软", "Flutter · 清新卡片", "macOS · 玻璃质感", "纸页 · 数据周刊", "静夜 · 桌面时钟", "遥测 · 性能座舱", "拼贴 · 硬件工作室", "风起 · 元素罗盘", "光锥 · 银河时刻", "街区 · 荧光终端", "圣遗物 · 千岩词条", "星穹铁道", "六分街 · 深夜频道" };
-    static String[] DESCRIPTIONS = {
+    private static final String[] IDS = { "classic", "material", "winui", "flutter", "glass", "editorial", "ambient", "telemetry", "studio", "genshin", "starrail", "zzz", "teyvat", "express", "interknot" };
+    private static final String[] NAMES = { "经典 · 仪表盘", "Material · 安卓", "WinUI · 微软", "Flutter · 清新卡片", "macOS · 玻璃质感", "纸页 · 数据周刊", "静夜 · 桌面时钟", "遥测 · 性能座舱", "拼贴 · 硬件工作室", "风起 · 元素罗盘", "光锥 · 银河时刻", "街区 · 荧光终端", "圣遗物 · 千岩词条", "星穹铁道", "六分街 · 深夜频道" };
+    private static final String[] DESCRIPTIONS = {
             "保留经典仪表布局，放大数据和辅助文字。",
             "柔和配色、圆角卡片，参考安卓 Material 设计。",
             "清晰分区、细腻描边，参考微软 WinUI 设计。",
@@ -25,35 +25,36 @@ final class PanelTheme {
             "奶油色 CRT 和荧光帧率读数，显示连接状态与帧时间。"
     };
 
-    private static final String[] BUILTIN_IDS = IDS.clone(), BUILTIN_NAMES = NAMES.clone(), BUILTIN_DESCRIPTIONS = DESCRIPTIONS.clone();
-    private PanelTheme() {}
-    static boolean isBuiltin(String value) { for (String id : BUILTIN_IDS) if(id.equals(value)) return true; return false; }
-    static synchronized void setPacks(String[] extraIds, String[] extraNames, String[] extraDescriptions) {
-        int b = BUILTIN_IDS.length, n = extraIds.length;
-        IDS = java.util.Arrays.copyOf(BUILTIN_IDS, b + n);
-        NAMES = java.util.Arrays.copyOf(BUILTIN_NAMES, b + n);
-        DESCRIPTIONS = java.util.Arrays.copyOf(BUILTIN_DESCRIPTIONS, b + n);
-        System.arraycopy(extraIds, 0, IDS, b, n);
-        System.arraycopy(extraNames, 0, NAMES, b, n);
-        System.arraycopy(extraDescriptions, 0, DESCRIPTIONS, b, n);
-    }
-    static synchronized String[][] snapshot() {
-        return new String[][] { IDS.clone(), NAMES.clone(), DESCRIPTIONS.clone() };
-    }
+    private static volatile String[][] catalog = { IDS, NAMES, DESCRIPTIONS };
 
-    static boolean isKnown(String value) {
+    private PanelTheme() {}
+
+    static boolean isBuiltin(String value) {
         for (String id : IDS) if (id.equals(value)) return true;
         return false;
     }
-
-    static String normalize(String value) {
-        for (String id : IDS) if (id.equals(value)) return id;
-        return "classic";
+    static synchronized void setPacks(String[] extraIds, String[] extraNames, String[] extraDescriptions) {
+        catalog = new String[][] { append(IDS, extraIds), append(NAMES, extraNames),
+                append(DESCRIPTIONS, extraDescriptions) };
     }
+    private static String[] append(String[] builtins, String[] extra) {
+        String[] all = java.util.Arrays.copyOf(builtins, builtins.length + extra.length);
+        System.arraycopy(extra, 0, all, builtins.length, extra.length);
+        return all;
+    }
+    static String[][] snapshot() {
+        String[][] current = catalog;
+        return new String[][] { current[0].clone(), current[1].clone(), current[2].clone() };
+    }
+    static boolean isKnown(String value) {
+        for (String id : catalog[0]) if (id.equals(value)) return true;
+        return false;
+    }
+    static String normalize(String value) { return isKnown(value) ? value : "classic"; }
 
     static int indexOf(String value) {
-        String safe = normalize(value);
-        for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(safe)) return i;
+        String[] ids = catalog[0];
+        for (int i = 0; i < ids.length; i++) if (ids[i].equals(value)) return i;
         return 0;
     }
 

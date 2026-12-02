@@ -12,6 +12,7 @@ if (args.Length >= 2 && args[0] == "--display-probe") {
 System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
 void Check(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
 NetworkMonitorTests.Run(Check);
+GameSessionTests.Run(Check);
 await FrameRateTests.Run(Check);
 DisplayFrameTests.Run(Check);
 // Creating a Form installs a WinForms synchronization context. Keep it off the
@@ -21,6 +22,21 @@ await SettingsNavigationTests.Run(Check);
 await AutomaticCollectorTests.Run(Check);
 // Unique local pipes and synthetic data only. No production service, hardware or UI is used.
 var frame = new HardwareFrame(123, "TEST CPU", "TEST GPU", new() { ["cpuTemp"] = new("测试", "C", 42, "synthetic") }, [], null);
+var pendingLegacy = new TaskCompletionSource<HardwareFrame?>(TaskCreationOptions.RunContinuationsAsynchronously);
+int legacyReads = 0;
+var legacyDiscovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var legacy = new LegacyCollectorSource(_ => { legacyReads++; return pendingLegacy.Task; }, () => legacyDiscovered.TrySetResult());
+Check(await legacy.TryRead(0, CancellationToken.None).WaitAsync(TimeSpan.FromMilliseconds(500)) == null &&
+    await legacy.TryRead(1, CancellationToken.None) == null && legacyReads == 1,
+    "Basic sampling continues while a single legacy endpoint discovery is in flight");
+pendingLegacy.SetResult(null);
+Check(await legacy.TryRead(2, CancellationToken.None) == null && await legacy.TryRead(9999, CancellationToken.None) == null && legacyReads == 1,
+    "Missing legacy collector backs off between probes");
+pendingLegacy = new(TaskCreationOptions.RunContinuationsAsynchronously);
+Check(await legacy.TryRead(10002, CancellationToken.None) == null && legacyReads == 2, "Late-installed legacy service is rediscovered");
+pendingLegacy.SetResult(frame with { Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+await legacyDiscovered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+Check((await legacy.TryRead(10003, CancellationToken.None))?.Cpu == "TEST CPU", "A ready legacy collector takes over from basic sampling");
 var themeWrites = new List<string>();
 using (var themeController = new Controller(new Settings(), (_, _) => Task.FromResult(frame), next => themeWrites.Add(next.PanelTheme))) {
     Check(await themeController.ChangePanelTheme("glass", initialize: true) == "glass", "First phone connection adopts its existing theme");

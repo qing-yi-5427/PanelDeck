@@ -70,7 +70,7 @@ public sealed class HardwareMonitor : IDisposable
             ["cpuLoad"] = M("CPU 使用率", "%", Pick("Cpu", "Load", "CPU Total")),
             ["cpuTemp"] = M("CPU 温度", "°C", Pick("Cpu", "Temperature", "Core (Tctl/Tdie)", "Core (Tdie)", "CPU Package")),
             ["cpuPower"] = M("CPU 封装功耗", "W", Pick("Cpu", "Power", "Package", "CPU Package")),
-            ["cpuClock"] = M("CPU 平均频率", "MHz", Pick("Cpu", "Clock", "Cores (Average)", "CPU Core #1")),
+            ["cpuClock"] = SensorSelection.CpuAverageClock(readings, Cpu),
             ["cpuFan"] = M(provisionalFan ? "CPU 风扇（暂定）" : "CPU 风扇", "RPM", cpuFan),
             ["gpuLoad"] = M("GPU 使用率", "%", G("Load", "GPU Core")),
             ["gpuTemp"] = M("GPU 温度", "°C", SensorSelection.PickPositive(readings, Gpu, "Temperature", "GPU Core", "GPU Hot Spot", "GPU Temperature", "GPU VR SoC", "GPU SoC")),

@@ -10,11 +10,16 @@ internal sealed class SettingsView : UserControl
     private ThemePackDescriptor[] externalThemes = [];
     private string selectedTheme = PanelThemes.All[0].Id;
     private bool themeEdited, refreshingTheme;
+    private int galleryRequest;
     internal bool Saving { get; private set; }
     internal Button SaveButton { get; }
     internal int SelectedSection { get; private set; } = -1;
     private readonly Label message = UiTheme.Label("", 9, UiTheme.Muted);
     private Label? pairing;
+    private Label? linkStatus;
+    private ComboBox? pairingAddress;
+    private PictureBox? pairingImage;
+    private string? renderedPairing;
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 1000 };
     private readonly Panel pages = new() { Dock = DockStyle.Fill };
     private readonly Dictionary<int, UserControl> sections = new();
@@ -50,7 +55,11 @@ internal sealed class SettingsView : UserControl
             finally { Saving = false; if (!IsDisposed) Enabled = true; }
         };
         actions.Controls.AddRange([SaveButton, discard]); body.Controls.Add(actions);
-        timer.Tick += (_, _) => { RefreshPairing(); RefreshThemeSelection(); };
+        timer.Tick += (_, _) => {
+            RefreshPairing(); RefreshThemeSelection();
+            if (SelectedSection == 1 && controller.Themes.HasPendingChanges) RefreshThemeGallery();
+            if (SelectedSection == 0 && linkStatus != null) linkStatus.Text = controller.LinkDiagnostics;
+        };
         UiTheme.ApplyBackground(this);
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
     }
@@ -111,26 +120,33 @@ internal sealed class SettingsView : UserControl
         });
         var network = Page("连接与配对", "在同一局域网，把这台电脑连接到手机。");
         Section(network, "手机连接");
-        var urls = new TextBox { ReadOnly = true, Multiline = true, Height = 70, ScrollBars = ScrollBars.Vertical, Text = "正在读取电脑地址…", BorderStyle = BorderStyle.FixedSingle };
+        var urls = pairingAddress = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "手机可访问的电脑地址" };
+        urls.SelectedIndexChanged += (_, _) => RefreshPairing();
         Row(network, "电脑地址", urls);
         var pair = UiTheme.Button("生成配对码", () => { pairingCode = controller.Pairing.Open(); RefreshPairing(); timer.Start(); }, primary: true); pair.Width = 160; Row(network, "临时配对", pair);
         pairing = UiTheme.Label("尚未开启配对", 19, UiTheme.Blue, true);
         Row(network, "配对码", pairing);
-        Hint(network, "在手机中填写电脑地址和配对码。配对码 5 分钟内有效，仅可使用一次；离开设置页后失效。");
+        pairingImage = new PictureBox { SizeMode = PictureBoxSizeMode.AutoSize, AccessibleName = "手机配对二维码", Visible = false };
+        Row(network, "手机扫码", pairingImage);
+        Hint(network, "选择与手机同一局域网的电脑地址，在手机上扫码或手输地址和配对码。配对码 5 分钟内单次有效。");
         Section(network, "连接选项");
         address.DropDownStyle = ComboBoxStyle.DropDownList; address.Items.Add("0.0.0.0");
         if (!address.Items.Contains(s.ListenAddress)) address.Items.Add(s.ListenAddress); address.SelectedItem = s.ListenAddress; Row(network, "网卡地址", address);
         port.Value = s.Port; Row(network, "端口", port); Hint(network, "默认网卡 0.0.0.0 表示接收所有网卡的局域网连接。更改后先保存，再重新打开设置配对。");
         var setup = UiTheme.Button("允许局域网连接…"); setup.Width = 190;
+        void UpdateFirewallAction() => setup.Enabled = port.Value == controller.Settings.Port;
+        port.ValueChanged += (_, _) => UpdateFirewallAction();
         setup.Click += async (_, _) => {
-            if (MessageBox.Show(this, "此操作将允许手机通过专用局域网连接，仅此次配置需要管理员授权。继续？", "允许局域网连接", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
+            int savedPort = controller.Settings.Port;
+            if (port.Value != savedPort) return;
+            if (MessageBox.Show(this, $"允许手机通过专用局域网连接已保存的端口 {savedPort}？此次配置需要管理员授权。", "允许局域网连接", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
             setup.Enabled = false;
-            try { await WindowsSetup.Run((int)port.Value); message.Text = "局域网访问已配置，请保存设置。"; }
+            try { await WindowsSetup.Run(savedPort); if (!IsDisposed) message.Text = $"已允许局域网连接端口 {savedPort}。"; }
             catch (Exception ex) { message.Text = ex.Message; }
-            finally { setup.Enabled = true; }
+            finally { if (!IsDisposed) UpdateFirewallAction(); }
         };
         Row(network, "无法连接时", setup); Row(network, "配对管理", revoke);
-        Hint(network, "仅用于可信的家庭或办公室网络，请勿开放到公网。端口改变后需重新允许局域网连接。");
+        Hint(network, "仅用于可信的家庭或办公室网络。修改端口后先保存，再允许新端口的局域网连接。");
         bool loading = false;
         refreshAddresses = async () => {
             if (loading) return;
@@ -138,9 +154,12 @@ internal sealed class SettingsView : UserControl
             try { await LoadAddresses(urls, address); }
             finally { loading = false; }
         };
+        Section(network, "联动诊断");
+        linkStatus = UiTheme.Label(controller.LinkDiagnostics, 9, UiTheme.Ink);
+        Row(network, "手机反馈", linkStatus);
         return network;
     }
-    private async Task LoadAddresses(TextBox urls, ComboBox address) {
+    private async Task LoadAddresses(ComboBox urls, ComboBox address) {
         try {
             var result = await Task.Run(() => (
                 Urls: controller.Addresses(),
@@ -149,11 +168,14 @@ internal sealed class SettingsView : UserControl
                     .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                     .Select(ip => ip.ToString()).Distinct().ToArray()));
             if (IsDisposed || Disposing) return;
-            urls.Text = string.Join(Environment.NewLine, result.Urls);
+            string? previous = urls.SelectedItem as string;
+            urls.Items.Clear(); urls.Items.AddRange(result.Urls);
+            if (urls.Items.Count > 0) urls.SelectedIndex = previous != null && urls.Items.Contains(previous) ? urls.Items.IndexOf(previous) : 0;
+            else message.Text = "尚未发现可配对的电脑地址，请检查局域网连接。";
             foreach (var ip in result.Ips)
                 if (!address.Items.Contains(ip)) address.Items.Add(ip);
         } catch (Exception ex) {
-            if (!IsDisposed && !Disposing) urls.Text = "读取地址失败：" + ex.Message;
+            if (!IsDisposed && !Disposing) message.Text = "读取地址失败：" + ex.Message;
         }
     }
     private TableLayoutPanel BuildAppearance() {
@@ -171,8 +193,12 @@ internal sealed class SettingsView : UserControl
             } catch (Exception ex) { message.Text = "无法打开主题文件夹：" + ex.Message; }
         });
         openFolder.Width = 178;
-        Row(appearance, "外置主题", openFolder);
-        Hint(appearance, "把主题包放入主题文件夹，重新打开面板外观后即可选择。");
+        var import = UiTheme.Button("导入主题 ZIP…");
+        import.Width = 178;
+        import.Click += async (_, _) => await ImportTheme();
+        Row(appearance, "外置主题", import);
+        Row(appearance, "", openFolder);
+        Hint(appearance, "导入 ZIP 后可预览，再保存为手机主题。也可把解压后的主题放入文件夹。");
         Section(appearance, "预览所选主题");
         void Preview(bool landscape) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             controller.PreviewUrl(selectedTheme, landscape)) { UseShellExecute = true });
@@ -182,10 +208,42 @@ internal sealed class SettingsView : UserControl
         Hint(appearance, "保存后同步到已配对手机；手机离线时会在下次连接后应用。");
         return appearance;
     }
-    private void RefreshThemeGallery() {
+    private async Task ImportTheme() {
+        using var dialog = new OpenFileDialog { Filter = "主题 ZIP|*.zip", Title = "导入曜屏主题" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string path = dialog.FileName;
+        Saving = true;
+        Enabled = false;
+        try {
+            var archive = await Task.Run(() => ThemePacks.OpenArchive(path));
+            string? backup;
+            try { backup = await Task.Run(() => controller.Themes.InstallArchive(archive)); }
+            catch (ThemePacks.ReplacementRequired conflict) {
+                if (IsDisposed || MessageBox.Show(this, $"用「{archive.Theme.Name}」替换「{conflict.Existing.Name}」？两者的主题 ID 均为 {archive.Theme.Id}。", "替换已安装主题", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+                backup = await Task.Run(() => controller.Themes.InstallArchive(archive, conflict.Existing.Version));
+            }
+            if (IsDisposed) return;
+            ++galleryRequest;
+            selectedTheme = archive.Theme.Id;
+            themeEdited = true;
+            UpdateThemeGallery(controller.Themes.Catalog);
+            SetThemeSelection(archive.Theme.Id);
+            message.Text = backup == null ? $"已导入「{archive.Theme.Name}」，可预览或保存选择。" : $"已导入主题。原目录其他文件保留于 {backup}";
+        } catch (Exception ex) { if (!IsDisposed) message.Text = "导入失败：" + ex.Message; }
+        finally { Saving = false; if (!IsDisposed) Enabled = true; }
+    }
+    private async void RefreshThemeGallery() {
+        int request = ++galleryRequest;
+        UpdateThemeGallery(controller.Themes.Catalog);
+        try {
+            var packs = await Task.Run(() => controller.Themes.Refresh(checkNow: true));
+            if (IsDisposed || Disposing) return;
+            await InvokeAsync(() => { if (request == galleryRequest) UpdateThemeGallery(packs); });
+        } catch (Exception ex) { if (!IsDisposed) message.Text = "读取主题失败：" + ex.Message; }
+    }
+    private void UpdateThemeGallery(ThemePackDescriptor[] packs) {
         var gallery = themeGallery;
         if (gallery == null) return;
-        var packs = controller.Themes.Refresh(force: true);
         if (tiles.Count != 0 && externalThemes.Select(pack => (pack.Id, pack.Version)).SequenceEqual(packs.Select(pack => (pack.Id, pack.Version)))) return;
         externalThemes = packs;
         gallery.SuspendLayout();
@@ -344,6 +402,23 @@ internal sealed class SettingsView : UserControl
     }
     private void RefreshPairing() {
         if (pairing == null) return;
+        if (pairingImage != null) {
+            string? payload = controller.Pairing.IsActive && pairingAddress?.SelectedItem is string url
+                ? $"paneldeck:pair:{url}|{pairingCode}" : null;
+            if (payload != renderedPairing) {
+                renderedPairing = payload;
+                pairingImage.Image?.Dispose();
+                pairingImage.Image = null;
+                if (payload != null) {
+                    using var qr = QRCoder.QRCodeGenerator.GenerateQrCode(payload, QRCoder.QRCodeGenerator.ECCLevel.M);
+                    using var png = new QRCoder.PngByteQRCode(qr);
+                    using var buffer = new MemoryStream(png.GetGraphic(4));
+                    using var bitmap = new Bitmap(buffer);
+                    pairingImage.Image = new Bitmap(bitmap);
+                }
+                pairingImage.Visible = payload != null;
+            }
+        }
         if (!controller.Pairing.IsActive) { pairing.Text = pairingCode.Length == 0 ? "尚未开启配对" : "配对码已使用或已结束"; return; }
         var left = controller.Pairing.RemainingSeconds; pairing.Text = left > 0 ? $"{pairingCode}   {left / 60}:{left % 60:00}" : "配对码已过期";
     }
@@ -383,6 +458,6 @@ internal sealed class SettingsView : UserControl
         hint.MaximumSize = new(620, 0); hint.Margin = new(0, 2, 0, 12); grid.Controls.Add(hint, 0, row); grid.SetColumnSpan(hint, 2);
         return hint;
     }
-    protected override void Dispose(bool disposing) { var font = Font; if (disposing) { controller.Pairing.Close(); timer.Dispose(); } base.Dispose(disposing); if (disposing) font.Dispose(); }
+    protected override void Dispose(bool disposing) { var font = Font; if (disposing) { controller.Pairing.Close(); timer.Dispose(); pairingImage?.Image?.Dispose(); } base.Dispose(disposing); if (disposing) font.Dispose(); }
     private sealed record FanOption(string Id, string Label) { public override string ToString() => Label; }
 }

@@ -56,7 +56,11 @@ public final class MainActivity extends Activity {
     private static final int SIGNAL = Color.rgb(200, 255, 51);
     private static final String KEY_CONFIGURED = "initial_setup_complete";
     static final String ACTION_WAKE = "com.paneldeck.aida.WAKE_PANEL";
-    static boolean panelResumed;
+    static volatile boolean panelResumed, panelVisible;
+    private static final String FIRST_SETUP = "first_mode_selection";
+    private PairingForm scanTarget, settingsPairing;
+    private android.app.AlertDialog setupDialog;
+    private TextView linkDiagnostics;
     private Button backgroundWakePermission;
 
     private SharedPreferences prefs;
@@ -98,7 +102,15 @@ public final class MainActivity extends Activity {
         }
     };
     private final BroadcastReceiver modeReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { applyScreenMode(); updateDesktopPanel(); updateBackgroundWakePermission(); }
+        @Override public void onReceive(Context context, Intent intent) {
+            applyScreenMode(); updateDesktopPanel(); updateBackgroundWakePermission();
+            if (linkDiagnostics != null) linkDiagnostics.setText(DesktopLinkService.diagnostics(MainActivity.this));
+            if (intent.getBooleanExtra("firstReading", false)) {
+                if (setupDialog != null) setupDialog.dismiss();
+                if (settingsPairing != null) settingsPairing.status.setText("已连接，已收到硬件读数。");
+                Toast.makeText(MainActivity.this, "已连接，已收到硬件读数", Toast.LENGTH_LONG).show();
+            }
+        }
     };
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { updateBattery(intent); }
@@ -106,6 +118,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        prefs = ScheduleManager.prefs(this);
+        if (!prefs.contains(KEY_CONFIGURED) && !prefs.contains(ScheduleManager.KEY_HOME_URL) && !prefs.contains(DesktopLinkService.KEY_ENABLED))
+            prefs.edit().putBoolean(FIRST_SETUP, true).apply();
+        boolean firstSetup = prefs.getBoolean(FIRST_SETUP, false);
         ScheduleManager.ensureDefaults(this);
         HolidaySync.ensureOfflineData(this);
         prefs = ScheduleManager.prefs(this);
@@ -114,10 +130,12 @@ public final class MainActivity extends Activity {
         prepareWakeWindow();
         buildInterface();
         enterImmersiveMode();
-        if (DesktopLinkService.enabled(this)) panel.loadUrl(PanelTheme.url(activeTheme));
+        if (firstSetup || DesktopLinkService.enabled(this)) panel.loadUrl(PanelTheme.url(activeTheme));
         else if (savedInstanceState != null) panel.restoreState(savedInstanceState);
         else panel.loadUrl(normalizeUrl(prefs.getString(ScheduleManager.KEY_HOME_URL, ScheduleManager.DEFAULT_HOME)));
-        if (DesktopLinkService.enabled(this) && prefs.getString(DesktopLinkService.KEY_URL, "").isEmpty()) {
+        if (firstSetup && !Intent.ACTION_APPLICATION_PREFERENCES.equals(getIntent().getAction())) {
+            handler.post(this::chooseFirstMode);
+        } else if (DesktopLinkService.enabled(this) && prefs.getString(DesktopLinkService.KEY_URL, "").isEmpty()) {
             handler.postDelayed(this::showControlPanel, 300L);
         } else if (Intent.ACTION_APPLICATION_PREFERENCES.equals(getIntent().getAction())) {
             handler.postDelayed(this::showControlPanel, 300L);
@@ -127,9 +145,9 @@ public final class MainActivity extends Activity {
             prefs.edit().putLong(ScheduleManager.KEY_OVERRIDE_UNTIL, System.currentTimeMillis() + 10 * 60_000L).apply();
             handler.postDelayed(this::showControlPanel, 450L);
         }
-        ScheduleManager.scheduleNext(this);
+        if (!firstSetup) ScheduleManager.scheduleNext(this);
         if (DesktopLinkService.enabled(this)) DesktopLinkService.start(this);
-        if (!DesktopLinkService.enabled(this)) HolidaySync.syncAsync(this, false, updated -> {
+        if (!firstSetup && !DesktopLinkService.enabled(this)) HolidaySync.syncAsync(this, false, updated -> {
             if (updated) applyScreenMode();
             if (holidaySyncStatus != null) holidaySyncStatus.setText(HolidaySync.status(this));
         });
@@ -181,7 +199,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
-        panelResumed = false;
+        panelResumed = false; panelVisible = false;
         if (themePreview) {
             themePreview = false;
             handler.removeCallbacks(restoreSettingsAfterPreview);
@@ -208,6 +226,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (controlDialog != null) controlDialog.dismiss();
+        if (setupDialog != null) setupDialog.dismiss();
         super.onDestroy();
     }
 
@@ -499,6 +518,57 @@ public final class MainActivity extends Activity {
                 }).start();
     }
 
+    private void chooseFirstMode() {
+        if (isFinishing() || isDestroyed() || !prefs.getBoolean(FIRST_SETUP, false) || (setupDialog != null && setupDialog.isShowing())) return;
+        setupDialog = new android.app.AlertDialog.Builder(this).setTitle("选择面板来源")
+                .setItems(new String[]{"连接曜屏电脑", "使用 AIDA64 网页面板"}, (d, choice) -> {
+                    if (choice == 0) firstPairing(null);
+                    else showControlPanel();
+                }).show();
+    }
+    private void firstPairing(String scanned) {
+        PairingForm form = new PairingForm(this, prefs.getString(DesktopLinkService.KEY_URL, ""), this::connectPairedComputer);
+        form.setBackgroundColor(Color.WHITE); form.setPadding(dp(18), dp(12), dp(18), dp(12));
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle("连接曜屏电脑")
+                .setMessage("在电脑的“连接与配对”选择地址并生成配对码。").setView(form)
+                .setNegativeButton("关闭", null).create();
+        setupDialog = dialog;
+        dialog.setOnDismissListener(d -> { if (setupDialog == dialog) setupDialog = null; applyScreenMode(); });
+        dialog.show();
+        if (scanned != null) form.scanned(scanned);
+    }
+    void scan(PairingForm form) {
+        scanTarget = form;
+        startActivityForResult(new Intent(this, PairScannerActivity.class), 4320);
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 4320) return;
+        PairingForm form = scanTarget; scanTarget = null;
+        if (result == RESULT_OK && data != null) {
+            String qr = data.getStringExtra("pairing");
+            if (form != null && form.isAttachedToWindow()) form.scanned(qr);
+            else { if (setupDialog != null) setupDialog.dismiss(); firstPairing(qr); }
+        }
+    }
+    private void connectPairedComputer(String endpoint, String token) {
+        boolean changed = !endpoint.equals(prefs.getString(DesktopLinkService.KEY_URL, ""))
+                || !token.equals(prefs.getString(DesktopLinkService.KEY_TOKEN, ""));
+        SharedPreferences.Editor edit = prefs.edit().putBoolean(KEY_CONFIGURED, true).remove(FIRST_SETUP)
+                .putBoolean(DesktopLinkService.KEY_ENABLED, true).putString(DesktopLinkService.KEY_URL, endpoint)
+                .putString(DesktopLinkService.KEY_TOKEN, token).putBoolean(DesktopLinkService.WAITING_READING, true);
+        if (changed) edit.remove(PanelTheme.PENDING);
+        edit.apply();
+        ThemePacks.load(this, endpoint, token);
+        activeTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
+        desktopPageReady = false;
+        panel.loadUrl(PanelTheme.url(activeTheme));
+        DesktopLinkService.reconnect();
+        DesktopLinkService.start(this);
+        ScheduleManager.scheduleNext(this);
+        applyScreenMode();
+    }
+
     private void showControlPanel() {
         if (controlDialog != null) { controlDialog.show(); return; }
         handler.removeCallbacks(hideSettingsButton);
@@ -639,37 +709,20 @@ public final class MainActivity extends Activity {
         TextView desktopHint = text("手机和电脑连接同一局域网。在电脑设置中开启配对，输入地址和配对码。电脑默认开机且未睡眠时亮屏，睡眠或关机后息屏；可在电脑设置的“手机屏幕”中改为同时跟随电脑显示器熄屏；亮度跟随手机系统和自动亮度。", 12, Color.rgb(99, 105, 101));
         desktopHint.setPadding(0, dp(8), 0, dp(12));
         form.addView(desktopHint, matchWrap());
-        EditText computerAddress = input("电脑地址，例如 http://192.168.1.20:8080", p.getString(DesktopLinkService.KEY_URL, ""));
-        EditText pairCode = input("电脑设置中显示的 8 位配对码", "");
-        pairCode.setInputType(InputType.TYPE_CLASS_NUMBER);
-        Button pairButton = smallButton("配对此电脑");
-        TextView pairStatus = text("配对成功后点击底部保存。配对码不用于日常连接。", 12, Color.rgb(99, 105, 101));
         String[] pairedAddress = { p.getString(DesktopLinkService.KEY_URL, "") };
         String[] pairedToken = { p.getString(DesktopLinkService.KEY_TOKEN, "") };
-        form.addView(computerAddress, matchWrap()); form.addView(pairCode, matchWrap()); form.addView(pairButton, matchWrap()); form.addView(pairStatus, matchWrap());
-        pairButton.setOnClickListener(v -> {
-            String endpoint;
-            try { endpoint = LanAddress.normalize(computerAddress.getText().toString()); }
-            catch (IllegalArgumentException e) { computerAddress.setError(e.getMessage()); return; }
-            String code = pairCode.getText().toString().trim();
-            if (!code.matches("[0-9]{8}")) { pairCode.setError("请输入 8 位配对码"); return; }
-            pairButton.setEnabled(false); pairStatus.setText("正在连接电脑…");
-            new Thread(() -> {
-                try {
-                    String body = new org.json.JSONObject().put("code", code).toString();
-                    org.json.JSONObject result = new org.json.JSONObject(DesktopLinkService.request(endpoint + "/api/pair", null, body));
-                    String token = result.getString("token");
-                    if (!token.matches("[a-fA-F0-9]{64}")) throw new IllegalStateException("电脑返回的配对信息无效");
-                    runOnUiThread(() -> {
-                        if (isFinishing() || !dialog.isShowing()) return;
-                        pairedAddress[0] = endpoint; pairedToken[0] = token;
-                        computerAddress.setText(endpoint); pairStatus.setText("配对成功，点击保存即可连接。"); pairButton.setEnabled(true);
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> { if (!isFinishing() && dialog.isShowing()) { pairStatus.setText("配对失败，请检查地址、配对码及电脑防火墙。"); pairButton.setEnabled(true); } });
-                }
-            }, "panel-pairing").start();
+        PairingForm pairingForm = new PairingForm(this, pairedAddress[0], (endpoint, token) -> {
+            pairedAddress[0] = endpoint;
+            pairedToken[0] = token;
+            connectPairedComputer(endpoint, token);
+            if (linkDiagnostics != null) linkDiagnostics.setText("正在连接电脑，等待新鲜硬件读数…");
         });
+        settingsPairing = pairingForm;
+        EditText computerAddress = pairingForm.address;
+        TextView pairStatus = pairingForm.status;
+        form.addView(pairingForm, matchWrap());
+        linkDiagnostics = text(DesktopLinkService.diagnostics(this), 12, Color.DKGRAY);
+        form.addView(linkDiagnostics, matchWrap());
         backgroundWakePermission = smallButton("");
         updateBackgroundWakePermission();
         backgroundWakePermission.setOnClickListener(v -> {
@@ -754,7 +807,7 @@ public final class MainActivity extends Activity {
         Runnable updateModeControls = () -> {
             boolean legacy = !desktop.isChecked();
             for (int i = legacyStart; i < legacyEnd; i++) form.getChildAt(i).setVisibility(legacy ? View.VISIBLE : View.GONE);
-            computerAddress.setEnabled(!legacy); pairCode.setEnabled(!legacy); pairButton.setEnabled(!legacy);
+            pairingForm.setEnabled(!legacy);
             immediateLock.setEnabled(!legacy); keepalive.setEnabled(!legacy);
             themePicker.setEnabled(!legacy); previewTheme.setEnabled(!legacy);
         };
@@ -812,7 +865,7 @@ public final class MainActivity extends Activity {
             boolean changedPc = !pairedAddress[0].equals(p.getString(DesktopLinkService.KEY_URL, ""))
                     || !pairedToken[0].equals(p.getString(DesktopLinkService.KEY_TOKEN, ""));
             activeTheme = DesktopLinkService.saveTheme(p, activeTheme, themeAtOpen);
-            p.edit().putBoolean(KEY_CONFIGURED, true)
+            p.edit().putBoolean(KEY_CONFIGURED, true).remove(FIRST_SETUP)
                     .putBoolean(DesktopLinkService.KEY_ENABLED, desktop.isChecked())
                     .putString(DesktopLinkService.KEY_URL, pairedAddress[0]).putString(DesktopLinkService.KEY_TOKEN, pairedToken[0])
                     .putBoolean(ScreenOffAdmin.KEY_IMMEDIATE, immediateLock.isChecked())
@@ -847,6 +900,7 @@ public final class MainActivity extends Activity {
 
         dialog.setContentView(shell);
         dialog.setOnDismissListener(ignored -> {
+            linkDiagnostics = null; settingsPairing = null;
             holidaySyncStatus = null;
             controlDialog = null;
             themePreview = false;
@@ -856,6 +910,7 @@ public final class MainActivity extends Activity {
             enterImmersiveMode();
         });
         dialog.show();
+        panelVisible = false;
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
@@ -914,8 +969,10 @@ public final class MainActivity extends Activity {
 
     private void applyScreenMode() {
         if (sleepOverlay == null) return;
-        boolean off = !themePreview && ScheduleManager.isOff(this, System.currentTimeMillis());
+        boolean off = !prefs.getBoolean(FIRST_SETUP, false) && !themePreview && ScheduleManager.isOff(this, System.currentTimeMillis());
         boolean desktop = DesktopLinkService.enabled(this);
+        panelVisible = desktop && desktopPageReady && panelResumed && !off
+                && (controlDialog == null || !controlDialog.isShowing()) && (setupDialog == null || !setupDialog.isShowing());
         if (off) {
             if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(false);
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);

@@ -9,6 +9,39 @@ namespace PanelDeck;
 
 public sealed record HardwareFrame(long Timestamp, string Cpu, string Gpu, Dictionary<string, Metric> Metrics, Reading[] Readings, string? Warning);
 
+// A missing optional legacy service can take the entire pipe timeout. Only await
+// the read on the sampling path after discovery has returned a usable frame.
+internal sealed class LegacyCollectorSource(Func<CancellationToken, Task<HardwareFrame?>> read, Action? discovered = null)
+{
+    private Task<HardwareFrame?>? probe;
+    private bool active;
+    private long retryAt;
+
+    internal async Task<HardwareFrame?> TryRead(long now, CancellationToken ct)
+    {
+        if (!active) {
+            if (probe == null && now >= retryAt) {
+                probe = read(ct);
+                if (!probe.IsCompleted && discovered != null)
+                    _ = probe.ContinueWith(done => {
+                        if (!ct.IsCancellationRequested && IsFresh(done.Result)) discovered();
+                    }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            }
+            if (probe == null || !probe.IsCompleted) return null;
+        }
+        var pending = probe;
+        probe = null;
+        var frame = await (pending ?? read(ct)).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        active = IsFresh(frame);
+        if (!active) retryAt = now + 10000;
+        return active ? frame : null;
+    }
+
+    private static bool IsFresh(HardwareFrame? frame) =>
+        frame != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - frame.Timestamp < 30000;
+}
+
 // No HTTP, ADB, arbitrary commands or client-supplied paths in the privileged process.
 public sealed class CollectorService : BackgroundService
 {

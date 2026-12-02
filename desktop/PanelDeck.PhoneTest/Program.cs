@@ -15,12 +15,15 @@ Snapshot Frame() {
             ["gpuLoad"] = new("GPU 使用率", "%", 35, "test"), ["gpuTemp"] = new("温度", "°C", 46, "test")
         }, null, new(off, false), PanelTheme: theme);
 }
-await using var server = new LanServer("127.0.0.1", 19864, Frame, () => new string('a', 64), new(), (_, _) => {
+using var packs = new ThemePacks(Path.Combine(Path.GetTempPath(), "PanelDeck-PhoneTest-" + Guid.NewGuid().ToString("N")));
+var pairing = new PairingWindow();
+if (args.Contains("--pair")) Console.WriteLine("FIXTURE_PAIRING " + pairing.Open());
+await using var server = new LanServer("127.0.0.1", 19864, Frame, () => new string('a', 64), pairing, (_, _) => {
     Console.WriteLine($"Phone heartbeat after {(Environment.TickCount64 - started) / 1000}s");
 }, () => { }, (selected, initialize) => {
     if (Interlocked.Increment(ref themeRequests) == 1 && args.Contains("--fail-theme-once")) throw new IOException("Synthetic first theme persistence failure");
     if (!initialize || theme == null) theme = selected;
     return Task.FromResult(theme);
-});
+}, packs, report => Console.WriteLine($"feedback={report.Feedback} interactive={report.Interactive} visible={report.PanelVisible} ack={report.AcknowledgedMode}"));
 await server.Start(); Console.WriteLine("PHONE_FIXTURE_READY");
 await Task.Delay(Timeout.Infinite);

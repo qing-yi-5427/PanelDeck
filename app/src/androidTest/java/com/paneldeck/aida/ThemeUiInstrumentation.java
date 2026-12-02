@@ -64,25 +64,26 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             await(() -> onMain(() -> (boolean) field("desktopPageReady")), 8000, "Local panel ready");
             Spinner picker = onMain(() -> find(dialog().getWindow().getDecorView(), Spinner.class, null));
             require(picker != null, "Theme picker exists");
-            require(picker.getCount() == PanelTheme.IDS.length, "All themes present");
-            measureRows(picker);
+            String[][] themes = PanelTheme.snapshot();
+            require(picker.getCount() == themes[0].length, "All themes present");
+            measureRows(picker, themes);
 
-            for (int index = 0; index < PanelTheme.IDS.length; index++) {
+            for (int index = 0; index < themes[0].length; index++) {
                 final int position = index;
                 onMain(() -> { picker.setSelection(position); return null; });
-                await(() -> onMain(() -> PanelTheme.IDS[position].equals(field("activeTheme"))), 2000, "Theme selection applies");
+                await(() -> onMain(() -> themes[0][position].equals(field("activeTheme"))), 2000, "Theme selection applies");
                 waitForIdleSync();
                 AtomicReference<String> renderedTheme = new AtomicReference<>();
                 onMain(() -> {
                     panel.evaluateJavascript("document.body.dataset.theme", renderedTheme::set);
                     return null;
                 });
-                await(() -> org.json.JSONObject.quote(PanelTheme.IDS[position]).equals(renderedTheme.get()),
-                        2000, "WebView renders " + PanelTheme.IDS[position]);
+                await(() -> org.json.JSONObject.quote(themes[0][position]).equals(renderedTheme.get()),
+                        2000, "WebView renders " + themes[0][position]);
                 onMain(() -> {
                     TextView selected = (TextView) picker.getSelectedView();
                     checkText(selected, "Selected theme " + position);
-                    TextView description = find(dialog().getWindow().getDecorView(), TextView.class, PanelTheme.DESCRIPTIONS[position]);
+                    TextView description = find(dialog().getWindow().getDecorView(), TextView.class, themes[2][position]);
                     require(description != null, "Selected description exists");
                     checkText(description, "Selected description " + position);
                     Button preview = find(dialog().getWindow().getDecorView(), Button.class, "全屏预览 4 秒");
@@ -92,7 +93,7 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 });
                 await(() -> onMain(() -> !dialog().isShowing() && (boolean) field("themePreview")), 1000, "Preview hides settings");
                 SystemClock.sleep(250);
-                screenshot("preview-" + PanelTheme.IDS[position] + ".png");
+                screenshot("preview-" + themes[0][position] + ".png");
                 await(() -> onMain(() -> dialog().isShowing() && !(boolean) field("themePreview")), 5500, "Preview restores settings");
                 require(onMain(() -> originalTheme.equals(ScheduleManager.prefs(activity).getString(PanelTheme.KEY, "classic"))), "Preview does not save preference");
             }
@@ -138,16 +139,16 @@ public final class ThemeUiInstrumentation extends Instrumentation {
         finish(resultCode, result);
     }
 
-    private void measureRows(Spinner picker) throws Exception {
+    private void measureRows(Spinner picker, String[][] themes) throws Exception {
         onMain(() -> {
             for (int width : new int[] { 220, 280, 520 }) for (float textScale : new float[] { 1f, 1.3f }) {
-                for (int position = 0; position < PanelTheme.IDS.length; position++) {
+                for (int position = 0; position < themes[0].length; position++) {
                     TextView row = (TextView) picker.getAdapter().getDropDownView(position, null, new FrameLayout(activity));
                     row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, row.getTextSize() * textScale);
                     row.measure(View.MeasureSpec.makeMeasureSpec(dp(width), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
                     row.layout(0, 0, dp(width), row.getMeasuredHeight());
                     checkText(row, "Option " + position + " width " + width + " scale " + textScale);
-                    require(row.getText().toString().contains(PanelTheme.DESCRIPTIONS[position]), "Choice contains description");
+                    require(row.getText().toString().contains(themes[2][position]), "Choice contains description");
                 }
             }
             return null;

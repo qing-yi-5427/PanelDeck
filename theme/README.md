@@ -1,15 +1,15 @@
 # 可安装的主题
 
-每个子文件夹都是一个完整的 PanelDeck 主题包。打开 Windows 的「设置与配对 → 面板外观 → 打开主题文件夹」，把所需的整个 `pd-*` 子文件夹复制进去，重新打开面板外观即可预览。选择名称带「（主题包）」的条目并保存后，已配对的 Android 会下载并缓存该主题。
+每个子文件夹都是一个完整的 PanelDeck 主题包。在 Windows 的「设置与配对 → 面板外观 → 导入主题 ZIP」选取下载的压缩包，导入后即可预览横屏和竖屏效果。同 ID 更新会先显示替换确认。也可以用「打开主题文件夹」手动复制整个 `pd-*` 子文件夹。保存所选主题后，已配对的 Android 会下载并缓存该主题。
 
 | 主题 | 布局 | 源文件 | 下载 |
 | --- | --- | --- | --- |
-| 风起 · 元素罗盘 | 横竖屏独立布局 | [pd-genshin](pd-genshin/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-genshin.zip) |
-| 圣遗物 · 千岩词条 | 横竖屏独立布局 | [pd-teyvat](pd-teyvat/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-teyvat.zip) |
-| 光锥 · 银河时刻 | 横竖屏独立布局 | [pd-starrail](pd-starrail/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-starrail.zip) |
-| 星穹铁道 | 横竖屏独立布局 | [pd-express](pd-express/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-express.zip) |
-| 街区 · 荧光终端 | 横竖屏独立布局 | [pd-zzz](pd-zzz/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-zzz.zip) |
-| 六分街 · 深夜频道 | 横竖屏独立布局 | [pd-interknot](pd-interknot/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.10.0/PanelDeck-Theme-pd-interknot.zip) |
+| 风起 · 元素罗盘 | 横竖屏独立布局 | [pd-genshin](pd-genshin/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-genshin.zip) |
+| 圣遗物 · 千岩词条 | 横竖屏独立布局 | [pd-teyvat](pd-teyvat/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-teyvat.zip) |
+| 光锥 · 银河时刻 | 横竖屏独立布局 | [pd-starrail](pd-starrail/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-starrail.zip) |
+| 星穹铁道 | 横竖屏独立布局 | [pd-express](pd-express/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-express.zip) |
+| 街区 · 荧光终端 | 横竖屏独立布局 | [pd-zzz](pd-zzz/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-zzz.zip) |
+| 六分街 · 深夜频道 | 横竖屏独立布局 | [pd-interknot](pd-interknot/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-interknot.zip) |
 | 经典 · 仪表盘 | 竖屏布局，横屏等比居中 | [pd-classic](pd-classic/) | 复制源文件夹 |
 | Material · 安卓 | 竖屏布局，横屏等比居中 | [pd-material](pd-material/) | 复制源文件夹 |
 | WinUI · 微软 | 竖屏布局，横屏等比居中 | [pd-winui](pd-winui/) | 复制源文件夹 |

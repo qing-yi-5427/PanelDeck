@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>PanelDeck</AssemblyName>
-    <Version>2.10.0</Version>
+    <Version>2.11.0</Version>
     <!-- Keep adaptive GC, but cap heap count instead of scaling it with PC cores. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Assets/Themes/*.png" LogicalName="PanelDeck.Themes.%(Filename).png" />
     <EmbeddedResource Include="Assets/paneldeck.ico" LogicalName="PanelDeck.AppIcon" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="QRCoder" Version="1.8.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
     <Content Include="../../themes/*.html;../../themes/*.css;../../themes/*.js;../../themes/game-*-art.webp" Link="panel/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

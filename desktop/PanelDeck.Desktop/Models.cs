@@ -26,7 +26,8 @@ public static class ScreenFollowModes
 }
 public sealed record Snapshot(long Timestamp, string Computer, ScreenDecision Screen,
     string Cpu, string Gpu, Dictionary<string, Metric> Metrics, string? Warning,
-    PcState? Pc = null, long SampleAgeMs = 0, int ProtocolVersion = 2, string? PanelTheme = null);
+    PcState? Pc = null, long SampleAgeMs = 0, int ProtocolVersion = 2, string? PanelTheme = null,
+    int FeedbackVersion = 1);
 
 public sealed record PanelThemeOption(string Id, string Name, string Description)
 {
@@ -124,6 +125,18 @@ public sealed class Settings
 
 public static class SensorSelection
 {
+    public static Metric CpuAverageClock(IEnumerable<Reading> readings, string cpu)
+    {
+        var clocks = readings.Where(r => r.Kind == "Cpu" && r.Hardware == cpu && r.Type == "Clock" &&
+            r.Value is > 0 && float.IsFinite(r.Value.Value)).ToList();
+        var aggregate = clocks.FirstOrDefault(r => r.Name == "Cores (Average)");
+        if (aggregate != null) return new("CPU 平均频率", "MHz", aggregate.Value, cpu + " · " + aggregate.Name);
+        var cores = clocks.Where(r => r.Name.StartsWith("CPU Core #", StringComparison.Ordinal) &&
+            int.TryParse(r.Name.AsSpan(10), System.Globalization.NumberStyles.None, null, out _)).ToList();
+        return new("CPU 平均频率", "MHz", cores.Count > 0 ? (float)cores.Average(r => (double)r.Value!.Value) : null,
+            cores.Count > 0 ? cpu + $" · {cores.Count} 个可读核心平均值" : null);
+    }
+
     public const string ProvisionalFanWarning = "CPU 风扇为自动推测的接口，建议与 BIOS 读数核对；可在设置中手动选择。";
     private const string LegacyProvisionalFanWarning = "CPU_FAN 暂按同系列映射使用 Fan #1，建议与 BIOS 读数核对；可手动选择接口。";
     public static bool IsProvisionalFanWarning(string? warning) => warning == ProvisionalFanWarning || warning == LegacyProvisionalFanWarning;

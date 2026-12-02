@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><Compile Include="../PanelDeck.Desktop/Models.cs" Link="Models.cs" /><Compile Include="../PanelDeck.Desktop/DiagnosticLog.cs" Link="DiagnosticLog.cs" /><Compile Include="../PanelDeck.Desktop/LanServer.cs" Link="LanServer.cs" /><Compile Include="../PanelDeck.Desktop/DisplayFollowState.cs" Link="DisplayFollowState.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="../PanelDeck.Desktop/ThemePacks.cs" Link="ThemePacks.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../PanelDeck.Desktop/ThemePacks.cs" Link="ThemePacks.cs" /><Compile Include="../PanelDeck.Desktop/PhonePresence.cs" Link="PhonePresence.cs" /></ItemGroup>
   <ItemGroup><Content Include="../../themes/*.html;../../themes/*.css;../../themes/*.js;../../themes/game-*-art.webp" Link="panel/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Compile Include="../PanelDeck.Desktop/ThemeArchive.cs" Link="ThemeArchive.cs" /></ItemGroup>
 </Project>

@@ -2,6 +2,10 @@ plugins {
     id "com.android.application"
 }
 
+dependencies {
+    implementation "com.google.zxing:core:3.5.3"
+}
+
 android {
     namespace "com.paneldeck.aida"
     compileSdk 35
@@ -10,8 +14,8 @@ android {
         applicationId "com.paneldeck.aida"
         minSdk 26
         targetSdk 35
-        versionCode 18
-        versionName "2.10.0"
+        versionCode 19
+        versionName "2.11.0"
         testInstrumentationRunner(project.findProperty("themePackTest") == "true"
                 ? "com.paneldeck.aida.ThemePackInstrumentation" : project.findProperty("themeSyncTest") == "true"
                 ? "com.paneldeck.aida.ThemeSyncInstrumentation" : "com.paneldeck.aida.ThemeUiInstrumentation")

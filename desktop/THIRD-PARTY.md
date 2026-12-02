@@ -6,4 +6,7 @@
 
 This repository does not include or redistribute AIDA64 binaries or its monitoring engine.
 
+- QRCoder 1.8.0 generates Windows pairing codes. The MIT license is included in `licenses/QRCoder-LICENSE.txt`. [Source](https://github.com/Shane32/QRCoder)
+- ZXing core 3.5.3 decodes pairing codes on Android. The APK includes its license in `META-INF/ZXing-LICENSE.txt`. [Source](https://github.com/zxing/zxing/tree/zxing-3.5.3)
+
 - PresentMon 2.6.0 — Intel / NVIDIA, MIT. Pinned commit e13fce6acdb55a808fd8318175a56863e532d95f from https://github.com/GameTechDev/PresentMon . Collection/analysis sources and host-adapter changes are in third_party/PresentMon; built as the in-process PanelDeck.PresentMon.dll. License: licenses/PresentMon-LICENSE.txt.

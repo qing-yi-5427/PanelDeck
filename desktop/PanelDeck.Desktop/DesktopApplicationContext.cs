@@ -13,7 +13,7 @@ internal sealed class DesktopApplicationContext : ApplicationContext
     private MainForm? dashboard;
     private DisplayPowerMonitor? displayPower;
     private bool disposed;
-    public DesktopApplicationContext(Settings settings, bool background, bool integrateDesktop = true)
+    public DesktopApplicationContext(Settings settings, bool background, bool integrateDesktop = true, bool showPairing = false)
     {
         controller = new Controller(settings);
         _ = dispatcher.Handle;
@@ -33,7 +33,10 @@ internal sealed class DesktopApplicationContext : ApplicationContext
         dispatcher.BeginInvoke(async () => {
             try { await controller.Start(); }
             catch (Exception ex) { DiagnosticLog.Write("controller-start", ex); }
-            if (!background && !stop.IsCancellationRequested) ShowDashboard();
+            if (!background && !stop.IsCancellationRequested) {
+                ShowDashboard();
+                if (showPairing) dashboard!.ShowSettingsPage(0);
+            }
         });
     }
     private void ShowDashboard()

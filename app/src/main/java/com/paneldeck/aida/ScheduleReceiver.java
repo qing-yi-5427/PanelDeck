@@ -1,5 +1,6 @@
 package com.paneldeck.aida;
 
+import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -11,6 +12,10 @@ public final class ScheduleReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(intent.getAction())) {
+            ScheduleManager.scheduleNext(context);
+            return;
+        }
         if (DesktopLinkService.enabled(context)) { ScheduleManager.scheduleNext(context); return; }
         boolean off = ScheduleManager.isOff(context, System.currentTimeMillis());
         if (!off) {
@@ -27,7 +32,7 @@ public final class ScheduleReceiver extends BroadcastReceiver {
 
         if (!off) {
             Intent show = new Intent(context, MainActivity.class)
-                    .setAction(ACTION_APPLY)
+                    .setAction(MainActivity.ACTION_WAKE)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             try { context.startActivity(show); } catch (Exception ignored) { }
         }

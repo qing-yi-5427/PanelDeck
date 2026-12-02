@@ -37,7 +37,7 @@ public sealed class LanServer : IAsyncDisposable
     public string Address => server.Urls.First();
     public LanServer(string address, int port, Func<Snapshot> snapshot, Func<string> token,
         PairingWindow pairing, Action<int, bool> seen, Action hold, Func<string, bool, Task<string>>? changeTheme = null,
-        ThemePacks? themePacks = null)
+        ThemePacks? themePacks = null, Action<PhoneReport>? phoneReport = null, Action<string, ScreenDecision>? sent = null)
     {
         var packs = themePacks ?? (ownedPacks = new ThemePacks());
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = [], ContentRootPath = AppContext.BaseDirectory });
@@ -68,11 +68,13 @@ public sealed class LanServer : IAsyncDisposable
             catch (JsonException) { return Results.BadRequest(); }
             catch (BadHttpRequestException ex) { return Results.StatusCode(ex.StatusCode); }
             if (request == null || !pairing.Redeem(request.Code)) return Results.Unauthorized();
-            return Results.Json(new { token = token(), computer = Environment.MachineName, protocolVersion = 2 });
+            return Results.Json(new { token = token(), computer = Environment.MachineName, protocolVersion = 2, feedbackVersion = 1 });
         });
-        void PhoneSeen(HttpContext c) {
-            int.TryParse(c.Request.Query["battery"], out var battery);
-            seen(Math.Clamp(battery, 0, 100), c.Request.Query["charging"] == "1");
+        PhoneReport PhoneSeen(HttpContext c) {
+            var report = PhoneReport.Read(c.Connection.RemoteIpAddress!.ToString(), c.Request.Query);
+            seen(report.Battery, report.Charging);
+            phoneReport?.Invoke(report);
+            return report;
         }
         Snapshot Fresh() { var s = snapshot(); return s with { SampleAgeMs = s.Timestamp <= 0 ? long.MaxValue : Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - s.Timestamp) }; }
         server.MapGet("/api/phone/snapshot", (HttpContext c) => { PhoneSeen(c); return Results.Json(Fresh()); });
@@ -94,7 +96,7 @@ public sealed class LanServer : IAsyncDisposable
         // SSE is a normal HTTP connection. State changes arrive without USB or repeated polling.
         server.MapGet("/api/phone/events", async (HttpContext c) => {
             if (Interlocked.Increment(ref streams) > 4) { Interlocked.Decrement(ref streams); c.Response.StatusCode = 429; return; }
-            PhoneSeen(c);
+            var phone = PhoneSeen(c);
             c.Response.ContentType = "text/event-stream";
             c.Response.Headers["X-Accel-Buffering"] = "no";
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(c.RequestAborted, stopped.Token);
@@ -108,6 +110,7 @@ public sealed class LanServer : IAsyncDisposable
                         var fresh = s with { SampleAgeMs = s.Timestamp <= 0 ? long.MaxValue : Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - s.Timestamp) };
                         await c.Response.WriteAsync("data: " + JsonSerializer.Serialize(fresh, json) + "\n\n", cancel.Token);
                         await c.Response.Body.FlushAsync(cancel.Token);
+                        if (s.Screen != lastScreen) sent?.Invoke(phone.Address, s.Screen);
                         lastScreen = s.Screen; lastPc = s.Pc; lastSample = s.Timestamp; lastSend = now;
                         lastTheme = s.PanelTheme;
                     }

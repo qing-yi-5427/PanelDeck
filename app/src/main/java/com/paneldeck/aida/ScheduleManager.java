@@ -7,15 +7,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-import java.time.DayOfWeek;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.HashSet;
 import java.util.Locale;
-import java.util.Set;
 
 final class ScheduleManager {
     static final String PREFS = "panel_deck_preferences";
@@ -33,7 +28,7 @@ final class ScheduleManager {
 
     private static final int REQUEST_ALARM = 7001;
     private static final int REQUEST_WAKE = 7002;
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ISO_LOCAL_DATE;
+    private static PanelSchedule cached;
 
     private ScheduleManager() {}
 
@@ -67,48 +62,33 @@ final class ScheduleManager {
         SharedPreferences p = prefs(context);
         if (!p.getBoolean(KEY_ENABLED, true)) return false;
         if (p.getLong(KEY_OVERRIDE_UNTIL, 0L) > atMillis) return false;
-        return !isScheduledOn(p, atMillis);
+        return !schedule(p).isOn(atMillis, ZoneId.systemDefault());
     }
 
-    private static boolean isScheduledOn(SharedPreferences p, long atMillis) {
+    private static int minute(SharedPreferences p, String key, int fallback) {
+        int value = p.getInt(key, fallback);
+        return value >= 0 && value < 24 * 60 ? value : fallback;
+    }
 
-        ZonedDateTime now = Instant.ofEpochMilli(atMillis).atZone(ZoneId.systemDefault());
-        int minute = now.getHour() * 60 + now.getMinute();
-        LocalDate date = now.toLocalDate();
-
-        int todayStart = startFor(p, date);
-        int todayEnd = endFor(p, date);
-        if (todayStart <= todayEnd) {
-            return minute >= todayStart && minute < todayEnd;
+    private static synchronized PanelSchedule schedule(SharedPreferences p) {
+        int workStart = minute(p, KEY_WORK_START, 120), workEnd = minute(p, KEY_WORK_END, 1230);
+        int restStart = minute(p, KEY_REST_START, 120), restEnd = minute(p, KEY_REST_END, 480);
+        String holidays = p.getString(KEY_HOLIDAYS, ""), workdays = p.getString(KEY_WORKDAYS, "");
+        if (cached == null || cached.workStart != workStart || cached.workEnd != workEnd
+                || cached.restStart != restStart || cached.restEnd != restEnd
+                || !cached.holidayText.equals(holidays) || !cached.workdayText.equals(workdays)) {
+            cached = new PanelSchedule(workStart, workEnd, restStart, restEnd, holidays, workdays);
         }
-        if (minute >= todayStart) return true;
-        LocalDate yesterday = date.minusDays(1);
-        int previousStart = startFor(p, yesterday);
-        int previousEnd = endFor(p, yesterday);
-        return previousStart > previousEnd && minute < previousEnd;
+        return cached;
     }
 
     static long nextChange(Context context, long fromMillis) {
         SharedPreferences p = prefs(context);
-        if (!p.getBoolean(KEY_ENABLED, true)) return 0L;
-        long override = p.getLong(KEY_OVERRIDE_UNTIL, 0L);
-        if (override > fromMillis) {
-            if (!isScheduledOn(p, override)) return override;
-            fromMillis = override;
-        }
-
-        boolean current = isOff(context, fromMillis);
-        ZonedDateTime cursor = Instant.ofEpochMilli(fromMillis).atZone(ZoneId.systemDefault())
-                .withSecond(0).withNano(0).plusMinutes(1);
-        for (int i = 0; i < 11 * 24 * 60; i++) {
-            long candidate = cursor.toInstant().toEpochMilli();
-            if (isOff(context, candidate) != current) return candidate;
-            cursor = cursor.plusMinutes(1);
-        }
-        return 0L;
+        if (DesktopLinkService.enabled(context) || !p.getBoolean(KEY_ENABLED, true)) return 0L;
+        return schedule(p).nextChange(fromMillis, p.getLong(KEY_OVERRIDE_UNTIL, 0L), ZoneId.systemDefault());
     }
 
-    static void scheduleNext(Context context) {
+    static synchronized void scheduleNext(Context context) {
         ensureDefaults(context);
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         Intent intent = new Intent(context, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_TICK);
@@ -124,31 +104,25 @@ final class ScheduleManager {
         if (DesktopLinkService.enabled(context)) return;
         long next = nextChange(context, System.currentTimeMillis());
         if (next == 0L) return;
-        // A user-visible alarm clock is the most reliable non-root wake path through Doze and OEM power savers.
-        if (!isOff(context, next + 1_000L)) {
-            alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(next, wakePending), wakePending);
-            return;
+        if (canScheduleExactly(context)) {
+            try {
+                if (isOff(context, next)) {
+                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending);
+                } else {
+                    alarms.setAlarmClock(new AlarmManager.AlarmClockInfo(next, wakePending), wakePending);
+                }
+                return;
+            } catch (SecurityException permissionChanged) {
+                // The user can revoke permission between the check and the system call.
+            }
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending);
-        } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending);
-        }
+        // Inexact alarms can arrive late. The receiver applies the schedule at delivery time.
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending);
     }
 
     static boolean canScheduleExactly(Context context) {
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms();
-    }
-
-    static boolean isRestDay(SharedPreferences p, LocalDate date) {
-        String key = DATE.format(date);
-        Set<String> forcedWorkdays = parseDates(p.getString(KEY_WORKDAYS, ""));
-        if (forcedWorkdays.contains(key)) return false;
-        Set<String> holidays = parseDates(p.getString(KEY_HOLIDAYS, ""));
-        if (holidays.contains(key)) return true;
-        DayOfWeek day = date.getDayOfWeek();
-        return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
     }
 
     static String formatTime(int minute) {
@@ -167,29 +141,4 @@ final class ScheduleManager {
         return String.format(Locale.CHINA, "%d月%d日 %02d:%02d", z.getMonthValue(), z.getDayOfMonth(), z.getHour(), z.getMinute());
     }
 
-    private static int startFor(SharedPreferences p, LocalDate date) {
-        return p.getInt(isRestDay(p, date) ? KEY_REST_START : KEY_WORK_START, 2 * 60);
-    }
-
-    private static int endFor(SharedPreferences p, LocalDate date) {
-        return p.getInt(isRestDay(p, date) ? KEY_REST_END : KEY_WORK_END,
-                isRestDay(p, date) ? 8 * 60 : 20 * 60 + 30);
-    }
-
-    private static Set<String> parseDates(String raw) {
-        Set<String> dates = new HashSet<>();
-        if (raw == null) return dates;
-        for (String value : raw.split("[,，;；\\s]+")) {
-            String normalized = value.trim().replace('/', '-').replace('.', '-');
-            if (normalized.matches("\\d{4}-\\d{1,2}-\\d{1,2}")) {
-                try { dates.add(DATE.format(LocalDate.parse(normalized, flexibleDateFormatter()))); }
-                catch (Exception ignored) { }
-            }
-        }
-        return dates;
-    }
-
-    private static DateTimeFormatter flexibleDateFormatter() {
-        return DateTimeFormatter.ofPattern("yyyy-M-d", Locale.CHINA);
-    }
 }

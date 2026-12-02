@@ -1,6 +1,13 @@
 using PanelDeck;
 
 var settings = new Settings();
+Reading Clock(string name, float? value) => new(name, "CPU", "Cpu", name, "Clock", value);
+var clockFixture = new[] { Clock("CPU Core #1", 4200), Clock("CPU Core #2", 2200), Clock("Bus Speed", 100), Clock("CPU Core #3", null) };
+if (SensorSelection.CpuAverageClock(clockFixture, "CPU").Value != 3200 ||
+    SensorSelection.CpuAverageClock(clockFixture.Append(Clock("Cores (Average)", 2900)), "CPU").Value != 2900 ||
+    SensorSelection.CpuAverageClock([Clock("Bus Speed", 100)], "CPU").Value != null)
+    throw new Exception("CPU frequency must use a real aggregate or average only usable core clocks");
+Console.WriteLine("PASS average CPU clock uses the official aggregate or the readable cores");
 int passed = 0;
 void Check(string name, string expected, ScreenDecision actual)
 {
@@ -107,9 +114,10 @@ var code = window.Open();
 var token = new string('a', 64);
 var frame = new Snapshot(100, "TEST", new("on", "testing"), "CPU", "GPU", new(), null, new(false, false));
 int holds = 0, reports = 0;
+PhoneReport? receivedPhone = null;
 await using var server = new LanServer("127.0.0.1", 0, () => frame, () => token, window, (_, _) => Interlocked.Increment(ref reports), () => Interlocked.Increment(ref holds), (theme, initialize) => {
     frame = frame with { PanelTheme = theme }; return Task.FromResult(theme);
-});
+}, phoneReport: phone => receivedPhone = phone);
 await server.Start();
 using var client = new HttpClient { BaseAddress = new Uri(server.Address), Timeout = TimeSpan.FromSeconds(5) };
 await ThemePackTests.Run(frame, token, Assert);
@@ -150,8 +158,23 @@ Assert((await client.GetAsync("/api/phone/snapshot")).IsSuccessStatusCode, "Auth
 int previousReports = reports;
 await client.PostAsync("/api/phone/status?battery=77&charging=1", null);
 Assert(reports == previousReports + 1, "Phone heartbeat is acknowledged");
+Assert(receivedPhone is { Feedback: false, Battery: 77 }, "Legacy heartbeats keep the PC policy without claiming handset capabilities");
+var phones = new PhonePresence();
+phones.Update(receivedPhone!, 1000);
+Assert(phones.CanCapture(true, false, false, false, 1000) && !phones.CanCapture(true, false, false, true, 1000), "Legacy capture follows the configured PC screen policy");
+await client.PostAsync("/api/phone/status?battery=71&charging=1&feedback=1&interactive=1&visible=0&wake=1&ack=on&version=2.11.0", null);
+Assert(receivedPhone is { Feedback: true, Interactive: true, PanelVisible: false, WakeAllowed: true, AcknowledgedMode: "on", Version: "2.11.0" }, "Phone status reports negotiated capabilities and its observed state");
+phones.Update(receivedPhone!, 2000);
+Assert(!phones.CanCapture(true, false, false, false, 2000), "Background panel pauses FPS even if the device remains interactive");
+phones.Update(receivedPhone! with { PanelVisible = true, Interactive = false }, 3000);
+Assert(!phones.CanCapture(true, false, false, false, 3000), "Locked phone does not request FPS");
+phones.Update(receivedPhone! with { PanelVisible = true, Interactive = true, DisplayState = 1 }, 3500);
+Assert(!phones.CanCapture(true, false, false, false, 3500), "An off display pauses FPS even while Android still considers the device interactive");
+phones.Update(receivedPhone! with { PanelVisible = true, Address = "another" }, 4000);
+Assert(phones.CanCapture(true, false, false, false, 4001) && !phones.CanCapture(true, false, false, false, 29000), "Another visible phone keeps FPS active only while its heartbeat is fresh");
 using var snap = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/phone/snapshot"));
 Assert(!snap.RootElement.TryGetProperty("brightness", out _), "PC protocol does not override phone brightness");
+Assert(snap.RootElement.GetProperty("feedbackVersion").GetInt32() == 1, "New PC advertises support for device feedback without changing protocol 2");
 Assert(snap.RootElement.GetProperty("sampleAgeMs").GetInt64() > 20000, "Sample age is computed on PC, independent of phone clock");
 Assert(snap.RootElement.GetProperty("pc").GetProperty("screenFollow").GetString() == ScreenFollowModes.Power, "Snapshot carries the screen-follow mode");
 Assert(!snap.RootElement.GetProperty("pc").GetProperty("displayOff").GetBoolean(), "Snapshot carries the display power state");

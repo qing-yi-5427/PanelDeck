@@ -10,7 +10,7 @@ namespace PanelDeck;
 
 public sealed record ThemePackDescriptor(string Id, string Name, string Description, bool Landscape, string[] Assets, string Version);
 
-public sealed class ThemePacks : IDisposable
+public sealed partial class ThemePacks : IDisposable
 {
     private const int MiB = 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -36,11 +36,13 @@ public sealed class ThemePacks : IDisposable
     public bool IsKnown(string? id) => PanelThemes.IsKnown(id) || Contains(id);
     public string EffectiveTheme(string id) => id.Length == 0 || IsKnown(id) ? id : "classic";
 
-    public ThemePackDescriptor[] Refresh(bool force = false)
+    public ThemePackDescriptor[] Catalog => current.Values.Select(pack => pack.Descriptor).ToArray();
+    internal bool HasPendingChanges => Volatile.Read(ref dirty) != 0;
+    public ThemePackDescriptor[] Refresh(bool force = false, bool checkNow = false)
     {
         lock (gate) {
             bool due = Environment.TickCount64 >= nextScan;
-            if (!disposed && (force || due)) {
+            if (!disposed && (force || checkNow || due)) {
                 if (force || watcher == null || Volatile.Read(ref dirty) != 0 || !Directory.Exists(Root)) {
                     Interlocked.Exchange(ref dirty, 0);
                     UpdateWatcher();
@@ -48,7 +50,7 @@ public sealed class ThemePacks : IDisposable
                 }
                 nextScan = Environment.TickCount64 + 1000;
             }
-            return current.Values.Select(pack => pack.Descriptor).ToArray();
+            return Catalog;
         }
     }
 
@@ -101,6 +103,7 @@ public sealed class ThemePacks : IDisposable
         int bytes = 0;
         try {
             if (!IsUnlinkedDirectory()) return packs;
+            RecoverInterruptedImports();
             foreach (var directory in Directory.EnumerateDirectories(Root).Order(StringComparer.Ordinal)) {
                 var id = Path.GetFileName(directory);
                 if (!PanelThemes.IsPackId(id) || PanelThemes.IsKnown(id)) continue;
@@ -130,37 +133,42 @@ public sealed class ThemePacks : IDisposable
     {
         try {
             if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) return null;
-            var manifestBytes = ReadFile(directory, "theme.json", 16 * 1024);
-            var json = manifestBytes.AsSpan();
-            if (json.StartsWith(Encoding.UTF8.Preamble)) json = json[Encoding.UTF8.Preamble.Length..];
-            var manifest = JsonSerializer.Deserialize<Manifest>(json, Json);
-            if (manifest == null || manifest.Id != id || !ValidText(manifest.Name, 80) ||
-                (manifest.Description != null && manifest.Description.Length != 0 && !ValidText(manifest.Description, 300)) ||
-                manifest.Assets == null || manifest.Assets.Length > 24)
-                return null;
-            var files = new Dictionary<string, Asset>(StringComparer.Ordinal);
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var style = ReadFile(directory, "theme.css", MiB);
-            files.Add("theme.css", new("text/css; charset=utf-8", style));
-            int bytes = style.Length;
-            foreach (var name in manifest.Assets) {
-                if (name == null || !AssetName.IsMatch(name) || !names.Add(name) || MimeFor(name) is not { } mime) return null;
-                var file = ReadFile(directory, name, Math.Min(12 * MiB, 32 * MiB - bytes));
-                bytes += file.Length;
-                files.Add(name, new(mime, file));
-            }
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            Append(hash, manifestBytes);
-            foreach (var (name, file) in files.OrderBy(pair => pair.Key, StringComparer.Ordinal)) {
-                Append(hash, Encoding.UTF8.GetBytes(name));
-                Append(hash, file.Bytes);
-            }
-            var version = Convert.ToHexStringLower(hash.GetHashAndReset());
-            return new(new(id, manifest.Name.Trim(), manifest.Description?.Trim() ?? "", manifest.Landscape, manifest.Assets, version), files);
+            return ValidatePack(id, (name, limit) => ReadFile(directory, name, limit));
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
         catch (JsonException) { return null; }
+    }
+
+    private static Pack? ValidatePack(string id, Func<string, int, byte[]> read)
+    {
+        var manifestBytes = read("theme.json", 16 * 1024);
+        var json = manifestBytes.AsSpan();
+        if (json.StartsWith(Encoding.UTF8.Preamble)) json = json[Encoding.UTF8.Preamble.Length..];
+        var manifest = JsonSerializer.Deserialize<Manifest>(json, Json);
+        if (manifest == null || manifest.Id != id || !ValidText(manifest.Name, 80) ||
+            (manifest.Description != null && manifest.Description.Length != 0 && !ValidText(manifest.Description, 300)) ||
+            manifest.Assets == null || manifest.Assets.Length > 24)
+            return null;
+        var files = new Dictionary<string, Asset>(StringComparer.Ordinal);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var style = read("theme.css", MiB);
+        files.Add("theme.css", new("text/css; charset=utf-8", style));
+        int bytes = style.Length;
+        foreach (var name in manifest.Assets) {
+            if (name == null || !AssetName.IsMatch(name) || !names.Add(name) || MimeFor(name) is not { } mime) return null;
+            var file = read(name, Math.Min(12 * MiB, 32 * MiB - bytes));
+            bytes += file.Length;
+            files.Add(name, new(mime, file));
+        }
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Append(hash, manifestBytes);
+        foreach (var (name, file) in files.OrderBy(pair => pair.Key, StringComparer.Ordinal)) {
+            Append(hash, Encoding.UTF8.GetBytes(name));
+            Append(hash, file.Bytes);
+        }
+        var version = Convert.ToHexStringLower(hash.GetHashAndReset());
+        return new(new(id, manifest.Name.Trim(), manifest.Description?.Trim() ?? "", manifest.Landscape, manifest.Assets, version), files);
     }
 
     private static bool ValidText(string? text, int max) =>

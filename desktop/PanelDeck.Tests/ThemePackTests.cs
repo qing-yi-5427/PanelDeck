@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO.Compression;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -10,6 +11,7 @@ internal static class ThemePackTests
     {
         var temp = Directory.CreateTempSubdirectory("PanelDeck-ThemePacks-");
         try {
+            ExerciseArchive(Path.Combine(temp.FullName, "imports"), check);
             using var packs = new ThemePacks(Path.Combine(temp.FullName, "themes"));
             string selected = "";
             await using var server = new LanServer("127.0.0.1", 0,
@@ -93,6 +95,44 @@ internal static class ThemePackTests
     [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateHardLink(string newFile, string existingFile, IntPtr reserved);
+
+    private static void ExerciseArchive(string directory, Action<bool, string> check)
+    {
+        Directory.CreateDirectory(directory);
+        using var packs = new ThemePacks(Path.Combine(directory, "themes"));
+        const string id = "zip-example";
+        ThemePacks.PreparedArchive Prepare(string color, bool nested, bool missing = false) {
+            string archive = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".zip");
+            string prefix = nested ? id + "/" : "";
+            using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create)) {
+                void Write(string name, string data) { using var output = new StreamWriter(zip.CreateEntry(prefix + name).Open()); output.Write(data); }
+                Write("theme.json", JsonSerializer.Serialize(new { id, name = "Imported theme", landscape = true, assets = new[] { "art.png" } }));
+                Write("theme.css", "body{color:" + color + "}");
+                if (!missing) Write("art.png", "synthetic fixture");
+            }
+            return ThemePacks.OpenArchive(archive);
+        }
+        var first = Prepare("red", true);
+        check(packs.InstallArchive(first) == null && packs.Contains(id) &&
+            packs.Find(id, "theme.css", first.Theme.Version) != null, "A single-folder ZIP installs and its version can be previewed");
+        var next = Prepare("blue", false);
+        try { packs.InstallArchive(next); throw new Exception("Missing replacement confirmation"); }
+        catch (ThemePacks.ReplacementRequired conflict) { check(conflict.Existing.Version == first.Theme.Version, "Same id requests confirmation for the installed version"); }
+        try { Prepare("broken", true, true); throw new Exception("Incomplete zip was accepted"); }
+        catch (InvalidDataException ex) {
+            check(ex.Message.Contains("art.png", StringComparison.Ordinal), "An incomplete ZIP names the missing asset");
+            check(packs.Find(id, "theme.css", first.Theme.Version) != null, "Invalid update leaves the previous version usable");
+        }
+        try { packs.InstallArchive(next, "outdated"); throw new Exception("Stale confirmation was accepted"); }
+        catch (ThemePacks.ReplacementRequired) { }
+        var source = Path.Combine(packs.Root, id, "notes.txt");
+        File.WriteAllText(source, "my project note");
+        string? backup = packs.InstallArchive(next, first.Theme.Version);
+        check(backup != null && File.ReadAllText(Path.Combine(backup, "notes.txt")) == "my project note" &&
+            packs.Find(id, "theme.css", next.Theme.Version) != null, "Confirmed update publishes the new version and preserves extra project files");
+        Directory.Move(Path.Combine(packs.Root, id), Path.Combine(packs.Root, ".rollback-" + id));
+        check(packs.Refresh(force: true).Single().Version == next.Theme.Version, "Reload recovers a replaced folder after an interrupted install");
+    }
 
     private static string Install(string root, string id, string name, string[] assets, string css)
     {

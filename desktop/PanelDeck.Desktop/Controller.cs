@@ -10,6 +10,7 @@ public sealed class Controller : IDisposable
     public Settings Settings => settings;
     public readonly PairingWindow Pairing = new();
     public ThemePacks Themes { get; }
+    internal GameSessions Sessions { get; } = new(Path.Combine(Settings.DirectoryPath, "last-game-session.json"));
     private readonly CancellationTokenSource stop = new();
     private LanServer? server;
     private readonly SessionCollector sessionCollector = new();
@@ -51,6 +52,8 @@ public sealed class Controller : IDisposable
     private long phoneSeen = -60000;
     private volatile int phoneBattery = -1;
     private volatile bool phoneCharging;
+    private readonly PhonePresence phones = new();
+    public string LinkDiagnostics => phones.Describe(Current, Environment.TickCount64);
     private volatile Snapshot snapshot;
     private IReadOnlyList<Reading> readings = Array.Empty<Reading>();
     public Snapshot Current {
@@ -110,9 +113,16 @@ public sealed class Controller : IDisposable
         } finally { settingsGate.Release(); }
     }
     private async Task StartServer() {
-        Themes.Refresh();
+        await Task.Run(() => Themes.Refresh());
         var next = new LanServer(Settings.ListenAddress, Settings.Port, () => Current, () => Settings.Token, Pairing,
-            (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); }, Auto, ChangePanelTheme, Themes);
+            (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); },
+            Auto, ChangePanelTheme, Themes, report => {
+                long now = Environment.TickCount64;
+                var state = DisplayStatus(settings);
+                bool previous = CaptureFrames(settings, state, now);
+                phones.Update(report, now);
+                if (previous != CaptureFrames(settings, state, now)) RequestSample();
+            }, (address, decision) => phones.Sent(address, decision, Environment.TickCount64));
         try { await next.Start(); server = next; Error = null; }
         catch { await next.DisposeAsync(); throw; }
     }
@@ -122,7 +132,8 @@ public sealed class Controller : IDisposable
         await collectorGate.WaitAsync();
         try {
         // A settings window may have been open while the phone changed its theme.
-        if (selectedTheme != null && !PanelThemes.IsKnown(selectedTheme)) Themes.Refresh(force: true);
+        if (selectedTheme != null && !PanelThemes.IsKnown(selectedTheme))
+            await Task.Run(() => Themes.Refresh(checkNow: true));
         next.PanelTheme = selectedTheme == null ? settings.PanelTheme : Themes.EffectiveTheme(selectedTheme);
         next.Validate();
         var old = settings;
@@ -191,7 +202,7 @@ public sealed class Controller : IDisposable
             catch (Exception ex) { DiagnosticLog.Write("activity", ex); Error = "电脑活动检测暂不可用，请重新打开曜屏。"; }
         });
         samplingTask = Task.Run(async () => {
-            long nextServiceAttempt = 0;
+            var legacyService = new LegacyCollectorSource(ct => CollectorService.Read(ct), RequestSample);
             try {
                 while (!stop.IsCancellationRequested) {
                     var config = settings; var now = Environment.TickCount64;
@@ -217,11 +228,10 @@ public sealed class Controller : IDisposable
                             if (sessionCollector.IsAuthorized) {
                                 next = await CollectorService.Read(stop.Token, sessionCollector.Pipe!);
                                 stop.Token.ThrowIfCancellationRequested();
-                            } else if (config.UseCollectorService && !AuthorizationPending && now >= nextServiceAttempt) {
-                                next = await CollectorService.Read(stop.Token);
+                            } else if (config.UseCollectorService && !AuthorizationPending) {
+                                next = await legacyService.TryRead(now, stop.Token);
                                 stop.Token.ThrowIfCancellationRequested();
-                                nextServiceAttempt = next == null ? now + 10000 : 0;
-                                if (next != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - next.Timestamp < 30000) { sessionCollector.StopBasic(); session = false; }
+                                if (next != null) { sessionCollector.StopBasic(); session = false; }
                             }
                             if (next == null && session && sessionCollector.Pipe is string pipe) {
                                 next = await CollectorService.Read(stop.Token, pipe);
@@ -246,7 +256,7 @@ public sealed class Controller : IDisposable
                             next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : SensorSelection.IsProvisionalFanWarning(next.Warning) ? null : next.Warning };
                         }
                         var network = networkMonitor.Sample();
-                        bool captureFrames = DisplayStatus(config).CaptureFrames(config.EnableGameFps, PhoneOnline, manualOff);
+                        bool captureFrames = CaptureFrames(config, DisplayStatus(config), Environment.TickCount64);
                         var fps = FrameRateMonitor.Missing(!config.EnableGameFps ? "帧率监控已关闭" : !captureFrames ? "手机离线 / 面板息屏" : "请在电脑授权完整读取（UAC）");
                         if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe)
                             fps = await FrameRatePipe.Read(framesPipe, captureFrames, stop.Token);
@@ -257,11 +267,17 @@ public sealed class Controller : IDisposable
                             ["netDownload"] = new("下载", "B/s", network.Download, network.Source),
                             ["netUpload"] = new("上传", "B/s", network.Upload, network.Source)
                         };
+                        // Older installed collectors used core #1 as their fallback average.
+                        if (networkMetrics.TryGetValue("cpuClock", out var clock) &&
+                            clock.Source?.EndsWith(" · CPU Core #1", StringComparison.Ordinal) == true)
+                            networkMetrics["cpuClock"] = SensorSelection.CpuAverageClock(next.Readings, next.Cpu);
                         next = next with { Metrics = networkMetrics };
+                        if (Sessions.Recording) Sessions.Append(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), next);
                         frame = next; readings = next.Readings;
                     } catch (OperationCanceledException) when (stop.IsCancellationRequested) { throw; }
                     catch (Exception ex) {
                         DiagnosticLog.Write("sampling", ex);
+                        if (Sessions.Recording) Sessions.Append(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
                         frame = frame with { Warning = "采集暂不可用，正在重试。电脑状态联动仍在运行。" };
                     }
                     int interval = Current.Screen.Mode == "off" || (!PhoneOnline && !DashboardVisible) ? config.SleepSampleSeconds : config.SampleSeconds;
@@ -271,12 +287,16 @@ public sealed class Controller : IDisposable
         });
     }
     public void Export(string file) => File.WriteAllText(file, JsonSerializer.Serialize(new { snapshot, readings }, new JsonSerializerOptions { WriteIndented = true }));
+    private bool CaptureFrames(Settings config, DisplayFollowSnapshot state, long now) =>
+        phones.CanCapture(config.EnableGameFps, state.Suspended, manualOff, state.FollowsDisplay && state.DisplayOff, now);
+
     public void Dispose() {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         Pairing.Close(); stop.Cancel();
         try { Task.WaitAll(new[] { monitorTask ?? Task.CompletedTask, samplingTask ?? Task.CompletedTask }, 3000); } catch { }
         if (server != null) try { Task.Run(async () => await server.DisposeAsync()).Wait(4000); } catch { }
         sessionCollector.Dispose();
+        try { Sessions.Stop(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); } catch (Exception ex) { DiagnosticLog.Write("session-save", ex); }
         Themes.Dispose();
         stop.Dispose();
     }

@@ -2,6 +2,13 @@ package com.paneldeck.aida;
 public final class DesktopPolicyTest {
     private static void check(String expected, String actual) { if (!expected.equals(actual)) throw new AssertionError(expected + " != " + actual); }
     public static void main(String[] args) throws Exception {
+        String[] pairing = LanAddress.pairingFields("paneldeck:pair:http://192.168.1.10:19864|10230010");
+        check("http://192.168.1.10:19864", pairing[0]); check("10230010", pairing[1]);
+        for (String invalid : new String[]{"https://example.org", "paneldeck:pair:http://8.8.8.8:8080|12345678",
+                "paneldeck:pair:http://192.168.1.10:8080|123456789", "paneldeck:pair:http://192.168.1.10:8080"}) {
+            try { LanAddress.pairingFields(invalid); throw new AssertionError("Invalid pairing QR accepted"); }
+            catch (IllegalArgumentException expected) { }
+        }
         if (!DesktopScreenPolicy.needsWake(true, "on", false, true, false)) throw new AssertionError("Wake sleeping phone");
         if (!DesktopScreenPolicy.needsWake(true, "on", true, true, false)) throw new AssertionError("Open panel on already-lit lock screen");
         if (DesktopScreenPolicy.needsWake(true, "on", true, true, true)) throw new AssertionError("Do not repeatedly launch panel over keyguard");
@@ -38,6 +45,6 @@ public final class DesktopPolicyTest {
             catch (java.io.IOException expected) { }
         }
         if (EventStream.retryDelay(1) != 1000 || EventStream.retryDelay(100) != 15000) throw new AssertionError("Retry bounds");
-        System.out.println("PASS: Android power/wake policy, LAN addresses, event framing and retry bounds (41 checks)");
+        System.out.println("PASS: Android power/wake policy, LAN pairing QR, addresses, event framing and retry bounds");
     }
 }

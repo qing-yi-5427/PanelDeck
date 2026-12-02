@@ -1,12 +1,13 @@
 package com.paneldeck.aida;
 
 public final class PanelThemeTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         int checks = 0;
-        if (PanelTheme.IDS.length != PanelTheme.NAMES.length || PanelTheme.IDS.length != PanelTheme.DESCRIPTIONS.length)
+        String[][] themes = PanelTheme.snapshot();
+        if (themes[0].length != themes[1].length || themes[0].length != themes[2].length)
             throw new AssertionError("Theme IDs, names and descriptions must correspond");
         checks++;
-        for (String id : PanelTheme.IDS) {
+        for (String id : themes[0]) {
             if (!PanelTheme.normalize(id).equals(id) || !PanelTheme.isLocalUrl(PanelTheme.url(id)))
                 throw new AssertionError("Theme contract: " + id);
             checks++;
@@ -20,6 +21,21 @@ public final class PanelThemeTest {
             if (PanelTheme.isLocalUrl(external)) throw new AssertionError("External page accepted: " + external);
             checks++;
         }
+        String[] packIds = new String[64];
+        for (int i = 0; i < packIds.length; i++) packIds[i] = "test-" + i;
+        PanelTheme.setPacks(packIds, packIds, packIds);
+        String last = packIds[63];
+        Thread writer = new Thread(() -> {
+            for (int i = 0; i < 30000; i++) PanelTheme.setPacks(packIds, packIds, packIds);
+        });
+        writer.start();
+        do {
+            if (!PanelTheme.isKnown(last) || !PanelTheme.normalize(last).equals(last) || PanelTheme.indexOf(last) != themes[0].length + 63)
+                throw new AssertionError("Catalog readers must always observe the complete pack");
+        } while (writer.isAlive());
+        writer.join();
+        PanelTheme.setPacks(new String[0], new String[0], new String[0]);
+        checks++;
         System.out.println("PASS: Theme whitelist, local URL recognition and invalid preference fallback (" + checks + " checks)");
     }
 }

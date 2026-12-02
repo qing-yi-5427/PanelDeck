@@ -3,6 +3,15 @@ package com.paneldeck.aida;
 import java.net.URI;
 
 final class LanAddress {
+    static final String QR_PREFIX = "paneldeck:pair:";
+    static String[] pairingFields(String payload) {
+        if (payload == null || payload.length() > 128 || !payload.startsWith(QR_PREFIX))
+            throw new IllegalArgumentException("请扫描曜屏电脑端生成的配对码");
+        int delimiter = payload.indexOf('|', QR_PREFIX.length());
+        if (delimiter < 0 || !payload.substring(delimiter + 1).matches("[0-9]{8}"))
+            throw new IllegalArgumentException("配对二维码格式错误，请在电脑重新生成");
+        return new String[]{normalize(payload.substring(QR_PREFIX.length(), delimiter)), payload.substring(delimiter + 1)};
+    }
     static String normalize(String raw) {
         try {
             String text = raw.trim();
