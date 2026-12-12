@@ -15,6 +15,7 @@ internal static class DisplayFrameTests
         check(c.Read(frequency) == null, "No display events never fall back to submitted FPS");
         Feed(1, 60, frequency);
         check(c.Read(frequency * 3) == 60, "Displayed FPS uses screen QPC timestamps");
+        check(c.ReadStats(frequency * 59 / 10).AgeMs == 2900, "A frozen frame sequence exposes its age before the three second cutoff");
         // A delayed batch of generated frames arrives between already recorded application frames.
         for (int i = 0; i < 120; i++) c.Add(1, frequency + 500 + i * 1000);
         check(c.Read(frequency * 3) == 120, "Out-of-order generated display frames count exactly once");

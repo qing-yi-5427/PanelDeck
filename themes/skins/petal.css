@@ -1,0 +1,143 @@
+/* Flutter · 清新卡片. Paper plane, folded tabs and twin telemetry cards. */
+.petal .pf-page {
+  --ink:#242146;--mute:#585675;--blue:#135cc2;--aqua:#037568;
+  position:absolute;inset:0;display:grid;isolation:isolate;
+  grid-template:
+    'sky sky' minmax(0,1fr)
+    'frames frames' clamp(72px,10cqh,92px)
+    'cpu gpu' clamp(297px,42.4cqh,408px)
+    'ram vram' clamp(76px,10.3cqh,98px)
+    'net net' clamp(37px,5cqh,48px) / minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(9px,1.32cqh,14px) 11px;
+  padding:14px 14px 9px;
+  background:linear-gradient(155deg,#b6e6ff,#e6fbff 25%,#f6f3ff 47%,#f3f0fc 75%,#e7f9f7);
+  font:600 14px/1.25 Manrope,"Microsoft YaHei",sans-serif;color:var(--ink);color-scheme:light;
+  b,strong,h2,h3 {font-weight:800;white-space:nowrap}
+  b,strong {font-variant-numeric:tabular-nums}
+  b {font-size:20px;letter-spacing:-.025em}
+  small {font-size:12px;font-weight:650;color:var(--mute);margin-left:3px;letter-spacing:0}
+  label {font-size:13px;font-weight:650;white-space:nowrap;color:var(--mute)}
+  section {background:white;border-radius:23px;min-width:0;box-shadow:0 3px 0 #8783c31a,0 7px 15px -5px #4b5cab1c}
+  .pf-top {grid-area:sky;position:relative;display:grid;grid-template-rows:auto 1fr;container-type:size}
+  .pf-meta {display:flex;justify-content:space-between;padding:2px 6px;font-size:13px;color:#365377;font-weight:700}
+  .pf-meta>span {display:flex;align-items:center;gap:6px}
+  .pf-meta b {font-size:14px}
+  .live {background:#008464;box-shadow:0 0 0 4px #35c6af26}
+  .pf-clock {align-self:center;justify-self:start;position:relative;z-index:1;display:grid;gap:7px;padding:0 6px}
+  .pf-clock strong {font:680 clamp(50px,16cqw,72px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.012em;color:#192d57}
+  .pf-clock strong span {display:block}
+  .pf-clock div {display:flex;align-items:center;gap:13px;padding-left:3px;font-size:16px;font-weight:700;color:#33557d}
+  .pf-horizon {
+    position:absolute;z-index:-2;bottom:-30px;left:-14px;width:calc(100% + 28px);height:39%;
+    mask-image:linear-gradient(#000 55%,transparent);
+  }
+  .pf-sky {position:absolute;z-index:-1;right:-1%;bottom:-3%;width:56%;height:91%;overflow:visible}
+  .pf-plane {transform-origin:120px 91px;animation:pf-soar 6s ease-in-out infinite alternate}
+  .pf-frames {
+    grid-area:frames;display:grid;align-items:center;grid-template-columns:1.2fr 1fr 1fr;
+    container-type:size;border-radius:24px;padding:7px;gap:3px;
+  }
+  .pf-frames>div {display:grid;justify-items:center;min-width:0;gap:5px}
+  .pf-frames>div+div+div {border-left:1px solid #e2e0f0}
+  .pf-frames b {font-size:clamp(18px,6cqw,24px);line-height:1.15}
+  .pf-frames>div:first-child {
+    align-self:stretch;display:flex;align-items:center;justify-content:center;flex-direction:row-reverse;gap:5px;
+    border-radius:18px;background:linear-gradient(120deg,#2160f3,#0578d5);color:white;
+  }
+  .pf-frames strong {font:800 clamp(30px,10cqw,43px)/1 Manrope,sans-serif;letter-spacing:-.02em}
+  .pf-frames label {font-weight:750}
+  .pf-frames>div:first-child label {color:#edfaff;font-size:13px;padding-top:12px;font-weight:800}
+  .pf-cpu {grid-area:cpu;--accent:#7143c9;--trace:#985dff;--cap:#eadfff;--base:#f8f5ff}
+  .pf-gpu {grid-area:gpu;--accent:#ad305f;--trace:#fb6098;--cap:#ffdce9;--base:#fff3f8}
+  .pf-device {
+    container-type:size;display:grid;overflow:hidden;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:14% 36% minmax(0,1fr);min-height:0;
+    background:linear-gradient(var(--base) 10%,white 55%);
+  }
+  .pf-device header {display:flex;align-items:center;justify-content:space-between;gap:6px;padding-right:12px;min-width:0}
+  .pf-device h2 {
+    display:flex;align-items:center;height:100%;padding:0 12px 0 15px;color:var(--accent);
+    border-radius:0 0 20px 0;background:var(--cap);font-size:18px;letter-spacing:-.03em;
+  }
+  .pf-device p {min-width:0;font-size:12px;text-align:right;color:var(--mute)}
+  .pf-load {display:grid;grid-template-rows:auto 1fr;padding-top:5px;min-height:0;justify-items:center}
+  .pf-load strong {color:var(--accent);font:660 min(31cqw,17cqh)/1.15 "Space Grotesk",sans-serif;letter-spacing:-.012em}
+  .pf-load strong span {display:inline-block}
+  .pf-load strong small {color:inherit;font-size:.48em}
+  .pf-trace {
+    position:relative;align-self:stretch;width:100%;
+    background:repeating-linear-gradient(0deg,var(--cap) 0 1px,transparent 1px 33%);
+  }
+  .pf-trace .spark {position:absolute;inset:0;width:100%;height:100%;color:var(--trace)}
+  .pf-trace .trace {stroke-width:3.1}
+  .pf-list {display:grid;padding:7px 12px 10px;grid-template-rows:repeat(4,minmax(0,1fr));min-height:0}
+  .pf-list>div,.pf-list label {display:flex;align-items:center;gap:4px}
+  .pf-list>div {justify-content:space-between}
+  .pf-list>div+div {border-top:1px solid #f0eef8}
+  .pf-list .icon {color:var(--accent)}
+  .pf-list b {font-size:clamp(19px,11.4cqw,24px)}
+  .pf-ram {grid-area:ram;--accent:var(--aqua);--trace:#15b499}
+  .pf-vram {grid-area:vram;--accent:var(--blue);--trace:#4093ff}
+  .pf-memory {display:flex;align-items:center;justify-content:space-between;padding:0 13px;gap:3px;container-type:size}
+  .pf-memory h3 {font-size:14px;color:var(--accent);margin-bottom:5px}
+  .pf-memory b {font-size:clamp(21px,15cqw,26px)}
+  .pf-ring {
+    display:grid;place-items:center;position:relative;width:min(38cqw,70cqh);aspect-ratio:1;
+    color:var(--trace);flex-shrink:0;
+  }
+  .pf-ring svg {position:absolute;inset:0;width:100%;height:100%}
+  .pf-ring circle+circle {transition:stroke-dasharray .7s ease}
+  .pf-ring:has([data-k][data-available=false]) circle+circle {visibility:hidden}
+  .pf-ram .pf-ring circle+circle {opacity:min(1,var(--ramLoad))}
+  .pf-vram .pf-ring circle+circle {opacity:min(1,var(--vramLoad))}
+  .pf-ring strong {color:var(--accent);font-size:14px;letter-spacing:-.025em}
+  .pf-ring small {font-size:10px;margin-left:1px;color:inherit}
+  footer {grid-area:net;display:flex;justify-content:space-around;align-items:center;gap:6px}
+  footer>div {display:flex;gap:7px;align-items:center}
+  footer label {display:flex;align-items:center;gap:5px;color:var(--aqua)}
+  footer label span {display:none}
+  footer div+div label {color:var(--blue)}
+  footer .icon {border-radius:50%;width:24px;height:24px;padding:4px;color:var(--aqua);background:#c2f2ea;stroke-width:2.5}
+  footer div+div .icon {color:var(--blue);background:#cfe6ff}
+  footer b {font-size:19px}
+}
+.petal.wide .pf-page {
+  grid-template:
+    'sky cpu gpu' minmax(0,1fr)
+    'frames cpu gpu' clamp(77px,20cqh,96px)
+    'net ram vram' clamp(76px,20cqh,104px) / minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);
+  padding:12px 13px;gap:10px;
+  background:linear-gradient(138deg,#bfedff,#e9faff 28%,#f7f3ff 57%,#ece8fc 79%,#ddf7f9);
+  .pf-clock strong {font-size:clamp(41px,16cqw,59px)}
+  .pf-clock div {font-size:14px;gap:8px}
+  .pf-horizon {left:-13px;width:calc(100% + 23px);height:43%}
+  .pf-sky {width:57%;bottom:1%;right:-2%}
+  .pf-frames {grid-template-columns:minmax(0,.86fr) minmax(0,1.1fr) minmax(0,1fr);padding:6px;gap:2px}
+  .pf-frames>div {gap:6px}
+  .pf-frames>div:first-child {flex-direction:column;gap:7px}
+  .pf-frames>div:first-child label {padding:0;font-size:12px}
+  .pf-frames strong {font-size:clamp(26px,11cqw,34px)}
+  .pf-frames b {font-size:clamp(17px,7cqw,21px)}
+  .pf-frames small {font-size:11px;margin-left:2px}
+  .pf-device {grid-template-rows:14% 34% minmax(0,1fr)}
+  .pf-list {padding-inline:14px}
+  footer {
+    border-radius:23px;background:#ffffffb8;display:grid;justify-content:stretch;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:0 7px;
+  }
+  footer>div {flex-direction:column;justify-content:center;gap:6px}
+  footer label {font-size:13px}
+  footer label span {display:inline}
+  footer .icon {width:21px;height:21px;padding:3px}
+  footer b {font-size:20px}
+  footer small {font-size:11px}
+}
+@container (max-aspect-ratio: 6/5) {
+  .petal.wide .pf-top {
+    .pf-clock {align-self:start;display:flex;align-items:center;justify-self:stretch;justify-content:space-between;margin-top:8px}
+    .pf-clock strong {font-size:clamp(45px,19cqw,59px);line-height:1.26}
+    .pf-clock div {display:grid;text-align:right;gap:3px}
+    .pf-sky {height:calc(100% - 94px);right:0;width:100%}
+  }
+}
+@keyframes pf-soar {from{transform:translateY(2px) rotate(1deg)}to{transform:translateY(-5px) rotate(-2deg)}}

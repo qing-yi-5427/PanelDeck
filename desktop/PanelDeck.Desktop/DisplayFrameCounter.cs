@@ -1,6 +1,6 @@
 namespace PanelDeck;
 
-internal readonly record struct DisplayFrameStats(float? Fps, float? FrameTimeMs, float? Low1Percent);
+internal readonly record struct DisplayFrameStats(float? Fps, float? FrameTimeMs, float? Low1Percent, int AgeMs = 0);
 
 // Display timestamps, including delayed generated frames. No extra event providers.
 internal sealed class DisplayFrameCounter(long frequency)
@@ -77,6 +77,7 @@ internal sealed class DisplayFrameCounter(long frequency)
                 }
             }
         }
-        return new(fps, (float)(seconds * 1000 / (count - 1)), cachedLow);
+        int ageMs = (int)((now - best.Last) * 1000d / frequency);
+        return new(fps, (float)(seconds * 1000 / (count - 1)), cachedLow, ageMs);
     }
 }

@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
     static final String ACTION_WAKE = "com.paneldeck.aida.WAKE_PANEL";
     static volatile boolean panelResumed, panelVisible;
     private static final String FIRST_SETUP = "first_mode_selection";
-    private PairingForm scanTarget, settingsPairing;
+    private PairingForm scanTarget, settingsPairing, waitingForm;
     private android.app.AlertDialog setupDialog;
     private TextView linkDiagnostics;
     private Button backgroundWakePermission;
@@ -82,19 +82,38 @@ public final class MainActivity extends Activity {
     private Object appliedPackRevision;
     private String appliedPanelTheme;
     private boolean themePreview;
+    private String landscapeLayout = "full", renderedLayout;
+    private ThemeGallery gallery;
+    private float previewStartX, previewStartY;
+    private boolean previewingThemeOnly;
+    private LinearLayout previewActions;
+    private Button applyPreview;
+    private final Runnable showPreviewActions = () -> {
+        if (!themePreview || !panelResumed) return;
+        previewActions.setVisibility(View.VISIBLE);
+        previewActions.setAlpha(0);
+        previewActions.animate().alpha(1).setDuration(150).start();
+    };
+
+    private void hidePreviewActions() {
+        handler.removeCallbacks(showPreviewActions);
+        previewActions.animate().cancel();
+        previewActions.setVisibility(View.GONE);
+    }
+    private Boolean panelPaused;
+    private String dispatchedJson, batteryScript, dispatchedBattery;
+    private boolean dispatchedState;
 
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable restoreSettingsAfterPreview = () -> {
+        hidePreviewActions();
         themePreview = false;
-        applyScreenMode();
+        previewingThemeOnly = false;
+        renderLayout();
         if (controlDialog != null && !isFinishing() && !isDestroyed()) controlDialog.show();
+        applyScreenMode();
     };
-    private final Runnable hideSettingsButton = () -> {
-        if (settingsButton != null && settingsButton.getVisibility() == View.VISIBLE) {
-            settingsButton.animate().alpha(0f).scaleX(.7f).scaleY(.7f).setDuration(180)
-                    .withEndAction(() -> settingsButton.setVisibility(View.GONE)).start();
-        }
-    };
+    private final Runnable hideSettingsButton = this::hideSettingsButtonNow;
     private final Runnable stateTicker = new Runnable() {
         @Override public void run() {
             applyScreenMode();
@@ -103,13 +122,10 @@ public final class MainActivity extends Activity {
     };
     private final BroadcastReceiver modeReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            applyScreenMode(); updateDesktopPanel(); updateBackgroundWakePermission();
+            finishPairingIfReady();
+            applyScreenMode(); updateDesktopPanel();
+            if (intent.getBooleanExtra("permissions", false)) updateBackgroundWakePermission();
             if (linkDiagnostics != null) linkDiagnostics.setText(DesktopLinkService.diagnostics(MainActivity.this));
-            if (intent.getBooleanExtra("firstReading", false)) {
-                if (setupDialog != null) setupDialog.dismiss();
-                if (settingsPairing != null) settingsPairing.status.setText("已连接，已收到硬件读数。");
-                Toast.makeText(MainActivity.this, "已连接，已收到硬件读数", Toast.LENGTH_LONG).show();
-            }
         }
     };
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
@@ -127,6 +143,7 @@ public final class MainActivity extends Activity {
         prefs = ScheduleManager.prefs(this);
         ThemePacks.load(this, prefs.getString(DesktopLinkService.KEY_URL, ""), prefs.getString(DesktopLinkService.KEY_TOKEN, ""));
         activeTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
+        landscapeLayout = prefs.getString(ThemeGallery.LAYOUT, "full");
         prepareWakeWindow();
         buildInterface();
         enterImmersiveMode();
@@ -191,21 +208,27 @@ public final class MainActivity extends Activity {
         updateBackgroundWakePermission();
         enterImmersiveMode();
         panel.onResume();
-        panel.resumeTimers();
+        if (!DesktopLinkService.enabled(this) || !desktopPageReady) panel.resumeTimers();
         if (controlDialog != null && !controlDialog.isShowing() && !themePreview) controlDialog.show();
+        finishPairingIfReady();
+        applyScreenMode();
         updateDesktopPanel();
         handler.removeCallbacks(stateTicker);
-        handler.post(stateTicker);
+        handler.postDelayed(stateTicker, 30_000L);
     }
 
     @Override protected void onPause() {
         panelResumed = false; panelVisible = false;
         if (themePreview) {
             themePreview = false;
+            hidePreviewActions();
+            previewingThemeOnly = false;
+            renderedLayout = null;
             handler.removeCallbacks(restoreSettingsAfterPreview);
             applyScreenMode();
         }
         handler.removeCallbacks(stateTicker);
+        applyScreenMode();
         panel.onPause();
         if (DesktopLinkService.enabled(this)) panel.pauseTimers();
         super.onPause();
@@ -227,6 +250,8 @@ public final class MainActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         if (controlDialog != null) controlDialog.dismiss();
         if (setupDialog != null) setupDialog.dismiss();
+        if (panel.getParent() instanceof ViewGroup) ((ViewGroup)panel.getParent()).removeView(panel);
+        panel.destroy();
         super.onDestroy();
     }
 
@@ -247,7 +272,10 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override public void onBackPressed() { showSettingsButton(); }
+    @Override public void onBackPressed() {
+        if (themePreview) { handler.removeCallbacks(restoreSettingsAfterPreview); restoreSettingsAfterPreview.run(); }
+        else showSettingsButton();
+    }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
         super.onConfigurationChanged(configuration);
@@ -323,13 +351,29 @@ public final class MainActivity extends Activity {
             catch (Exception error) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         });
         FrameLayout.LayoutParams warningLayout = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        warningLayout.setMargins(dp(16), 0, dp(80), dp(24));
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        warningLayout.setMargins(dp(12), 0, dp(80), dp(10));
+        wakePermissionWarning.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> reserveWarningSpace());
         root.addView(wakePermissionWarning, warningLayout);
 
         sleepOverlay = buildSleepOverlay();
         sleepOverlay.setVisibility(View.GONE);
         root.addView(sleepOverlay, match());
+        previewActions = new LinearLayout(this);
+        previewActions.setVisibility(View.GONE);
+        previewActions.setBackground(rounded(0xed151b20,18));
+        previewActions.setPadding(dp(4),dp(4),dp(4),dp(4));
+        Button back = smallButton("返回");
+        back.setTextColor(Color.WHITE); back.setBackground(rounded(Color.TRANSPARENT,14));
+        back.setOnClickListener(v -> {
+            handler.removeCallbacks(restoreSettingsAfterPreview); restoreSettingsAfterPreview.run();
+        });
+        applyPreview = smallButton("应用外观");
+        applyPreview.setTextColor(INK); applyPreview.setBackground(rounded(SIGNAL,14));
+        previewActions.addView(back, dp(88), dp(48));
+        previewActions.addView(applyPreview, dp(108), dp(48));
+        FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(-2,-2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        bar.bottomMargin = dp(12); root.addView(previewActions,bar);
 
         gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
@@ -345,6 +389,25 @@ public final class MainActivity extends Activity {
             }
         });
         View.OnTouchListener gestureListener = (v, event) -> {
+            if (themePreview) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    previewStartX = event.getX(); previewStartY = event.getY();
+                    handler.removeCallbacks(restoreSettingsAfterPreview);
+                } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                    float dx = event.getX()-previewStartX, dy = event.getY()-previewStartY;
+                    if (gallery != null && Math.abs(dx) > dp(48) && Math.abs(dx) > Math.abs(dy)) {
+                        previewingThemeOnly = true;
+                        applyPanelTheme(gallery.step(dx < 0 ? 1 : -1));
+                        handler.postDelayed(restoreSettingsAfterPreview, 4_000L);
+                        return true;
+                    }
+                    restoreSettingsAfterPreview.run();
+                } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    handler.removeCallbacks(restoreSettingsAfterPreview);
+                    restoreSettingsAfterPreview.run();
+                }
+                return true;
+            }
             gestures.onTouchEvent(event);
             return false;
         };
@@ -395,6 +458,9 @@ public final class MainActivity extends Activity {
         int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
                 || status == BatteryManager.BATTERY_STATUS_FULL;
+        batteryScript = "window.PanelDeck && PanelDeck.battery(" + percent + ","
+                + (intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) + ")";
+        dispatchBattery();
         int color = percent <= 20 ? Color.rgb(255, 175, 72)
                 : charging ? Color.rgb(103, 157, 255) : Color.rgb(220, 224, 218);
         batteryValue.setText(charging ? percent + "%  ⚡" : percent + "%");
@@ -442,18 +508,24 @@ public final class MainActivity extends Activity {
                 Toast.makeText(MainActivity.this, "面板证书无效，已停止加载", Toast.LENGTH_LONG).show();
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                if (!PanelTheme.isLocalUrl(url)) desktopPageReady = false;
+                desktopPageReady = false;
+                panelVisible = false;
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (PanelTheme.isLocalUrl(url)) {
                     appliedPackRevision = null;
                     appliedPanelTheme = null;
+                    renderedLayout = null;
+                    panelPaused = null; dispatchedState = false; dispatchedBattery = null;
                     desktopPageReady = true;
                     applyPanelTheme(activeTheme);
+                    applyScreenMode();
                     updateDesktopPanel();
+                    dispatchBattery();
                     return;
                 }
                 desktopPageReady = false;
+                applyScreenMode();
                 // Some sensor pages disable user scaling in their viewport. Re-enable it for panel inspection.
                 view.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');"
                         + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}"
@@ -499,42 +571,67 @@ public final class MainActivity extends Activity {
     private void showSettingsButton() {
         handler.removeCallbacks(hideSettingsButton);
         settingsButton.animate().cancel();
-        settingsButton.setVisibility(View.VISIBLE);
-        settingsButton.setAlpha(0f);
-        settingsButton.setScaleX(.72f);
-        settingsButton.setScaleY(.72f);
-        settingsButton.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
-        handler.postDelayed(hideSettingsButton, 5_000L);
+        if (settingsButton.getVisibility() != View.VISIBLE) {
+            settingsButton.setAlpha(0f);
+            settingsButton.setTranslationY(dp(10));
+            settingsButton.setVisibility(View.VISIBLE);
+        }
+        settingsButton.animate().alpha(1f).translationY(0).setDuration(160)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        if (!touchExploration()) handler.postDelayed(hideSettingsButton, 5_000L);
+    }
+
+    private boolean touchExploration() {
+        return getSystemService(android.view.accessibility.AccessibilityManager.class).isTouchExplorationEnabled();
     }
 
     private void hideSettingsButtonNow() {
         handler.removeCallbacks(hideSettingsButton);
         if (settingsButton.getVisibility() != View.VISIBLE) return;
         settingsButton.animate().cancel();
-        settingsButton.animate().alpha(0f).translationY(dp(14)).scaleX(.72f).scaleY(.72f)
-                .setDuration(160).withEndAction(() -> {
+        settingsButton.animate().alpha(0f).translationY(dp(10))
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .setDuration(130).withEndAction(() -> {
                     settingsButton.setVisibility(View.GONE);
                     settingsButton.setTranslationY(0f);
                 }).start();
     }
 
     private void chooseFirstMode() {
-        if (isFinishing() || isDestroyed() || !prefs.getBoolean(FIRST_SETUP, false) || (setupDialog != null && setupDialog.isShowing())) return;
+        if (isFinishing() || isDestroyed() || controlDialog != null || !prefs.getBoolean(FIRST_SETUP, false)
+                || (setupDialog != null && setupDialog.isShowing())) return;
         setupDialog = new android.app.AlertDialog.Builder(this).setTitle("选择面板来源")
+                .setOnCancelListener(d -> finish())
                 .setItems(new String[]{"连接曜屏电脑", "使用 AIDA64 网页面板"}, (d, choice) -> {
                     if (choice == 0) firstPairing(null);
                     else showControlPanel();
                 }).show();
+        setupDialog.setCanceledOnTouchOutside(false);
     }
     private void firstPairing(String scanned) {
         PairingForm form = new PairingForm(this, prefs.getString(DesktopLinkService.KEY_URL, ""), this::connectPairedComputer);
-        form.setBackgroundColor(Color.WHITE); form.setPadding(dp(18), dp(12), dp(18), dp(12));
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle("连接曜屏电脑")
-                .setMessage("在电脑的“连接与配对”选择地址并生成配对码。").setView(form)
+        form.setBackgroundColor(Color.WHITE); form.setPadding(dp(18), dp(8), dp(18), dp(12));
+        TextView heading = text("连接曜屏电脑", 18, INK);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        form.addView(heading, 0, matchWrap());
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setView(scroll)
                 .setNegativeButton("关闭", null).create();
         setupDialog = dialog;
-        dialog.setOnDismissListener(d -> { if (setupDialog == dialog) setupDialog = null; applyScreenMode(); });
+        dialog.setOnDismissListener(d -> {
+            if (setupDialog == dialog) setupDialog = null;
+            if (waitingForm == form) waitingForm = null;
+            applyScreenMode();
+            if (prefs.getBoolean(FIRST_SETUP, false)) handler.post(this::chooseFirstMode);
+        });
         dialog.show();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextColor(INK);
+        if (dialog.getWindow() != null)
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (scanned != null) form.scanned(scanned);
     }
     void scan(PairingForm form) {
@@ -551,7 +648,17 @@ public final class MainActivity extends Activity {
             else { if (setupDialog != null) setupDialog.dismiss(); firstPairing(qr); }
         }
     }
-    private void connectPairedComputer(String endpoint, String token) {
+    private void finishPairingIfReady() {
+        // The service may have received the first sample while this Activity was stopped.
+        if (!panelResumed || waitingForm == null || prefs.getBoolean(DesktopLinkService.WAITING_READING, false)) return;
+        PairingForm completed = waitingForm;
+        waitingForm = null;
+        if (!completed.isAttachedToWindow() || !DesktopLinkService.enabled(this)) return;
+        if (completed == settingsPairing) completed.status.setText("配对已生效，已收到硬件读数。");
+        else if (setupDialog != null) setupDialog.dismiss();
+        Toast.makeText(this, "已收到电脑读数，向上滑动可打开面板设置", Toast.LENGTH_LONG).show();
+    }
+    private void connectPairedComputer(PairingForm source, String endpoint, String token) {
         boolean changed = !endpoint.equals(prefs.getString(DesktopLinkService.KEY_URL, ""))
                 || !token.equals(prefs.getString(DesktopLinkService.KEY_TOKEN, ""));
         SharedPreferences.Editor edit = prefs.edit().putBoolean(KEY_CONFIGURED, true).remove(FIRST_SETUP)
@@ -559,6 +666,14 @@ public final class MainActivity extends Activity {
                 .putString(DesktopLinkService.KEY_TOKEN, token).putBoolean(DesktopLinkService.WAITING_READING, true);
         if (changed) edit.remove(PanelTheme.PENDING);
         edit.apply();
+        waitingForm = source;
+        handler.postDelayed(() -> {
+            if (waitingForm == source && source.isAttachedToWindow() && prefs.getBoolean(DesktopLinkService.WAITING_READING, false)) {
+                source.status.setText(DesktopLinkService.connected()
+                        ? "已连接，尚无新读数。请查看电脑端的采集状态，可先关闭此窗口。"
+                        : DesktopLinkService.status() + "。请检查电脑端与网络，可先关闭此窗口。");
+            }
+        }, 12000);
         ThemePacks.load(this, endpoint, token);
         activeTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
         desktopPageReady = false;
@@ -566,12 +681,14 @@ public final class MainActivity extends Activity {
         DesktopLinkService.reconnect();
         DesktopLinkService.start(this);
         ScheduleManager.scheduleNext(this);
+        updateBackgroundWakePermission();
         applyScreenMode();
     }
 
     private void showControlPanel() {
         if (controlDialog != null) { controlDialog.show(); return; }
         handler.removeCallbacks(hideSettingsButton);
+        settingsButton.animate().cancel();
         settingsButton.setVisibility(View.GONE);
         SharedPreferences p = prefs;
 
@@ -622,9 +739,10 @@ public final class MainActivity extends Activity {
         stateCard.addView(state, matchWrap());
         form.addView(stateCard, cardParams());
 
-        form.addView(section("面板外观"), matchWrap());
-        final String themeAtOpen = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
-        applyPanelTheme(themeAtOpen);
+        TextView appearanceTitle = section("面板外观");
+        form.addView(appearanceTitle, matchWrap());
+        final String[] themeAtOpen = {PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"))};
+        applyPanelTheme(themeAtOpen[0]);
         LinearLayout appearanceCard = card(Color.WHITE);
         // A separate, scrollable choice dialog has room for both the theme name
         // and its description even on narrow screens and in landscape. OEM
@@ -661,6 +779,9 @@ public final class MainActivity extends Activity {
         };
         themePicker.setAdapter(themeAdapter);
         themePicker.setSelection(initialThemeIndex);
+        gallery = new ThemeGallery(appearanceCard, themePicker, themeSnapshot, value -> {
+            landscapeLayout = value; renderLayout();
+        });
         TextView themeDescription = text(themeDescriptions[initialThemeIndex], 13, Color.rgb(99, 105, 101));
         themeDescription.setLineSpacing(dp(2), 1f);
         themeDescription.setPadding(dp(4), dp(2), dp(4), dp(12));
@@ -668,11 +789,31 @@ public final class MainActivity extends Activity {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (controlDialog != dialog) return;
                 applyPanelTheme(themeIds[position]);
+                gallery.select(position);
                 themeDescription.setText(themeDescriptions[position]);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) { }
         });
         Button previewTheme = smallButton("全屏预览 4 秒");
+        applyPreview.setOnClickListener(v -> {
+            if (!themePreview || controlDialog != dialog || gallery == null) return;
+            handler.removeCallbacks(restoreSettingsAfterPreview);
+            if (previewingThemeOnly && panel.getWidth() > panel.getHeight()) {
+                gallery.useFullLayout();
+                landscapeLayout = "full";
+            }
+            boolean changed = !activeTheme.equals(themeAtOpen[0]);
+            activeTheme = DesktopLinkService.saveTheme(p,activeTheme,themeAtOpen[0]);
+            themeAtOpen[0] = activeTheme;
+            int selected = java.util.Arrays.asList(themeIds).indexOf(activeTheme);
+            if (selected >= 0) themePicker.setSelection(selected);
+            SharedPreferences.Editor appearance = p.edit();
+            gallery.save(appearance,activeTheme);
+            appearance.apply();
+            if (changed) DesktopLinkService.requestThemeSync();
+            restoreSettingsAfterPreview.run();
+            Toast.makeText(this,"已应用外观，其他设置保持不变",Toast.LENGTH_SHORT).show();
+        });
         styleOutlineButton(previewTheme);
         previewTheme.setMinHeight(dp(48));
         previewTheme.setMinimumHeight(dp(48));
@@ -685,16 +826,17 @@ public final class MainActivity extends Activity {
             applyPanelTheme(themeIds[themePicker.getSelectedItemPosition()]);
             // Preview is local and temporary: it never sends a hold/wake request to the PC.
             themePreview = true;
+            dialog.hide();
+            handler.postDelayed(showPreviewActions, 1200L);
             applyScreenMode();
             updateDesktopPanel();
-            dialog.hide();
             handler.removeCallbacks(restoreSettingsAfterPreview);
-            handler.postDelayed(restoreSettingsAfterPreview, 4_000L);
+            if (!touchExploration()) handler.postDelayed(restoreSettingsAfterPreview, 4_000L);
         });
         appearanceCard.addView(themePicker, matchWrap());
         appearanceCard.addView(themeDescription, matchWrap());
         appearanceCard.addView(previewTheme, matchWrap());
-        TextView themeHint = text("保存后生效；取消或关闭会恢复原主题。仅用于曜屏内置面板。", 12, Color.rgb(99, 105, 101));
+        TextView themeHint = text("预览时左右滑动看完整主题，点一下返回。保存后同步主题，横屏布局与收藏只保存在本机。", 12, Color.rgb(99, 105, 101));
         themeHint.setLineSpacing(dp(2), 1f);
         themeHint.setPadding(dp(4), dp(10), dp(4), dp(2));
         appearanceCard.addView(themeHint, matchWrap());
@@ -711,10 +853,11 @@ public final class MainActivity extends Activity {
         form.addView(desktopHint, matchWrap());
         String[] pairedAddress = { p.getString(DesktopLinkService.KEY_URL, "") };
         String[] pairedToken = { p.getString(DesktopLinkService.KEY_TOKEN, "") };
-        PairingForm pairingForm = new PairingForm(this, pairedAddress[0], (endpoint, token) -> {
+        PairingForm pairingForm = new PairingForm(this, pairedAddress[0], (source, endpoint, token) -> {
             pairedAddress[0] = endpoint;
             pairedToken[0] = token;
-            connectPairedComputer(endpoint, token);
+            desktop.setChecked(true);
+            connectPairedComputer(source, endpoint, token);
             if (linkDiagnostics != null) linkDiagnostics.setText("正在连接电脑，等待新鲜硬件读数…");
         });
         settingsPairing = pairingForm;
@@ -723,6 +866,44 @@ public final class MainActivity extends Activity {
         form.addView(pairingForm, matchWrap());
         linkDiagnostics = text(DesktopLinkService.diagnostics(this), 12, Color.DKGRAY);
         form.addView(linkDiagnostics, matchWrap());
+        Button probe = smallButton("诊断连接");
+        TextView result = text("", 13, Color.DKGRAY);
+        result.setVisibility(View.GONE);
+        Button repair = smallButton("");
+        repair.setVisibility(View.GONE);
+        probe.setOnClickListener(v -> {
+            String original = pairedToken[0];
+            probe.setEnabled(false);
+            result.setText("正在检查已配对的电脑…");
+            result.setVisibility(View.VISIBLE); repair.setVisibility(View.GONE);
+            new Thread(() -> {
+                DesktopLinkService.Diagnosis diagnosis = DesktopLinkService.diagnose(getApplicationContext());
+                runOnUiThread(() -> {
+                    if (controlDialog != dialog) return;
+                    probe.setEnabled(desktop.isChecked());
+                    if (!original.equals(pairedToken[0])) { result.setVisibility(View.GONE); return; }
+                    result.setText(diagnosis.detail);
+                    repair.setVisibility(View.VISIBLE);
+                    switch (diagnosis.repair) {
+                        case PAIR:
+                            repair.setText("输入新配对码"); repair.setOnClickListener(view -> pairingForm.focusCode()); break;
+                        case ADDRESS:
+                            repair.setText("核对电脑地址"); repair.setOnClickListener(view -> {
+                                computerAddress.requestFocus(); computerAddress.selectAll();
+                            }); break;
+                        case RETRY:
+                            repair.setText("重新连接已配对电脑"); repair.setOnClickListener(view -> {
+                                DesktopLinkService.reconnect(); DesktopLinkService.start(this);
+                                result.setText("正在重连，请稍后再诊断。"); repair.setVisibility(View.GONE);
+                            }); break;
+                        case PERMISSION:
+                            repair.setText("查看唤醒权限"); repair.setOnClickListener(view -> backgroundWakePermission.performClick()); break;
+                        default: repair.setVisibility(View.GONE);
+                    }
+                });
+            }, "panel-diagnosis").start();
+        });
+        form.addView(probe, matchWrap()); form.addView(result, matchWrap()); form.addView(repair, matchWrap());
         backgroundWakePermission = smallButton("");
         updateBackgroundWakePermission();
         backgroundWakePermission.setOnClickListener(v -> {
@@ -802,12 +983,24 @@ public final class MainActivity extends Activity {
         holidayStatus.setPadding(0, dp(5), 0, 0);
         holidayCard.addView(holidayTitle, matchWrap());
         holidayCard.addView(holidayStatus, matchWrap());
+        Button retryCalendar = smallButton("立即同步节假日");
+        retryCalendar.setOnClickListener(v -> {
+            retryCalendar.setEnabled(false);
+            HolidaySync.syncAsync(this, true, changed -> {
+                retryCalendar.setEnabled(true); holidayStatus.setText(HolidaySync.status(this));
+            });
+            holidayStatus.setText(HolidaySync.status(this));
+        });
+        holidayCard.addView(retryCalendar, matchWrap());
         form.addView(holidayCard, cardParams());
         int legacyEnd = form.getChildCount();
         Runnable updateModeControls = () -> {
             boolean legacy = !desktop.isChecked();
             for (int i = legacyStart; i < legacyEnd; i++) form.getChildAt(i).setVisibility(legacy ? View.VISIBLE : View.GONE);
             pairingForm.setEnabled(!legacy);
+            probe.setEnabled(!legacy); repair.setEnabled(!legacy);
+            appearanceTitle.setVisibility(legacy ? View.GONE : View.VISIBLE);
+            appearanceCard.setVisibility(appearanceTitle.getVisibility());
             immediateLock.setEnabled(!legacy); keepalive.setEnabled(!legacy);
             themePicker.setEnabled(!legacy); previewTheme.setEnabled(!legacy);
         };
@@ -862,10 +1055,15 @@ public final class MainActivity extends Activity {
                 if (!endpoint.equals(pairedAddress[0]) || !pairedToken[0].matches("[a-fA-F0-9]{64}")) { pairStatus.setText("请先配对此电脑。"); return; }
             }
             String normalized = normalizeUrl(url);
+            boolean wasDesktop = DesktopLinkService.enabled(this);
+            boolean changedHome = !normalized.equals(p.getString(ScheduleManager.KEY_HOME_URL, ""));
+            boolean changedTheme = !activeTheme.equals(themeAtOpen[0]);
             boolean changedPc = !pairedAddress[0].equals(p.getString(DesktopLinkService.KEY_URL, ""))
                     || !pairedToken[0].equals(p.getString(DesktopLinkService.KEY_TOKEN, ""));
-            activeTheme = DesktopLinkService.saveTheme(p, activeTheme, themeAtOpen);
-            p.edit().putBoolean(KEY_CONFIGURED, true).remove(FIRST_SETUP)
+            activeTheme = DesktopLinkService.saveTheme(p, activeTheme, themeAtOpen[0]);
+            SharedPreferences.Editor changes = p.edit();
+            gallery.save(changes, activeTheme);
+            changes.putBoolean(KEY_CONFIGURED, true).remove(FIRST_SETUP)
                     .putBoolean(DesktopLinkService.KEY_ENABLED, desktop.isChecked())
                     .putString(DesktopLinkService.KEY_URL, pairedAddress[0]).putString(DesktopLinkService.KEY_TOKEN, pairedToken[0])
                     .putBoolean(ScreenOffAdmin.KEY_IMMEDIATE, immediateLock.isChecked())
@@ -875,39 +1073,53 @@ public final class MainActivity extends Activity {
                     .putInt(ScheduleManager.KEY_WORK_START, workStart[0]).putInt(ScheduleManager.KEY_WORK_END, workEnd[0])
                     .putInt(ScheduleManager.KEY_REST_START, restStart[0]).putInt(ScheduleManager.KEY_REST_END, restEnd[0])
                     .putLong(ScheduleManager.KEY_OVERRIDE_UNTIL, 0L).apply();
-            ThemePacks.load(this, pairedAddress[0], pairedToken[0]);
             if (changedPc) {
+                ThemePacks.load(this, pairedAddress[0], pairedToken[0]);
                 String newTheme = PanelTheme.normalize(activeTheme);
                 p.edit().putString(PanelTheme.KEY, newTheme).remove(PanelTheme.PENDING).apply();
                 activeTheme = newTheme;
             } else {
                 activeTheme = PanelTheme.normalize(activeTheme);
             }
-            desktopPageReady = false;
             if (desktop.isChecked()) {
-                panel.loadUrl(PanelTheme.url(activeTheme));
-                DesktopLinkService.reconnect();
+                if (!wasDesktop || changedPc || !desktopPageReady) {
+                    desktopPageReady = false;
+                    panel.loadUrl(PanelTheme.url(activeTheme));
+                }
+                if (!wasDesktop || changedPc) DesktopLinkService.reconnect();
+                else if (changedTheme) DesktopLinkService.requestThemeSync();
                 DesktopLinkService.start(this);
-            } else {
+            } else if (wasDesktop || changedHome || PanelTheme.isLocalUrl(panel.getUrl())) {
+                desktopPageReady = false;
+                panelPaused = null;
                 stopService(new Intent(this, DesktopLinkService.class));
                 panel.resumeTimers();
                 panel.loadUrl(normalized);
             }
+            if (!desktop.isChecked()) HolidaySync.syncAsync(this,false,null);
             ScheduleManager.scheduleNext(this);
+            updateBackgroundWakePermission();
             applyScreenMode();
             dialog.dismiss();
         });
 
         dialog.setContentView(shell);
         dialog.setOnDismissListener(ignored -> {
+            if (waitingForm == settingsPairing) waitingForm = null;
+            backgroundWakePermission = null;
             linkDiagnostics = null; settingsPairing = null;
             holidaySyncStatus = null;
             controlDialog = null;
+            gallery = null; previewingThemeOnly = false;
+            hidePreviewActions(); applyPreview.setOnClickListener(null);
+            landscapeLayout = prefs.getString(ThemeGallery.LAYOUT, "full");
             themePreview = false;
             handler.removeCallbacks(restoreSettingsAfterPreview);
             applyPanelTheme(prefs.getString(PanelTheme.KEY, "classic"));
             applyScreenMode();
             enterImmersiveMode();
+            if (prefs.getBoolean(FIRST_SETUP, false) && !Intent.ACTION_APPLICATION_PREFERENCES.equals(getIntent().getAction()))
+                handler.post(this::chooseFirstMode);
         });
         dialog.show();
         panelVisible = false;
@@ -971,6 +1183,8 @@ public final class MainActivity extends Activity {
         if (sleepOverlay == null) return;
         boolean off = !prefs.getBoolean(FIRST_SETUP, false) && !themePreview && ScheduleManager.isOff(this, System.currentTimeMillis());
         boolean desktop = DesktopLinkService.enabled(this);
+        if (panelResumed && !off && controlDialog == null && touchExploration()
+                && settingsButton.getVisibility() != View.VISIBLE) showSettingsButton();
         panelVisible = desktop && desktopPageReady && panelResumed && !off
                 && (controlDialog == null || !controlDialog.isShowing()) && (setupDialog == null || !setupDialog.isShowing());
         if (off) {
@@ -982,15 +1196,20 @@ public final class MainActivity extends Activity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             sleepOverlay.setVisibility(View.GONE);
         }
-        if (desktop) {
+        if (desktop || desktopPageReady) {
             batteryIndicator.setVisibility(View.GONE);
-            if (off) { panel.evaluateJavascript("window.PanelDeck && PanelDeck.pause(true)", null); panel.pauseTimers(); }
-            else { panel.resumeTimers(); panel.evaluateJavascript("window.PanelDeck && PanelDeck.pause(false)", null); }
-        } else batteryIndicator.setVisibility(View.VISIBLE);
+            boolean pause = off || !panelResumed;
+            if (desktopPageReady && (panelPaused == null || panelPaused != pause)) {
+                panelPaused = pause;
+                if (!pause) panel.resumeTimers();
+                panel.evaluateJavascript("window.PanelDeck && PanelDeck.pause(" + pause + ")", null);
+                if (pause) panel.pauseTimers();
+            }
+        } else batteryIndicator.setVisibility(prefs.getBoolean(FIRST_SETUP, false) ? View.GONE : View.VISIBLE);
     }
 
     private void updateDesktopPanel() {
-        if (panel == null || !DesktopLinkService.enabled(this) || !PanelTheme.isLocalUrl(panel.getUrl()) || !desktopPageReady) return;
+        if (!panelResumed || panel == null || !DesktopLinkService.enabled(this) || !desktopPageReady || !PanelTheme.isLocalUrl(panel.getUrl())) return;
         if (!themePreview && "off".equals(DesktopLinkService.screenMode())) return;
         if (controlDialog == null && !themePreview) {
             String savedTheme = PanelTheme.normalize(prefs.getString(PanelTheme.KEY, "classic"));
@@ -998,19 +1217,33 @@ public final class MainActivity extends Activity {
         }
         applyPanelTheme(activeTheme);
         String json = DesktopLinkService.json();
-        if (json == null) panel.evaluateJavascript("window.PanelDeck && PanelDeck.offline()", null);
-        else panel.evaluateJavascript("window.PanelDeck && PanelDeck.update(" + json + ")", null);
-        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (battery != null) {
-            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / Math.max(1, battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
-            boolean charging = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
-            panel.evaluateJavascript("window.PanelDeck && PanelDeck.battery(" + level + "," + charging + ")", null);
+        // Each newly accepted SSE event owns its own String, even if values are identical.
+        if (!dispatchedState || json != dispatchedJson) {
+            dispatchedState = true; dispatchedJson = json;
+            panel.evaluateJavascript(json == null ? "window.PanelDeck && PanelDeck.offline()"
+                    : "window.PanelDeck && PanelDeck.update(" + json + ")", null);
         }
+        dispatchBattery();
+    }
+
+    private void dispatchBattery() {
+        if (!panelResumed || !desktopPageReady || Boolean.TRUE.equals(panelPaused) || batteryScript == null
+                || batteryScript.equals(dispatchedBattery) || !PanelTheme.isLocalUrl(panel.getUrl())) return;
+        dispatchedBattery = batteryScript;
+        panel.evaluateJavascript(batteryScript, null);
+    }
+
+    private void renderLayout() {
+        String layout = previewingThemeOnly ? "full" : landscapeLayout;
+        if (panel == null || !desktopPageReady || !PanelTheme.isLocalUrl(panel.getUrl()) || layout.equals(renderedLayout)) return;
+        panel.evaluateJavascript("window.PanelDeck && PanelDeck.setLayout(" + org.json.JSONObject.quote(layout) + ")", null);
+        renderedLayout = layout;
     }
 
     private void applyPanelTheme(String theme) {
         activeTheme = PanelTheme.normalize(theme);
         if (panel == null || !desktopPageReady || !PanelTheme.isLocalUrl(panel.getUrl())) return;
+        renderLayout();
         Object revision = ThemePacks.revision();
         if (revision == appliedPackRevision && activeTheme.equals(appliedPanelTheme)) return;
         boolean catalogChanged = revision != appliedPackRevision;
@@ -1035,12 +1268,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void reserveWarningSpace() {
+        int space = wakePermissionWarning.getVisibility() == View.VISIBLE ? wakePermissionWarning.getHeight() + dp(16) : 0;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams)panel.getLayoutParams();
+        if (params.bottomMargin == space) return;
+        params.bottomMargin = space;
+        panel.setLayoutParams(params);
+    }
+
     private void updateBackgroundWakePermission() {
         if (wakePermissionWarning != null) {
             boolean missing = WakePermissionMonitor.missing(this);
             boolean notifications = WakePermissionMonitor.notificationsEnabled(this);
             wakePermissionWarning.setText(missing ? "自动亮屏权限已关闭 · 点击恢复" : "权限提醒通知已关闭 · 点击开启");
             wakePermissionWarning.setVisibility(DesktopLinkService.enabled(this) && (missing || !notifications) ? View.VISIBLE : View.GONE);
+            reserveWarningSpace();
         }
         WakePermissionMonitor.check(this);
         if (backgroundWakePermission != null) backgroundWakePermission.setText(

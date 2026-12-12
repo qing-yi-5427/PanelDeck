@@ -2,7 +2,7 @@ param([switch]$IncludeDriver, [switch]$FrameworkDependent, [string]$OutputDirect
 $ErrorActionPreference = "Stop"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $projectVersion = ([xml](Get-Content (Join-Path $PSScriptRoot 'PanelDeck.Desktop/PanelDeck.Desktop.csproj') -Raw)).Project.PropertyGroup.Version
-$output = if ($OutputDirectory) { [IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $root $(if ($FrameworkDependent) { 'artifacts/PanelDeck-Desktop-Lite' } else { "artifacts/PanelDeck-Desktop-$projectVersion" }) }
+$output = if ($OutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory) } else { Join-Path $root $(if ($FrameworkDependent) { 'artifacts/PanelDeck-Desktop-Lite' } else { "artifacts/PanelDeck-Desktop-$projectVersion" }) }
 $existingAssembly = Join-Path $output 'PanelDeck.dll'
 if (Test-Path -LiteralPath $existingAssembly) {
     try { $publishGuard = [IO.File]::Open($existingAssembly, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $publishGuard.Dispose() }

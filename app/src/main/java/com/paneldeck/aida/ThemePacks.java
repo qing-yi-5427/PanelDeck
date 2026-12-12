@@ -71,28 +71,62 @@ final class ThemePacks {
     PanelTheme.setPacks(ids, names, descriptions);
   }
 
-  static JSONArray validateAvailable(File root, JSONArray packs) throws Exception {
+  private static String stringField(JSONObject object, String key) throws Exception {
+    // Android's getString also converts JSON null, numbers and nested objects to text.
+    Object value = object.get(key);
+    if (!(value instanceof String)) throw new IOException("Invalid pack field");
+    return (String) value;
+  }
+
+  /** Validate the whole wire catalog before touching any files, including entries we skip. */
+  private static JSONArray validateCatalog(JSONArray packs) throws Exception {
     JSONArray ok = new JSONArray();
     if (packs.length() > 64) throw new IOException("Too many packs");
     HashSet<String> seen = new HashSet<>();
     for (int i = 0; i < packs.length(); i++) {
       JSONObject p = packs.getJSONObject(i);
-      String id = p.getString("id"), ver = p.getString("version");
-      if (!id.matches(ID) || !ver.matches(VERSION) || PanelTheme.isBuiltin(id) || !seen.add(id))
+      String id = stringField(p, "id"), ver = stringField(p, "version");
+      if (!id.matches(ID) || !ver.matches(VERSION) || !seen.add(id))
         throw new IOException("Invalid pack");
-      String name = p.getString("name"), desc = p.optString("description", "");
-      if (name.length() == 0 || name.length() > 100 || desc.length() > 500)
+      String name = stringField(p, "name");
+      String desc = p.has("description") ? stringField(p, "description") : "";
+      if (name.trim().isEmpty() || name.length() > 100 || desc.length() > 500
+          || (p.has("landscape") && !(p.get("landscape") instanceof Boolean)))
         throw new IOException("Invalid description");
       JSONArray assets = p.getJSONArray("assets");
       if (assets.length() > 24) throw new IOException("Too many assets");
+      JSONObject digests = p.has("digests") ? p.getJSONObject("digests") : null;
+      if (digests != null && (digests.length() != assets.length() + 1
+          || !stringField(digests, "theme.css").matches(VERSION)))
+        throw new IOException("Invalid file digest");
       HashSet<String> files = new HashSet<>();
-      boolean exists = new File(new File(new File(root, id), ver), "theme.css").isFile();
       for (int j = 0; j < assets.length(); j++) {
         String f = assets.getString(j);
         if (!f.matches(ASSET) || !files.add(f.toLowerCase(Locale.ROOT)))
           throw new IOException("Invalid asset");
-        exists &= new File(new File(new File(root, id), ver), f).isFile();
+        if (digests != null && !stringField(digests, f).matches(VERSION))
+          throw new IOException("Invalid file digest");
       }
+      // A pre-2.12 PC or cache may contain custom packs with the three new IDs.
+      // Only those validated entries are superseded by the new built-ins.
+      if (PanelTheme.isBuiltin(id)) {
+        if (id.equals("cobalt") || id.equals("petal") || id.equals("opal")) continue;
+        throw new IOException("Reserved pack ID");
+      }
+      ok.put(p);
+    }
+    return ok;
+  }
+
+  static JSONArray validateAvailable(File root, JSONArray packs) throws Exception {
+    JSONArray valid = validateCatalog(packs), ok = new JSONArray();
+    for (int i = 0; i < valid.length(); i++) {
+      JSONObject p = valid.getJSONObject(i);
+      File dir = new File(new File(root, p.getString("id")), p.getString("version"));
+      boolean exists = new File(dir, "theme.css").isFile();
+      JSONArray assets = p.getJSONArray("assets");
+      for (int j = 0; exists && j < assets.length(); j++)
+        exists = new File(dir, assets.getString(j)).isFile();
       if (exists) ok.put(p);
     }
     return ok;
@@ -133,28 +167,87 @@ final class ThemePacks {
     }
   }
 
+  private static String validatedPc, catalogTag;
+  private static long nextInspection;
+
+  private static String digest(byte[] bytes) throws Exception {
+    return hex(MessageDigest.getInstance("SHA-256").digest(bytes));
+  }
+  private static String digest(File file) throws Exception {
+    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+    try (InputStream in = new FileInputStream(file)) {
+      byte[] buffer = new byte[16384];
+      int n;
+      while ((n = in.read(buffer)) != -1) digest.update(buffer,0,n);
+    }
+    return hex(digest.digest());
+  }
+  private static String hex(byte[] hash) {
+    StringBuilder hex = new StringBuilder(64);
+    for (byte b : hash) {
+      hex.append(Character.forDigit((b & 255) >>> 4, 16)).append(Character.forDigit(b & 15, 16));
+    }
+    return hex.toString();
+  }
+
+  static synchronized boolean syncIfNeeded(Context c, String base, String token) throws Exception {
+    return sync(c, base, token, true);
+  }
+
   static synchronized boolean sync(Context c, String base, String token) throws Exception {
+    return sync(c, base, token, false);
+  }
+
+  private static boolean sync(Context c, String base, String token, boolean conditional) throws Exception {
     String expected = identity(base, token);
     File root = new File(new File(c.getFilesDir(), "theme-packs"), expected);
     root.mkdirs();
     JSONArray proposed;
+    String tag;
+    HttpURLConnection catalog = (HttpURLConnection) new URL(base + "/api/themes").openConnection();
+    catalog.setConnectTimeout(3000);
+    catalog.setReadTimeout(5000);
+    catalog.setInstanceFollowRedirects(false);
+    catalog.setRequestProperty("Authorization", "Bearer " + token);
+    boolean reuse = conditional && expected.equals(validatedPc) && root.equals(snapshot.root)
+        && catalogTag != null && android.os.SystemClock.elapsedRealtime() < nextInspection;
+    if (reuse) catalog.setRequestProperty("If-None-Match", catalogTag);
     try {
-      proposed =
-          new JSONArray(
-              new String(fetch(base + "/api/themes", token, MAX_CATALOG), StandardCharsets.UTF_8));
-    } catch (FileNotFoundException oldPc) {
-      return false;
-    }
+      int code = catalog.getResponseCode();
+      if (code == 404 || (reuse && code == 304)) return false;
+      if (code != 200) throw new IOException("HTTP " + code);
+      tag = catalog.getHeaderField("ETag");
+      try (InputStream in = catalog.getInputStream()) {
+        proposed = new JSONArray(new String(read(in, MAX_CATALOG), StandardCharsets.UTF_8));
+      }
+    } finally { catalog.disconnect(); }
     // Preserve the last committed version if a later download fails.
     File manifest = new File(root, "manifest.json");
     JSONArray previous = manifest.isFile()
         ? new JSONArray(new String(readFile(manifest, MAX_CATALOG), StandardCharsets.UTF_8))
         : new JSONArray();
-    validateAvailable(root, proposed);
+    proposed = validateCatalog(proposed);
+    HashMap<String, JSONObject> cached = new HashMap<>();
+    Snapshot last = snapshot;
+    if (root.equals(last.root)) {
+      JSONArray ready = last.packs;
+      for (int i = 0; i < ready.length(); i++) {
+        JSONObject old = ready.getJSONObject(i);
+        cached.put(old.getString("id"), old);
+      }
+    }
+    boolean repaired = false;
     try {
       int total = 0;
+      String selectedId = ScheduleManager.prefs(c).getString(PanelTheme.KEY, "classic");
+      List<JSONObject> downloads = new ArrayList<>();
       for (int i = 0; i < proposed.length(); i++) {
-        JSONObject p = proposed.getJSONObject(i);
+        JSONObject pack = proposed.getJSONObject(i);
+        if (pack.getString("id").equals(selectedId)) downloads.add(0,pack);
+        else downloads.add(pack);
+      }
+      for (JSONObject p : downloads) {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
         String id = p.getString("id"), ver = p.getString("version");
         File dir = new File(new File(root, id), ver);
         dir.mkdirs();
@@ -163,20 +256,33 @@ final class ThemePacks {
         ArrayList<String> files = new ArrayList<>();
         files.add("theme.css");
         for (int j = 0; j < assets.length(); j++) files.add(assets.getString(j));
+        JSONObject digests = p.optJSONObject("digests"), old = cached.get(id);
         for (String f : files) {
+          int limit = f.equals("theme.css") ? MAX_CSS : MAX_ASSET;
+          String sha = digests == null ? null : digests.getString(f);
           File target = new File(dir, f);
-          if (target.isFile()) {
+          if (target.isFile() && target.length() <= limit &&
+              (sha == null || sha.equals(digest(target)))) {
             total += target.length();
             packTotal += target.length();
             if (packTotal > 32 * 1024 * 1024) throw new IOException("Pack too large");
             if (total > MAX_TOTAL) throw new IOException("Pack limit");
             continue;
           }
-          byte[] bytes =
-              fetch(
-                  base + "/theme-packs/" + id + "/" + f + "?v=" + ver,
-                  token,
-                  f.equals("theme.css") ? MAX_CSS : MAX_ASSET);
+          // A CSS-only edit should not require a second download of every image.
+          byte[] bytes = null;
+          if (old != null && sha != null && !ver.equals(old.getString("version"))) {
+            File prior = new File(new File(new File(root, id), old.getString("version")), f);
+            if (prior.isFile() && prior.length() <= limit) {
+              byte[] candidate = readFile(prior, limit);
+              if (sha.equals(digest(candidate))) bytes = candidate;
+            }
+          }
+          if (bytes == null) {
+            bytes = fetch(base + "/theme-packs/" + id + "/" + f + "?v=" + ver, token, limit);
+            if (sha != null && !sha.equals(digest(bytes))) throw new IOException("Invalid file content");
+          }
+          repaired = true;
           total += bytes.length;
           packTotal += bytes.length;
           if (packTotal > 32 * 1024 * 1024) throw new IOException("Pack too large");
@@ -206,7 +312,10 @@ final class ThemePacks {
         android.system.Os.rename(temp.getAbsolutePath(), manifest.getAbsolutePath());
       }
       previous = complete;
-      boolean changed =
+      validatedPc = expected;
+      catalogTag = tag != null && tag.matches("\"[a-fA-F0-9]{64}\"") ? tag : null;
+      nextInspection = android.os.SystemClock.elapsedRealtime() + 600000;
+      boolean changed = repaired ||
           !snapshot.packs.toString().equals(complete.toString()) || !root.equals(snapshot.root);
       if (!changed) return false;
       snapshot = new Snapshot(root, complete);
@@ -232,7 +341,8 @@ final class ThemePacks {
     File[] ids = root.listFiles();
     if (ids == null) return;
     for (File id : ids) {
-      if (!id.isDirectory() || !id.getName().matches(ID)) continue;
+      // Never delete a custom theme directory shadowed by an app upgrade.
+      if (!id.isDirectory() || !id.getName().matches(ID) || PanelTheme.isBuiltin(id.getName())) continue;
       File[] versions = id.listFiles();
       if (versions == null) continue;
       for (File version : versions) {

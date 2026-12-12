@@ -1,5 +1,5 @@
 (() => {
-  const names = {classic:'经典 · 仪表盘',material:'Material · 安卓',winui:'WinUI · 微软',flutter:'Flutter · 清新卡片',glass:'macOS · 玻璃质感',editorial:'纸页 · 数据周刊',ambient:'静夜 · 桌面时钟',telemetry:'遥测 · 性能座舱',studio:'拼贴 · 硬件工作室',genshin:'风起 · 元素罗盘',starrail:'光锥 · 银河时刻',zzz:'街区 · 荧光终端',teyvat:'圣遗物 · 千岩词条',express:'星穹铁道',interknot:'六分街 · 深夜频道'};
+  const names = {"classic":"曜石双擎 · 经典仪表","material":"花时 · Material","winui":"云绸 · WinUI","flutter":"Flutter · 跃迁","petal":"Flutter · 清新卡片","glass":"macOS · 熔光","opal":"macOS · 柔光玻璃","editorial":"铅印时刻 · 数据周刊","ambient":"暮光湖畔 · 静夜","telemetry":"红线疾驰 · 遥测","studio":"拼贴 · 硬件工作室","cobalt":"钴蓝回环 · 立体拼贴","genshin":"冰之女皇 · 原神","starrail":"三月七 · 崩坏：星穹铁道","zzz":"空洞深潜 · 绝区零","teyvat":"千岩牢固 · 原神","express":"卡芙卡 · 崩坏：星穹铁道","interknot":"六分街 · 绝区零"};
   const query = new URLSearchParams(location.search), frame = document.getElementById('panel-frame');
   const device = document.getElementById('device'), mode = document.getElementById('mode');
   const requested = query.get('theme');
@@ -30,6 +30,10 @@
     frame.src = '/#theme=' + requested;
     mode.textContent = name + ' · 仅预览，尚未保存';
   }
+  const layout = document.getElementById('layout');
+  const showLayout = () => frame.contentWindow?.PanelDeck?.setLayout(layout.value);
+  frame.addEventListener('load', showLayout);
+  layout.onchange = () => { landscape = true; fit(); showLayout(); };
   openDraft();
   document.getElementById('portrait').onclick = () => { landscape = false; fit(); };
   document.getElementById('landscape').onclick = () => { landscape = true; fit(); };

@@ -1,0 +1,133 @@
+// Shared markup and display logic. Callers provide all measurements and timestamps.
+(() => {
+  const themes = new Map();
+  const glyphs = {
+    cpu: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>',
+    gpu: '<path d="M2 3v18M2 6h18a2 2 0 0 1 2 2v8a1 1 0 0 1-1 1H2m4 0v2h9v-2"/><circle cx="8" cy="11.5" r="3"/><circle cx="16.5" cy="11.5" r="3"/>',
+    temp: '<path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M12 9v8m6-11h2m-2 4h1"/><circle cx="12" cy="17" r="1.3"/>',
+    fan: '<circle cx="12" cy="12" r="2.2"/>' + [0,90,180,270].map(a =>
+      `<path transform="rotate(${a} 12 12)" d="M11 10C9 7 10 2 14 2c3 0 5 2 5 4-4 .1-5 1-6 4Z"/>`).join(''),
+    bolt: '<path d="M14 2 4 14h7l-1 8 10-12h-7Z"/>',
+    clock: '<circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/>',
+    ram: '<rect x="2" y="6" width="20" height="11" rx="2"/><path d="M6 10v3m4-3v3m4-3v3m4-3v3M5 17v2m4-2v2m6-2v2m4-2v2"/>',
+    up: '<path d="M12 20V4m-7 7 7-7 7 7"/>',
+    down: '<path d="M12 4v16m-7-7 7 7 7-7"/>',
+    wifi: '<path d="M2 8Q12 0 22 8M5.5 12q6.5-5 13 0m-10 4q3.5-3 7 0"/><circle cx="12" cy="19.5" r=".8" fill="currentColor"/>',
+    battery: '<rect x="1" y="7" width="19" height="10" rx="2.5"/><path d="M23 11v2"/><path fill="currentColor" d="M4 10h11v4H4z"/>',
+    gauge: '<path d="M3 18a10 10 0 1 1 18 0H3Z M12 14l5-6"/><circle cx="12" cy="14" r="1.5"/>',
+    activity: '<path d="M1 12h5l3-9 5 18 3-9h6"/>'
+  };
+  const icon = (name, size=18) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
+  const v = k => `<span data-k="${k}"></span>`;
+  const bar = k => `<span class="meter" style="--level:calc(var(--${k}) * 1%)"><i></i></span>`;
+  let uid = 0;
+  function line(k, kind='area') {
+    const id = 'history-' + uid++;
+    const area = kind === 'area' ? `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path class="wash" fill="url(#${id})"/>` : '';
+    const stroke = kind === 'bars' ? 'fill="currentColor"' : 'stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+    return `<svg class="spark" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true" data-line="${k}" data-kind="${kind}">${area}<path class="trace" ${stroke}/></svg>`;
+  }
+
+  // A gap means the sensor did not report a value. Never connect it to an older sample.
+  function drawChart(svg,history) {
+    const key=svg.dataset.line, kind=svg.dataset.kind;
+    const values=[];
+    for(let i=history.length-1;i>=0&&values.length<49;i--){
+      const n=history[i][key];
+      if(!Number.isFinite(n))break;
+      values.unshift(n);
+    }
+    svg.style.visibility=values.length<2?'hidden':'';
+    const trace=svg.querySelector('.trace'),wash=svg.querySelector('.wash');
+    if(values.length<2) {
+      trace.removeAttribute('d');wash?.removeAttribute('d');return;
+    }
+    const lo=Math.min(...values), range=Math.max(...values)-lo;
+    const y=i=>range===0?31:Math.round(53-47*(values[i]-lo)/range);
+    const left=(49-values.length)*5;
+    if(kind==='bars'){
+      trace.setAttribute('d',values.slice(1).map((_,i)=>`M${left+5*i+.8} 60V${y(i+1)}h3.4V60Z`).join(''));
+    } else {
+      let path='M'+left+' '+y(0);
+      for(let i=1;i<values.length;i++) {
+        const x=left+i*5;
+        path+=` C${x-2} ${y(i-1)},${x-3} ${y(i)},${x} ${y(i)}`;
+      }
+      trace.setAttribute('d',path);
+      if(wash)wash.setAttribute('d',path+' V60H'+left+'Z');
+    }
+  }
+  const pad=n=>String(n).padStart(2,'0');
+  function dateParts(d){
+    return {time:pad(d.getHours())+':'+pad(d.getMinutes()),sec:pad(d.getSeconds()),
+      day:pad(d.getMonth()+1)+'.'+pad(d.getDate()),weekday:'周'+'日一二三四五六'[d.getDay()],
+      date:(d.getMonth()+1)+'月'+d.getDate()+'日'};
+  }
+  function shortModel(value) {
+    return value.replace(/®|™|\((?:R|TM)\)/gi,'').replace(/\s+/g,' ').trim()
+      .replace(/^(?:\d+(?:st|nd|rd|th) Gen )?Intel (?:Core )?/i,'').replace(/^(?:AMD |NVIDIA |Apple )/i,'')
+      .replace(/^(?:GeForce |Radeon )/i,'').replace(/(?: \d+-Core)? (?:Processor|CPU|Graphics)(?: @ .*| with .*|$)/i,'')
+      .replace(/^Ryzen \d /i,'Ryzen ').replace(/^(?:Ryzen )?Threadripper /i,'TR ')
+      .replace(/ Founders Edition$/i,'').replace(/ -(?=\d)/g,'-');
+  }
+  function create(screen,root) {
+    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='';
+    const put=(n,s)=>{if(n.textContent!==s)n.textContent=s};
+    function clock(date){
+      const parts=dateParts(date);
+      for(const n of clocks)put(n,parts[n.dataset.k]);
+      if(root.style.getPropertyValue('--sec')!==String(date.getSeconds()))root.style.setProperty('--sec',date.getSeconds());
+    }
+    function layout(id,w,h,x=0,y=0) {
+      if(!themes.has(id))return false;
+      const horizontal=w>h;
+      const size=[w,h,x,y].join(',');
+      if(size!==dimensions) {
+        dimensions=size;
+        const zoom=Math.max(.001,Math.min(Math.max(w,h)/690,Math.min(w,h)/390));
+        screen.style.width=w/zoom+'px';screen.style.height=h/zoom+'px';
+        screen.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;
+      }
+      if(wide===horizontal && name===id)return false;
+      wide=horizontal;name=id;
+      root.className=name+(wide?' wide':' tall');root.dataset.theme=name;
+      root.innerHTML=themes.get(name)({wide,v,line,icon,bar});
+      const all=Array.from(root.querySelectorAll('[data-k]'));
+      const parts=dateParts(new Date());
+      clocks=all.filter(n=>n.dataset.k in parts);
+      for(const n of clocks)n.dataset.available='true';
+      nodes=all.filter(n=>!(n.dataset.k in parts));
+      charts=Array.from(root.querySelectorAll('[data-line]'));
+      revision=undefined;
+      return true;
+    }
+    function update({display,levels,history=[],sources={},version=history,offline=false,paused=false,charging=false}){
+      screen.classList.toggle('offline',offline);
+      screen.classList.toggle('paused',paused);
+      screen.classList.toggle('charging',charging);
+      root.dataset.live=String(!offline);
+      for(const [k,value] of Object.entries(levels)){
+        const css=String(Number.isFinite(value)?(/Load$/.test(k)?Math.max(0,Math.min(100,value)):value):0);
+        if(root.style.getPropertyValue('--'+k)!==css)root.style.setProperty('--'+k,css);
+      }
+      for(const n of nodes) {
+        const k=n.dataset.k;
+        const raw=String(display[k]??(k==='lowUnit'?'FPS':'—'));
+        const model=k==='cpu'||k==='gpu';
+        const value=model?shortModel(raw):raw;
+        put(n,value);
+        const hint=sources[k]||(model?raw:'');
+        if(n.title!==hint)n.title=hint;
+        const available=String(raw!=='—');
+        if(n.dataset.available!==available)n.dataset.available=available;
+        if(!model&&n.dataset.digits!==String(value.length))n.dataset.digits=value.length;
+      }
+      if(revision!==version){
+        for(const svg of charts)drawChart(svg,history);
+        revision=version;
+      }
+    }
+    return {layout,clock,update};
+  }
+  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create};
+})();

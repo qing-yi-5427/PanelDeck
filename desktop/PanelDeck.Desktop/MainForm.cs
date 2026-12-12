@@ -15,7 +15,8 @@ public sealed class MainForm : BorderlessForm
     private readonly Label connection = UiTheme.Label("等待手机连接", 11, bold: true), device = UiTheme.Label("同一局域网 · 自动连接", 9, UiTheme.Muted),
         state = UiTheme.Label("电脑醒着，手机就亮着", 10, UiTheme.Muted), warning = UiTheme.Label("", 9, UiTheme.Muted),
         collectorState = UiTheme.Label("基础读取", 9, UiTheme.Muted);
-    private readonly UiButton authorize, automatic, off;
+    private readonly UiButton authorize, automatic, off, sessionsButton;
+    private GameSessionForm? sessionWindow;
     private readonly MetricCard cpu = new("CPU · 处理器", UiTheme.Blue), gpu = new("GPU · 显卡", UiTheme.Purple);
     private readonly Dictionary<string, Label> values = new();
     private readonly ToolTip hints = new();
@@ -30,7 +31,7 @@ public sealed class MainForm : BorderlessForm
         SuspendLayout(); this.controller = controller; this.preview = preview; this.visiblePreview = visiblePreview; hidden = background;
         VisibleChanged += (_, _) => UpdateVisibility();
         Resize += (_, _) => UpdateVisibility();
-        Icon = AppIcon.Value; Text = "曜屏"; ClientSize = new(1080, 760); MinimumSize = new(940, 740);
+        Icon = AppIcon.Value; Text = "曜屏"; ClientSize = new(1080, 760); MinimumSize = new(900, 540);
         StartPosition = FormStartPosition.CenterScreen; BackColor = UiTheme.Background; ForeColor = UiTheme.Ink;
         Font = UiTheme.Font(10); AutoScaleMode = AutoScaleMode.None;
         var root = overviewPage;
@@ -44,14 +45,15 @@ public sealed class MainForm : BorderlessForm
         var sub = UiTheme.Label("你的桌面，随时可见", 9, UiTheme.Muted); sub.Location = new(23, 88); sidebar.Controls.Add(sub);
         var previewButton = UiTheme.Button("打开手机面板 ↗", () => Process.Start(new ProcessStartInfo(controller.PreviewUrl()) { UseShellExecute = true }));
         previewButton.SetBounds(18, 150, 172, 42); sidebar.Controls.Add(previewButton);
-        var sessionsButton = UiTheme.Button("游戏会话回看", () => { using var view = new GameSessionForm(controller.Sessions); view.ShowDialog(this); });
+        sessionsButton = UiTheme.Button("游戏会话回看", OpenSession);
         sessionsButton.SetBounds(18, 202, 172, 42); sidebar.Controls.Add(sessionsButton);
         var sidebarFoot = UiTheme.Label("局域网连接\n关闭窗口后继续在托盘运行", 9, UiTheme.Muted); sidebarFoot.AutoSize = false; sidebarFoot.Size = new(175, 55);
         sidebarFoot.Location = new(22, ClientSize.Height - 80); sidebar.Controls.Add(sidebarFoot); sidebar.Layout += (_, _) => sidebarFoot.Location = new(sidebar.Padding.Left, sidebar.Height - sidebarFoot.Height - sidebar.Padding.Bottom);
         root.Controls.Add(sidebar, 0, 0);
-        var main = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(28, 24, 28, 18), ColumnCount = 1, RowCount = 7, Margin = new(0) };
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new(0) };
+        var main = new TableLayoutPanel { Dock = DockStyle.Top, Height = 740, Padding = new(28, 24, 28, 18), ColumnCount = 1, RowCount = 7, Margin = new(0) };
         foreach (var height in new[] { 64, 86, 240, 124, 68, 48 }) main.RowStyles.Add(new(SizeType.Absolute, height));
-        main.RowStyles.Add(new(SizeType.Percent, 100)); root.Controls.Add(main, 1, 0);
+        main.RowStyles.Add(new(SizeType.Percent, 100)); scroll.Controls.Add(main); root.Controls.Add(scroll, 1, 0);
         var heading = new Panel { Dock = DockStyle.Fill, Margin = new(0) };
         heading.Controls.Add(UiTheme.Label("桌面概览", 24, bold: true)); var intro = UiTheme.Label("电脑状态与手机屏幕，在这里一目了然。", 9, UiTheme.Muted); intro.Location = new(2, 43); heading.Controls.Add(intro); main.Controls.Add(heading);
         var connectionCard = new UiCard { Dock = DockStyle.Fill, Margin = new(0, 0, 0, 14) };
@@ -94,6 +96,26 @@ public sealed class MainForm : BorderlessForm
         UiTheme.ApplyBackground(this);
         // Changing AutoScaleMode clears its baseline; assign the 96-DPI design size afterwards.
         AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96); ResumeLayout(true);
+    }
+    protected override void OnLoad(EventArgs e) {
+        base.OnLoad(e);
+        if (preview) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        if (Height > area.Height || Width > area.Width) {
+            Size = new(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            Location = new(area.Left + Math.Max(0, (area.Width - Width) / 2), area.Top + Math.Max(0, (area.Height - Height) / 2));
+        }
+    }
+    private void OpenSession() {
+        if (sessionWindow == null || sessionWindow.IsDisposed) {
+            sessionWindow = new GameSessionForm(controller.Sessions, controller.StartRecording, () => {
+                var fps = controller.Current.Metrics.GetValueOrDefault("gameFps");
+                return fps?.Value == null ? fps?.Source ?? "等待读数" : null;
+            });
+            sessionWindow.Show(this);
+        }
+        if (sessionWindow.WindowState == FormWindowState.Minimized) sessionWindow.WindowState = FormWindowState.Normal;
+        sessionWindow.Activate();
     }
     private void PreparePairingTab(object? sender, EventArgs e) {
         Application.Idle -= PreparePairingTab;
@@ -175,16 +197,18 @@ public sealed class MainForm : BorderlessForm
     private void RefreshState() {
         if (IsDisposed || Disposing) return;
         if ((!Visible || WindowState == FormWindowState.Minimized) && !preview && IsHandleCreated) return;
+        sessionsButton.Text = controller.Sessions.Recording ? "●  正在记录 · 查看" : "游戏会话回看";
         authorize.Enabled = !controller.SessionAuthorized && !controller.AuthorizationPending;
         authorize.Text = controller.AuthorizationPending ? "正在启动完整采集…" : controller.AutomaticallyAuthorized ? "完整采集已自动开启" : controller.SessionAuthorized ? "本次运行已授权" : "授权完整读取（UAC）";
         ApplySnapshot(controller.Current, controller.PhoneOnline, controller.PhoneBattery, controller.PhoneCharging);
         collectorState.Text = displayedStale ? "硬件读数已过期 · 等待新采样" : controller.CollectorStatus;
-        warning.Text = controller.Error ?? (Environment.TickCount64 < authorizationNoticeUntil ? authorizationNotice : null) ?? controller.AutomaticCollectorNotice ?? controller.Settings.LoadNotice ?? controller.Current.Warning ?? "关闭窗口后，曜屏会在托盘继续运行。";
+        warning.Text = controller.Error ?? controller.Current.Warning ?? (Environment.TickCount64 < authorizationNoticeUntil ? authorizationNotice : null) ?? controller.AutomaticCollectorNotice ?? controller.Settings.LoadNotice ?? "关闭窗口后，曜屏会在托盘继续运行。";
         hints.SetToolTip(warning, warning.Text);
     }
     internal void ApplySnapshot(Snapshot s, bool online, int battery, bool charging, long? now = null) {
         int interval = s.Screen.Mode == "off" ? controller.Settings.SleepSampleSeconds : controller.Settings.SampleSeconds;
-        bool stale = s.Timestamp > 0 && (now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) - s.Timestamp > Math.Max(20000, (2 * interval + 2) * 1000);
+        int limit = s.SampleIntervalMs > 0 ? s.StaleAfterMs : Snapshot.ExpiryMs(interval * 1000);
+        bool stale = s.Timestamp > 0 && (now ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) - s.Timestamp > limit;
         if (ReferenceEquals(displayed, s) && displayedOnline == online && displayedBattery == battery && displayedCharging == charging && displayedStale == stale) return;
         displayedStale = stale;
         displayed = s; displayedOnline = online; displayedBattery = battery; displayedCharging = charging;

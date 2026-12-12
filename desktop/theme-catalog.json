@@ -1,0 +1,128 @@
+[
+  {
+    "id": "classic",
+    "name": "曜石双擎 · 经典仪表",
+    "description": "黑金刻度与双圆仪表，CPU 和 GPU 对称呈现。",
+    "desktop": "黑金双表盘，处理器和显卡一眼对照。",
+    "dashboard": true
+  },
+  {
+    "id": "material",
+    "name": "花时 · Material",
+    "description": "珊瑚色花盘显示帧率，柔和彩色卡片区分两组硬件。",
+    "desktop": "花瓣帧率与彩色资源卡。",
+    "dashboard": true
+  },
+  {
+    "id": "winui",
+    "name": "云绸 · WinUI",
+    "description": "蓝色飘带下方展示帧率曲线和两列硬件读数。",
+    "desktop": "蓝色飘带，帧率曲线与双栏读数。",
+    "dashboard": true
+  },
+  {
+    "id": "flutter",
+    "name": "Flutter · 跃迁",
+    "description": "折纸飞鸟和大号斜体帧率，搭配青色与粉色负载图。",
+    "desktop": "折纸飞鸟与青粉负载图。",
+    "dashboard": true
+  },
+  {
+    "id": "petal",
+    "name": "Flutter · 清新卡片",
+    "description": "浅色卡片配蓝绿和粉紫色块，分别呈现帧率、负载与温度。",
+    "desktop": "浅色卡片、明快配色与分区读数。",
+    "dashboard": true
+  },
+  {
+    "id": "glass",
+    "name": "macOS · 熔光",
+    "description": "暖紫光带与半透明仪表，弧形刻度显示负载。",
+    "desktop": "暖紫流光和半透明弧形仪表。",
+    "dashboard": true
+  },
+  {
+    "id": "opal",
+    "name": "macOS · 柔光玻璃",
+    "description": "柔和的蓝粉折光穿过透明玻璃，搭配大时钟、双负载环和帧率曲线。",
+    "desktop": "蓝粉折光、浅色玻璃与双负载环。",
+    "dashboard": true
+  },
+  {
+    "id": "editorial",
+    "name": "铅印时刻 · 数据周刊",
+    "description": "暖白纸面、朱红印纹和报刊排版，突出帧率与温度。",
+    "desktop": "红黑排印和暖白纸面。",
+    "dashboard": false
+  },
+  {
+    "id": "ambient",
+    "name": "暮光湖畔 · 静夜",
+    "description": "日落湖面衬托大时钟，下方展示帧率、温度和负载曲线。",
+    "desktop": "湖畔日落、大时钟和负载曲线。",
+    "dashboard": false
+  },
+  {
+    "id": "telemetry",
+    "name": "红线疾驰 · 遥测",
+    "description": "高对比赛车仪表，突出帧率走势和分段负载条。",
+    "desktop": "赛车仪表与红色帧率曲线。",
+    "dashboard": false
+  },
+  {
+    "id": "studio",
+    "name": "拼贴 · 硬件工作室",
+    "description": "保留暖纸底和深绿显卡主卡，新增 GPU 负载曲线和两组功耗趋势。",
+    "desktop": "深绿显卡主卡、橙白功耗图和暖色拼贴。",
+    "dashboard": false
+  },
+  {
+    "id": "cobalt",
+    "name": "钴蓝回环 · 立体拼贴",
+    "description": "钴蓝主画面与金属回环，下方用黑白对照卡片显示 GPU 和 CPU。",
+    "desktop": "金属回环与钴蓝、黑白卡片。",
+    "dashboard": true
+  },
+  {
+    "id": "genshin",
+    "name": "冰之女皇 · 原神",
+    "description": "至冬的安娜丝塔夏与冰元素纹饰，冰蓝和金色仪表区分两组负载。",
+    "desktop": "安娜丝塔夏与冰蓝、金色双表盘。",
+    "dashboard": false
+  },
+  {
+    "id": "starrail",
+    "name": "三月七 · 崩坏：星穹铁道",
+    "description": "三月七与星轨通票，帧率、帧时间和 1% Low 印在票面。",
+    "desktop": "三月七与星轨通票帧率计。",
+    "dashboard": false
+  },
+  {
+    "id": "zzz",
+    "name": "空洞深潜 · 绝区零",
+    "description": "H.D.D. 电视墙显示帧率曲线，橙蓝终端显示处理器和显卡状态。",
+    "desktop": "荧光路线、电视墙和橙蓝终端。",
+    "dashboard": false
+  },
+  {
+    "id": "teyvat",
+    "name": "千岩牢固 · 原神",
+    "description": "勋绩之花与圣遗物详情页，主副词条分别显示占用率和硬件读数。",
+    "desktop": "勋绩之花与圣遗物词条。",
+    "dashboard": false
+  },
+  {
+    "id": "express",
+    "name": "卡芙卡 · 崩坏：星穹铁道",
+    "description": "六枚星魂对应 GPU 占用率、温度、风扇、频率、功耗和显存占用率，有数据时点亮。",
+    "desktop": "六枚星魂随显卡数据逐项亮灭。",
+    "dashboard": false
+  },
+  {
+    "id": "interknot",
+    "name": "六分街 · 绝区零",
+    "description": "Random Play 录像店夜景，两盘 VHS 分别显示 CPU 和 GPU 读数。",
+    "desktop": "六分街录像店与双录像带仪表。",
+    "dashboard": false
+  }
+]

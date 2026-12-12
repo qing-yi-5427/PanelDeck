@@ -77,11 +77,22 @@ public static class DesktopPreview
         Capture(main, Path.Combine(directory, "desktop-runtime.png"));
         Require(Math.Abs(main.ClientSize.Width - 1092 * main.DeviceDpi / 96f) <= 2, "Main content did not scale with its font/DPI");
         Require(Math.Abs(main.ClientSize.Height - 820 * main.DeviceDpi / 96f) <= 2, "Main vertical DPI baseline lost");
+        main.ShowSettingsPage(1);
+        Capture(main, Path.Combine(directory, "settings-themes.png"));
+        main.ReturnToOverview();
         main.Size = main.MinimumSize;
         Capture(main, Path.Combine(directory, "desktop-minimum.png"));
         for (int page = 0; page < 5; page++) {
             var settings = main.ShowSettingsPage(page);
             Capture(main, Path.Combine(directory, $"settings-runtime-{page}.png"));
+            if (page == 1) {
+                var tools = All(settings).OfType<UiButton>().Where(b => b.Text is
+                    "竖屏预览 ↗" or "横屏预览 ↗" or "收藏与最近 ▾" or "☆ 收藏" or "★ 已收藏").ToArray();
+                Require(tools.Length == 4 && tools.Select(b=>b.Top).Distinct().Count() == 1,
+                    "Theme previews and favorites must share one row at minimum window size");
+                Require(All(settings).OfType<ThemeTile>().Count(t=>PanelThemes.IsKnown(t.ThemeId)) == PanelThemes.All.Length,
+                    "Every built-in theme has a Windows preview tile");
+            }
             if (page == 3) {
                 var automatic = All(settings).OfType<CheckBox>().Single(c => c.Text == "登录后自动完整采集");
                 var startup = All(settings).OfType<CheckBox>().Single(c => c.Text == "登录 Windows 后启动");
@@ -96,6 +107,16 @@ public static class DesktopPreview
         }
         main.ReturnToOverview();
         // Corner and edge hit tests do not move, resize or show any window.
+        using (var replay = new GameSessionForm(new GameSessions(Path.Combine(directory,"preview-only.json")))) {
+            const long start = 1797080400000;
+            var points = Enumerable.Range(0,180).Select(i => new GameSample(start+2000*i,
+                i is >= 65 and <= 70 ? null : 134f + 7f*MathF.Sin(i*.22f) - (i % 54 == 0 ? 39 : 0),
+                7.1f, i<15 ? null : 90, 88, 65)).ToArray();
+            replay.Preview(new GameSession(start,points[^1].Time,points,true));
+            Capture(replay,Path.Combine(directory,"session-history.png"));
+            replay.Size = replay.MinimumSize;
+            Capture(replay,Path.Combine(directory,"session-narrow.png"));
+        }
         foreach (var (point, expected) in new (Point,int)[] { (new(0,0),13),(new(99,0),14),(new(0,99),16),(new(99,99),17),(new(0,50),10),(new(99,50),11),(new(50,0),12),(new(50,99),15),(new(50,50),1) })
             Require(BorderlessForm.ResizeHitTest(point,new(100,100),6)==expected,"Window resize edge mismatch");
         File.WriteAllText(Path.Combine(directory,"runtime-checks.txt"),$"PASS {checks} native hidden-window geometry checks; actual DPI {main.DeviceDpi}. No window was shown.\n");

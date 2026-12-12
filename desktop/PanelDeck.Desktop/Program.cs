@@ -52,7 +52,7 @@ internal static class Program
         }
         if (args.Length > 0 && args[0] == "--command") { SingleInstance.Send(args.ElementAtOrDefault(1) ?? "show"); return; }
         using var mutex = new Mutex(false, "Local\\PanelDeck.Desktop.SingleInstance");
-        try { if (!mutex.WaitOne(TimeSpan.FromSeconds(1))) { if (!args.Contains("--background")) SingleInstance.Send("show"); return; } }
+        try { if (!mutex.WaitOne(TimeSpan.FromSeconds(1))) { if (!args.Contains("--background") && !args.Contains("--login")) SingleInstance.Send("show"); return; } }
         catch (AbandonedMutexException) { }
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -61,6 +61,13 @@ internal static class Program
         {
             bool firstLaunch = !File.Exists(Settings.FilePath);
             var settings = Settings.Load();
+            try {
+                if (settings.LoadNotice == null && new SettingsCommit(Settings.FilePath).Recover(settings, StartupRegistration.Set))
+                    settings.LoadNotice = "上次保存未完成，已恢复原设置。请检查自动采集状态。";
+            } catch (Exception ex) {
+                DiagnosticLog.Write("settings-recovery",ex);
+                settings.LoadNotice = "上次保存未完成，请检查开机启动和自动采集设置。";
+            }
             try { settings.Save(); } catch (Exception ex) { DiagnosticLog.Write("settings-save", ex); settings.LoadNotice = "设置无法保存，请检查当前用户的数据目录权限。"; }
             using var app = new DesktopApplicationContext(settings, args.Contains("--background") || (!firstLaunch && settings.StartMinimized && !args.Contains("--show")), showPairing: firstLaunch);
             Application.Run(app);

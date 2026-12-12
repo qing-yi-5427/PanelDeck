@@ -17,6 +17,7 @@ public sealed class Controller : IDisposable
     private readonly NetworkMonitor networkMonitor = new();
     private readonly SemaphoreSlim settingsGate = new(1, 1);
     private readonly Action<Settings> persist;
+    private readonly SettingsCommit? stagedSettings;
     private int authorizing;
     private int configuringAutomatic;
     private readonly SemaphoreSlim collectorGate = new(1, 1);
@@ -47,6 +48,10 @@ public sealed class Controller : IDisposable
         set { bool previous = dashboardVisible; dashboardVisible = value; if (value && !previous) RequestSample(); }
     }
     private void RequestSample() { if (Volatile.Read(ref disposed) != 0) return; try { if (sampleRequested.CurrentCount == 0) sampleRequested.Release(); } catch (SemaphoreFullException) { } }
+    internal void StartRecording() {
+        Sessions.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        RequestSample();
+    }
     private volatile bool manualOff;
     private readonly DisplayFollowState displayState = new();
     private long phoneSeen = -60000;
@@ -67,10 +72,17 @@ public sealed class Controller : IDisposable
     public string CollectorStatus { get; private set; } = "正在检测采集服务";
     public Controller(Settings value, Func<Settings, CancellationToken, Task<HardwareFrame>>? sampleOverride = null, Action<Settings>? persist = null,
         Func<bool, Task>? configureAutomatic = null, Func<bool>? automaticReady = null, Action<bool>? registerStartup = null,
-        ThemePacks? themePacks = null) {
+        ThemePacks? themePacks = null, string? settingsFile = null) {
         settings = value;
         Themes = themePacks ?? new ThemePacks();
-        this.persist = persist ?? (next => next.Save());
+        this.persist = persist ?? (next => {
+            if (settingsFile == null) next.Save();
+            else {
+                var commit = new SettingsCommit(settingsFile);
+                commit.Prepare(next); commit.Publish();
+            }
+        });
+        if (persist == null || settingsFile != null) stagedSettings = new(settingsFile ?? Settings.FilePath);
         this.sampleOverride = sampleOverride;
         this.configureAutomatic = configureAutomatic ?? AutomaticCollector.Configure;
         this.automaticReady = automaticReady ?? AutomaticCollector.IsReady;
@@ -92,12 +104,28 @@ public sealed class Controller : IDisposable
             snapshot = snapshot with { Screen = state.Decide(manual), Pc = new(state.Suspended, manual, state.DisplayOff, state.FollowMode) };
         }
     }
-    public string[] Addresses() {
-        if (Settings.ListenAddress != "0.0.0.0") return [$"http://{Settings.ListenAddress}:{Settings.Port}"];
-        return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(n => n.Address)
-            .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && LanServer.IsLocalNetwork(ip))
-            .Select(ip => $"http://{ip}:{Settings.Port}").Distinct().ToArray();
+    public string[] Addresses() => AddressOptions().All;
+    internal (string[] Preferred, string[] All, string[] Ips) AddressOptions() {
+        var config = Settings;
+        var physical = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try { foreach (var nic in WindowsNetworkCounters.Read()) physical.Add(nic.Name); }
+        catch (System.ComponentModel.Win32Exception) { /* Fall back to all reachable IPv4 addresses. */ }
+        var options = new List<(IPAddress Ip, bool Physical, bool Gateway)>();
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)) {
+            var props = adapter.GetIPProperties();
+            bool primary = props.GatewayAddresses.Any(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork);
+            foreach (var a in props.UnicastAddresses.Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+                options.Add((a.Address,physical.Contains(adapter.Name),primary));
+        }
+        string Url(string ip) => $"http://{ip}:{config.Port}";
+        string[] ips = options.Select(o => o.Ip.ToString()).Distinct().ToArray();
+        if (config.ListenAddress != "0.0.0.0") return ([Url(config.ListenAddress)],[Url(config.ListenAddress)],ips);
+        var sorted = options.Where(o => !IPAddress.IsLoopback(o.Ip) && LanServer.IsLocalNetwork(o.Ip))
+            .OrderByDescending(o => o.Physical).ThenByDescending(o => o.Gateway)
+            .ThenBy(o => o.Ip.ToString(), StringComparer.Ordinal).DistinctBy(o => o.Ip).ToArray();
+        var all = sorted.Select(o => Url(o.Ip.ToString())).ToArray();
+        var preferred = sorted.Where(o => o.Physical).Select(o => Url(o.Ip.ToString())).ToArray();
+        return (preferred.Length == 0 ? all : preferred, all, ips);
     }
     public string PreviewUrl(string? theme = null, bool landscape = false) =>
         $"http://127.0.0.1:{Settings.Port}" + PanelThemes.PreviewPath(theme, landscape, Themes.Contains(theme));
@@ -107,26 +135,30 @@ public sealed class Controller : IDisposable
             if (!PanelThemes.IsKnown(theme)) Themes.Refresh();
             if (!Themes.IsKnown(theme)) throw new ArgumentException("未知面板主题。", nameof(theme));
             if ((initialize && settings.PanelTheme.Length > 0) || settings.PanelTheme == theme) return Themes.EffectiveTheme(settings.PanelTheme);
-            var next = settings.Copy(); next.PanelTheme = theme;
+            var next = settings.Copy(); next.RememberTheme(theme);
             persist(next); settings = next;
             return theme;
         } finally { settingsGate.Release(); }
     }
     private async Task StartServer() {
+        server = await OpenServer(Settings, true);
+        Error = null;
+    }
+    private async Task<LanServer> OpenServer(Settings binding, bool accepting) {
         await Task.Run(() => Themes.Refresh());
-        var next = new LanServer(Settings.ListenAddress, Settings.Port, () => Current, () => Settings.Token, Pairing,
+        var next = new LanServer(binding.ListenAddress, binding.Port, () => Current, () => Settings.Token, Pairing,
             (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); },
             Auto, ChangePanelTheme, Themes, report => {
                 long now = Environment.TickCount64;
-                var state = DisplayStatus(settings);
-                bool previous = CaptureFrames(settings, state, now);
+                bool previous = phones.HasVisiblePanel(now);
                 phones.Update(report, now);
-                if (previous != CaptureFrames(settings, state, now)) RequestSample();
+                if (previous != phones.HasVisiblePanel(now)) RequestSample();
             }, (address, decision) => phones.Sent(address, decision, Environment.TickCount64));
-        try { await next.Start(); server = next; Error = null; }
+        next.Accepting = accepting;
+        try { await next.Start(); return next; }
         catch { await next.DisposeAsync(); throw; }
     }
-    public async Task ApplySettings(Settings next, string? selectedTheme = null) {
+    public async Task ApplySettings(Settings next, string? selectedTheme = null, bool repairAutomatic = false) {
         await settingsGate.WaitAsync();
         Volatile.Write(ref configuringAutomatic, 1);
         await collectorGate.WaitAsync();
@@ -134,31 +166,80 @@ public sealed class Controller : IDisposable
         // A settings window may have been open while the phone changed its theme.
         if (selectedTheme != null && !PanelThemes.IsKnown(selectedTheme))
             await Task.Run(() => Themes.Refresh(checkNow: true));
-        next.PanelTheme = selectedTheme == null ? settings.PanelTheme : Themes.EffectiveTheme(selectedTheme);
+        next.RecentThemes = settings.RecentThemes;
+        next.PanelTheme = settings.PanelTheme;
+        next.RememberTheme(selectedTheme == null ? settings.PanelTheme : Themes.EffectiveTheme(selectedTheme));
         next.Validate();
         var old = settings;
         bool networkChanged = old.Port != next.Port || old.ListenAddress != next.ListenAddress || server == null;
-        if (networkChanged && server != null) { await server.DisposeAsync(); server = null; }
-        settings = next;
+        LanServer? candidate = null;
+        bool restartOld = false, startupAttempted = false, stored = false, prepared = false, externalChanged = false;
+        bool setup = old.AutoFullCollection != next.AutoFullCollection
+            || (repairAutomatic && next.AutoFullCollection && !await Task.Run(automaticReady));
         try {
-            if (networkChanged) await StartServer();
-            registerStartup(next.StartWithWindows);
-            persist(next);
-            // All fallible local operations precede UAC. A cancelled setup restores them.
-            // No task is changed until the protected copy is complete and verified.
-            if (old.AutoFullCollection != next.AutoFullCollection || (next.AutoFullCollection && !await Task.Run(automaticReady)))
+            if (stagedSettings != null) {
+                stagedSettings.Recover(old,registerStartup);
+                prepared = true;
+                stagedSettings.Prepare(next);
+            }
+            if (networkChanged) {
+                // Two bindings sharing the local preview port cannot coexist. For
+                // different ports leave the current service live during approval.
+                if (server != null && old.Port == next.Port) {
+                    restartOld = true;
+                    await server.DisposeAsync(); server = null;
+                }
+                candidate = await OpenServer(next, false);
+            }
+            // Custom stores may not support staging. Preserve their preflight and rollback.
+            if (stagedSettings == null) { stored = true; persist(next); }
+            if (setup) {
                 await configureAutomatic(next.AutoFullCollection);
-            if (!next.AutoFullCollection) sessionCollector.StopAutomatic();
-            AutomaticCollectorNotice = null;
-            Interlocked.Exchange(ref nextAutomaticAttempt, 0);
-            RequestSample();
-        } catch {
-            if (networkChanged && server != null) { await server.DisposeAsync(); server = null; }
-            settings = old;
-            try { registerStartup(old.StartWithWindows); persist(old); } catch (Exception ex) { DiagnosticLog.Write("settings-rollback", ex); }
-            if (networkChanged) try { await StartServer(); } catch (Exception ex) { Error = "连接服务未启动：" + ex.Message; }
+                externalChanged = true;
+            }
+            startupAttempted = true;
+            registerStartup(next.StartWithWindows);
+            stagedSettings?.Publish();
+        } catch (Exception saveError) {
+            if (candidate != null) try { await candidate.DisposeAsync(); } catch (Exception ex) { DiagnosticLog.Write("candidate-stop", ex); }
+            // A late sharing violation or a failed startup write can still occur
+            // after approval. Reverse a completed toggle, never a repair or a
+            // cancelled prompt. Leave the recovery marker if compensation fails.
+            Exception? taskRollbackError = null;
+            if (externalChanged && old.AutoFullCollection != next.AutoFullCollection) {
+                try { await configureAutomatic(old.AutoFullCollection); }
+                catch (Exception ex) {
+                    taskRollbackError = ex;
+                    AutomaticCollectorNotice = old.AutoFullCollection
+                        ? "设置未保存，自动采集任务可能已移除。请重试关闭，或勾选修复并保存以保留自动采集。"
+                        : "设置未保存，自动采集任务可能仍存在。请重新启用并保存后，再按需关闭。";
+                }
+            }
+            try {
+                if (startupAttempted) registerStartup(old.StartWithWindows);
+                if (prepared && taskRollbackError == null) stagedSettings!.Discard();
+            } catch (Exception ex) {
+                DiagnosticLog.Write("startup-rollback", ex);
+                old.LoadNotice = "启动项恢复失败，重启曜屏后会再次尝试。";
+            }
+            if (stored) try { persist(old); } catch (Exception ex) { DiagnosticLog.Write("settings-rollback", ex); }
+            if (restartOld) try { await StartServer(); } catch (Exception ex) { Error = "连接服务未启动：" + ex.Message; }
+            if (taskRollbackError != null)
+                throw new IOException(AutomaticCollectorNotice, new AggregateException(saveError, taskRollbackError));
             throw;
         }
+        settings = next;
+        if (candidate != null) {
+            var previous = server;
+            server = candidate; candidate.Accepting = true; Error = null;
+            if (previous != null) try { await previous.DisposeAsync(); } catch (Exception ex) { DiagnosticLog.Write("previous-stop",ex); }
+        }
+        if (!next.AutoFullCollection) sessionCollector.StopAutomatic();
+        if (setup || repairAutomatic) {
+            AutomaticCollectorNotice = null;
+            Interlocked.Exchange(ref nextAutomaticAttempt, 0);
+        }
+        RequestSample();
         } finally { Volatile.Write(ref configuringAutomatic, 0); collectorGate.Release(); settingsGate.Release(); }
     }
     public async Task Start() {
@@ -188,9 +269,12 @@ public sealed class Controller : IDisposable
                     var theme = Themes.EffectiveTheme(selectedTheme);
                     var followMode = state.FollowMode;
                     bool follow = state.FollowsDisplay;
-                    if (!ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
-                        snapshot = new(reading.Timestamp, Environment.MachineName, state.Decide(manual), reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
-                            new PcState(sleeping, manual, display, followMode), PanelTheme: theme);
+                    var screen = state.Decide(manual);
+                    int intervalMs = SampleInterval(config, screen) * 1000;
+                    if (snapshot.SampleIntervalMs != intervalMs || !ReferenceEquals(lastFrame, reading) || lastSuspended != sleeping || lastManual != manual || lastDisplay != display || lastWarming != warming || lastFollow != follow || lastTheme != theme) {
+                        if (snapshot.SampleIntervalMs > intervalMs) RequestSample();
+                        snapshot = new(reading.Timestamp, Environment.MachineName, screen, reading.Cpu, reading.Gpu, reading.Metrics, reading.Warning,
+                            new PcState(sleeping, manual, display, followMode), PanelTheme: theme, SampleIntervalMs: intervalMs);
                         lastFrame = reading; lastSuspended = sleeping; lastManual = manual; lastDisplay = display; lastWarming = warming; lastFollow = follow;
                         lastTheme = theme;
                     }
@@ -221,7 +305,7 @@ public sealed class Controller : IDisposable
                                 }
                                 catch (Exception ex) {
                                     DiagnosticLog.Write("automatic-collector", ex);
-                                    AutomaticCollectorNotice = "自动完整采集未启动；请在设置中保留开关并重新保存修复，或使用本次授权。";
+                                    AutomaticCollectorNotice = "自动完整采集未启动。请在“采集与运行”勾选修复并保存，或使用本次授权。";
                                 } finally { Volatile.Write(ref authorizing, 0); }
                             }
                             bool session = sessionCollector.IsRunning && sessionCollector.Pipe != null;
@@ -256,10 +340,14 @@ public sealed class Controller : IDisposable
                             next = next with { Metrics = metrics, Warning = fan == null ? "所选 CPU 风扇接口当前不可用。" : SensorSelection.IsProvisionalFanWarning(next.Warning) ? null : next.Warning };
                         }
                         var network = networkMonitor.Sample();
-                        bool captureFrames = CaptureFrames(config, DisplayStatus(config), Environment.TickCount64);
-                        var fps = FrameRateMonitor.Missing(!config.EnableGameFps ? "帧率监控已关闭" : !captureFrames ? "手机离线 / 面板息屏" : "请在电脑授权完整读取（UAC）");
-                        if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe)
-                            fps = await FrameRatePipe.Read(framesPipe, captureFrames, stop.Token);
+                        var state = DisplayStatus(config);
+                        string? paused = phones.CaptureBlocker(config.EnableGameFps, state.Suspended, manualOff,
+                            state.FollowsDisplay && state.DisplayOff, Environment.TickCount64);
+                        var fps = FrameRateMonitor.Missing(paused ?? "请在电脑授权完整读取（UAC）");
+                        if (sampleOverride == null && sessionCollector.IsAuthorized && sessionCollector.Pipe is string framesPipe) {
+                            var result = await FrameRatePipe.Read(framesPipe, paused == null, stop.Token);
+                            if (paused == null) fps = result;
+                        }
                         var networkMetrics = new Dictionary<string, Metric>(next.Metrics) {
                             ["gameFps"] = new(fps.Label, fps.Unit, fps.Value, fps.Source),
                             ["gameFrameTime"] = new("帧时间", "ms", fps.FrameTimeMs, "约 2 秒平均显示帧间隔"),
@@ -280,16 +368,16 @@ public sealed class Controller : IDisposable
                         if (Sessions.Recording) Sessions.Append(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
                         frame = frame with { Warning = "采集暂不可用，正在重试。电脑状态联动仍在运行。" };
                     }
-                    int interval = Current.Screen.Mode == "off" || (!PhoneOnline && !DashboardVisible) ? config.SleepSampleSeconds : config.SampleSeconds;
+                    int interval = SampleInterval(config, Current.Screen);
                     await sampleRequested.WaitAsync(TimeSpan.FromSeconds(interval), stop.Token);
                 }
             } catch (OperationCanceledException) { }
         });
     }
     public void Export(string file) => File.WriteAllText(file, JsonSerializer.Serialize(new { snapshot, readings }, new JsonSerializerOptions { WriteIndented = true }));
-    private bool CaptureFrames(Settings config, DisplayFollowSnapshot state, long now) =>
-        phones.CanCapture(config.EnableGameFps, state.Suspended, manualOff, state.FollowsDisplay && state.DisplayOff, now);
-
+    private int SampleInterval(Settings config, ScreenDecision screen) =>
+        DashboardVisible || Sessions.Recording || (screen.Mode != "off" && phones.HasVisiblePanel(Environment.TickCount64))
+            ? config.SampleSeconds : config.SleepSampleSeconds;
     public void Dispose() {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         Pairing.Close(); stop.Cancel();

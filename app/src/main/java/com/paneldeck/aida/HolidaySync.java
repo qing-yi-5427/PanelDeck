@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -30,7 +30,7 @@ final class HolidaySync {
     private static final String KEY_LAST_SYNC = "cn_holiday_last_sync";
     private static final String KEY_DATA_YEARS = "cn_holiday_data_years";
     private static final String KEY_DATA_VERSION = "cn_holiday_data_version";
-    private static final long REFRESH_INTERVAL = 7L * 24 * 60 * 60 * 1000;
+    private static final String SUCCESS = "cn_holiday_ok_", FAILURE = "cn_holiday_failed_";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
 
@@ -48,15 +48,21 @@ final class HolidaySync {
 
     private HolidaySync() {}
 
-    static void ensureOfflineData(Context context) {
+    private static HolidayCache read(SharedPreferences p) {
+        return new HolidayCache(p.getString(ScheduleManager.KEY_HOLIDAYS, ""), p.getString(ScheduleManager.KEY_WORKDAYS, ""));
+    }
+    private static SharedPreferences.Editor write(SharedPreferences p, HolidayCache cache) {
+        return p.edit().putString(ScheduleManager.KEY_HOLIDAYS, cache.holidays())
+                .putString(ScheduleManager.KEY_WORKDAYS, cache.workdays()).putString(KEY_DATA_YEARS, cache.years());
+    }
+
+    static synchronized void ensureOfflineData(Context context) {
         SharedPreferences p = ScheduleManager.prefs(context);
-        if (p.getInt(KEY_DATA_VERSION, 0) >= 202600) return;
-        p.edit()
-                .putString(ScheduleManager.KEY_HOLIDAYS, HOLIDAYS_2026)
-                .putString(ScheduleManager.KEY_WORKDAYS, WORKDAYS_2026)
-                .putString(KEY_DATA_YEARS, "2026")
-                .putInt(KEY_DATA_VERSION, 202600)
-                .apply();
+        if (p.getInt(KEY_DATA_VERSION, 0) >= 202601) return;
+        HolidayCache cache = read(p);
+        if (!cache.years().contains("2026"))
+            cache.replace(2026, Arrays.asList(HOLIDAYS_2026.split(",")), Arrays.asList(WORKDAYS_2026.split(",")));
+        write(p, cache).putInt(KEY_DATA_VERSION, 202601).apply();
     }
 
     static void syncAsync(Context context, boolean force, Callback callback) {
@@ -64,44 +70,29 @@ final class HolidaySync {
         ensureOfflineData(app);
         SharedPreferences p = ScheduleManager.prefs(app);
         int year = LocalDate.now().getYear();
-        long lastSync = p.getLong(KEY_LAST_SYNC, 0L);
-        boolean fresh = System.currentTimeMillis() - lastSync < REFRESH_INTERVAL
-                && p.getString(KEY_DATA_YEARS, "").contains(Integer.toString(year));
-        if (!force && fresh) {
-            deliver(callback, false);
-            return;
-        }
-        if (!RUNNING.compareAndSet(false, true)) {
-            deliver(callback, false);
-            return;
-        }
-
+        if (!RUNNING.compareAndSet(false, true)) { deliver(callback, false); return; }
         EXECUTOR.execute(() -> {
             boolean updated = false;
             try {
-                CalendarData current = fetchYear(year);
-                CalendarData next = null;
-                try { next = fetchYear(year + 1); } catch (Exception ignored) { }
-                List<String> holidays = new ArrayList<>(current.holidays);
-                List<String> workdays = new ArrayList<>(current.workdays);
-                String years = Integer.toString(year);
-                if (next != null) {
-                    holidays.addAll(next.holidays);
-                    workdays.addAll(next.workdays);
-                    years += "," + (year + 1);
+                HolidayCache cache = read(p);
+                for (int y = year; y <= year + 1; y++) {
+                    if (!force && !HolidayCache.due(System.currentTimeMillis(), p.getLong(SUCCESS + y, 0),
+                            p.getLong(FAILURE + y, 0))) continue;
+                    try {
+                        CalendarData data = fetchYear(y);
+                        cache.replace(y, data.holidays, data.workdays);
+                        long now = System.currentTimeMillis();
+                        write(p, cache).putLong(KEY_LAST_SYNC, now).putLong(SUCCESS + y, now).remove(FAILURE + y).apply();
+                        updated = true;
+                    } catch (Exception error) {
+                        // Keep this year's previous data, and still try the other year.
+                        p.edit().putLong(FAILURE + y, System.currentTimeMillis()).apply();
+                    }
                 }
-                Collections.sort(holidays);
-                Collections.sort(workdays);
-                p.edit()
-                        .putString(ScheduleManager.KEY_HOLIDAYS, String.join(",", holidays))
-                        .putString(ScheduleManager.KEY_WORKDAYS, String.join(",", workdays))
-                        .putString(KEY_DATA_YEARS, years)
-                        .putLong(KEY_LAST_SYNC, System.currentTimeMillis())
-                        .apply();
-                ScheduleManager.scheduleNext(app);
-                updated = true;
-            } catch (Exception ignored) {
-                // Keep the verified offline baseline or the last successful cache.
+                if (updated && !DesktopLinkService.enabled(app)) {
+                    ScheduleManager.scheduleNext(app);
+                    app.sendBroadcast(new android.content.Intent(ScheduleReceiver.ACTION_APPLY).setPackage(app.getPackageName()));
+                }
             } finally {
                 RUNNING.set(false);
                 deliver(callback, updated);
@@ -111,13 +102,22 @@ final class HolidaySync {
 
     static String status(Context context) {
         SharedPreferences p = ScheduleManager.prefs(context);
-        long last = p.getLong(KEY_LAST_SYNC, 0L);
-        String years = p.getString(KEY_DATA_YEARS, "2026");
         if (RUNNING.get()) return "正在同步中国大陆节假日…";
-        if (last == 0L) return "已载入 2026 官方离线数据 · 等待联网同步";
-        java.time.ZonedDateTime time = Instant.ofEpochMilli(last).atZone(ZoneId.systemDefault());
-        return String.format(Locale.CHINA, "自动同步 %s 年数据 · 更新于 %d月%d日",
-                years.replace(',', '、'), time.getMonthValue(), time.getDayOfMonth());
+        int year = LocalDate.now().getYear();
+        String years = p.getString(KEY_DATA_YEARS, "");
+        StringBuilder message = new StringBuilder("已缓存 ").append(years.replace(',', '、')).append(" 年");
+        long last = p.getLong(KEY_LAST_SYNC, 0);
+        if (last > 0) {
+            java.time.ZonedDateTime time = Instant.ofEpochMilli(last).atZone(ZoneId.systemDefault());
+            message.append(String.format(Locale.CHINA, " · 最近更新 %d月%d日", time.getMonthValue(), time.getDayOfMonth()));
+        }
+        for (int y = year; y <= year + 1; y++) {
+            boolean cached = years.contains(Integer.toString(y));
+            if (p.contains(FAILURE + y)) message.append("\n").append(y)
+                    .append(cached ? " 年更新失败，沿用缓存" : " 年暂未获取，暂按星期执行").append(" · 稍后自动重试");
+            else if (!cached) message.append("\n").append(y).append(" 年待同步");
+        }
+        return message.toString();
     }
 
     private static CalendarData fetchYear(int year) throws Exception {
@@ -147,7 +147,10 @@ final class HolidaySync {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(
                     connection.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
-                while ((line = reader.readLine()) != null) body.append(line);
+                while ((line = reader.readLine()) != null) {
+                    if (body.length() + line.length() > 512 * 1024) throw new java.io.IOException("Calendar too large");
+                    body.append(line);
+                }
             }
             return body.toString();
         } finally {
@@ -172,7 +175,7 @@ final class HolidaySync {
             if ("public_holiday".equals(type)) holidays.add(date);
             else if ("transfer_workday".equals(type)) workdays.add(date);
         }
-        if (holidays.size() < 7) throw new IllegalArgumentException("incomplete holiday calendar");
+        HolidayCache.validate(expectedYear, holidays, workdays);
         return new CalendarData(holidays, workdays);
     }
 

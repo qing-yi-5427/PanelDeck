@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>曜屏 · 主题预览</title>
+<link rel="stylesheet" href="../../themes/fonts.css">
+<link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#fff" d="M4 2h18.5a6 6 0 0 1 6 6v4a7 7 0 0 1-7 7h-9v-6H20a2.5 2.5 0 1 0 0-5H4z"/>
+        <path fill="#ff8d5d" d="M4 13h5.4v11H22v6H4z"/>
+      </svg>
+      <b>PanelDeck</b><span>主题预览</span>
+    </div>
+    <button class="toggle" id="menu" title="打开主题库" aria-expanded="false" aria-controls="shelf"><i data-icon="menu"></i><span></span></button>
+    <div class="tools">
+      <div class="view-switch segmented" role="group" aria-label="屏幕方向">
+        <button data-view="both" aria-pressed="true"><i data-icon="both"></i>并排</button>
+        <button data-view="tall" aria-pressed="false"><i data-icon="tall"></i>竖屏</button>
+        <button data-view="wide" aria-pressed="false"><i data-icon="wide"></i>横屏</button>
+      </div>
+      <label class="ratio">
+        <select aria-label="屏幕比例" title="屏幕比例" id="ratio">
+          <option value="19.5">19.5 : 9</option>
+          <option value="20">20 : 9</option>
+          <option value="16">16 : 9</option>
+        </select>
+        <i data-icon="chevron"></i>
+      </label>
+      <span class="divider"></span>
+      <label class="sample" title="模拟数据状态">
+        <span class="dot"></span>
+        <select aria-label="模拟数据状态" id="link">
+          <option value="normal">模拟数据</option>
+          <option value="partial">部分缺失</option>
+          <option value="offline">已断开</option>
+        </select>
+        <i data-icon="chevron"></i>
+      </label>
+      <button class="tool-icon" id="play" title="暂停动效和读数 (空格)" aria-label="暂停动效和读数" aria-pressed="false"><i data-icon="pause"></i></button>
+      <button class="tool-icon" id="expand" title="全屏预览 (F)" aria-label="全屏预览"><i data-icon="expand"></i></button>
+    </div>
+  </header>
+  <aside id="shelf" aria-label="主题库">
+    <header>
+      <div class="segmented" role="group" aria-label="筛选主题">
+        <button data-scope="games" aria-pressed="true">游戏 <span id="games-count"></span></button>
+        <button data-scope="all" aria-pressed="false">全部 <span id="all-count"></span></button>
+      </div>
+      <button class="tool-icon" id="close" aria-label="关闭主题列表"><i data-icon="close"></i></button>
+    </header>
+    <nav id="choices" aria-label="切换主题"></nav>
+  </aside>
+  <button id="veil" tabindex="-1" aria-label="关闭主题库"></button>
+  <main id="stage">
+    <div id="canvas">
+      <section class="caption">
+        <div class="detail" aria-live="polite">
+          <div class="kicker"><span id="number"></span><span id="origin"></span></div>
+          <h1 id="name"></h1>
+        </div>
+        <div class="arrows">
+          <button class="arrow" id="prev" title="上一套 (←)" aria-label="上一套"><i data-icon="left"></i></button>
+          <button class="arrow" id="next" title="下一套 (→)" aria-label="下一套"><i data-icon="right"></i></button>
+        </div>
+      </section>
+      <div class="device" id="portrait">
+        <iframe title="手机竖屏" tabindex="-1"></iframe>
+        <button aria-label="放大竖屏，轻触返回" title="点按放大，左右滑动切换"></button>
+      </div>
+      <div class="device" id="landscape">
+        <iframe title="手机横屏" tabindex="-1"></iframe>
+        <button aria-label="放大横屏，轻触返回" title="点按放大，左右滑动切换"></button>
+      </div>
+      <section class="layouts" aria-label="横屏布局">
+        <span>横屏布局</span>
+        <div class="segmented">
+          <button data-layout="full" aria-pressed="true">完整仪表</button>
+          <button data-layout="clock" aria-pressed="false">时钟优先</button>
+          <button data-layout="game" aria-pressed="false">游戏优先</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="catalog.js"></script>
+  <script src="gallery.js"></script>
+</body>
+</html>

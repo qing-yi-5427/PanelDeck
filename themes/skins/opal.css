@@ -1,0 +1,93 @@
+/* The moving highlights are confined to the lens. The large backdrop has a
+   static blur, so sensor updates need only change text and gauge positions. */
+.opal .op-layout {
+  --ink:#122443;--muted:#3d5273;--blue:#085aba;--violet:#7937aa;
+  position:absolute;inset:0;isolation:isolate;overflow:hidden;
+  font-family:Manrope,"Microsoft YaHei",sans-serif;color:var(--ink);
+  display:grid;gap:clamp(8px,1.25cqh,14px);
+  padding:clamp(11px,1.9cqh,21px) clamp(13px,4cqw,24px);
+  grid-template:'status' 22px 'clock' minmax(100px,1fr) 'frames' clamp(76px,11.1cqh,103px)
+    'cpu' clamp(151px,21cqh,201px) 'gpu' clamp(151px,21cqh,201px)
+    'memory' clamp(67px,9.8cqh,98px) 'flow' 36px / minmax(0,1fr);
+  background:#d4efff;
+  .op-wall,.op-sky{position:absolute;pointer-events:none;z-index:-2;width:100%;height:100%}
+  .op-wall{inset:0;filter:blur(3px);transform:scale(1.03)}
+  .op-sky{width:100%;height:33%;top:2%;left:0;overflow:visible}
+  .op-lens{position:absolute;right:-13%;top:5%;width:59%;max-height:117%;animation:op-float 13s ease-in-out infinite alternate;filter:drop-shadow(-5px 16px 23px #3859bc30)}
+  &::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 78%,#e8f3ffb0);pointer-events:none}
+  .op-pane{border:1px solid #ffffffcf;border-radius:clamp(24px,3.6cqh,35px);
+    background:linear-gradient(142deg,#ffffffce,#f7faff9c 50%,#f7f8ffb5);
+    box-shadow:inset 0 1.3px 1px #fff,inset 0 -1px 3px #ffffff78,0 7px 21px #164b9014,0 1px 3px #25448712;
+    backdrop-filter:blur(23px) saturate(124%)}
+  em,small{color:var(--muted);font-size:13px;font-weight:600;letter-spacing:0}
+  b,strong{font-weight:730;white-space:nowrap;letter-spacing:-.035em}
+  small{margin-left:3px;font-size:12px}
+  header,.op-status>span,footer,footer div,.op-specs em,.op-time div{display:flex;align-items:center}
+  .op-status{grid-area:status;justify-content:space-between;font-size:13px;font-weight:670;padding:0 9px}
+  .op-status>span{gap:6px}
+  .op-status .live{background:#048560;box-shadow:0 0 0 3px #009a6c1c}
+  .op-status b{margin-left:5px;letter-spacing:0}
+  .op-time{grid-area:clock;align-self:center;padding:0 0 4px 9px;min-width:0}
+  .op-time strong{display:block;font-size:clamp(63px,min(18.2cqw,9.6cqh),102px);line-height:1.12;letter-spacing:-.063em;font-weight:660}
+  .op-time div{gap:12px;margin:7px 0 0 4px;font-size:16px;font-weight:630;letter-spacing:.02em}
+  .op-time i{width:4px;height:4px;background:#243b62;border-radius:50%}
+  .op-frames{grid-area:frames;display:grid;grid-template-columns:38% 32% 30%;align-items:center;overflow:hidden}
+  .op-frames>div{position:relative;display:grid;place-content:center;justify-items:center;gap:5px;isolation:isolate}
+  .op-frames>div+div{border-left:1px solid #42639429}
+  .op-frames strong{font-size:clamp(42px,5.4cqh,52px);font-weight:730;line-height:1;padding:0 1px 4px 5px}
+  .op-frames small{color:var(--muted);font-weight:680}
+  .op-frames b{font-size:21px;line-height:1.12}
+  .op-frames .spark{z-index:-1;color:#1368cc;opacity:.69;position:absolute;width:100%;height:29%;bottom:-24%;left:0}
+  .op-frames .trace{stroke-width:3.5}
+  article{display:grid;grid-template-columns:34% 1fr;gap:12px;align-items:center;padding:8px 12px 10px;min-width:0;container-type:size}
+  .op-cpu{grid-area:cpu;--accent:var(--blue)}
+  .op-gpu{grid-area:gpu;--accent:var(--violet)}
+  .op-wheel{display:grid;place-items:center;aspect-ratio:1;width:min(100%,89cqh);justify-self:center;position:relative;text-align:center}
+  .op-wheel svg{position:absolute;width:100%;height:100%}
+  .op-wheel b{font-size:clamp(26px,9cqw,33px);display:block;line-height:1.1;font-weight:715}
+  .op-wheel small{font-size:14px;color:inherit;margin-left:1px}
+  .op-wheel em{display:block;font-size:12px;margin-top:5px}
+  .op-progress{transition:stroke-dasharray .7s ease}
+  .op-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(24px,23%) 1fr 1fr;column-gap:6px;align-items:center;align-self:stretch;min-width:0}
+  .op-specs header{grid-column:1/-1;gap:5px;color:var(--accent);line-height:1.12}
+  .op-specs header b{font-size:18px}
+  .op-specs header span{color:var(--muted);font-weight:600;font-size:13px;margin-left:auto;margin-right:4px}
+  .op-specs em{gap:4px;font-size:12px}
+  .op-specs .icon{color:var(--accent)}
+  .op-specs>div b{display:block;font-size:clamp(19px,min(14.5cqh,6.65cqw),23px);line-height:1.1;margin-top:3px}
+  .op-memory{grid-area:memory;display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:22px;padding:0 15px}
+  .op-memory header{justify-content:space-between}
+  .op-memory>div{color:var(--blue)}
+  .op-memory>div+div{color:var(--violet)}
+  .op-memory b,.op-memory em{font-size:13px;color:inherit;font-weight:720}
+  .op-memory strong{font-size:19px;color:var(--ink)}
+  .op-memory .meter{margin-top:9px;background:#3949701c;height:6px}
+  .op-memory .meter i{background:linear-gradient(105deg,#55c5ec,var(--blue))}
+  .op-memory>div+div .meter i{background:linear-gradient(105deg,#f08dc1,var(--violet))}
+  footer{grid-area:flow;justify-content:space-around;font-size:19px}
+  footer div{gap:7px}
+  footer span:not([data-k]){display:grid;place-items:center;background:#ffffff7a;border-radius:50%;width:26px;height:26px;border:1px solid #fff9}
+  footer small{font-weight:700;color:#273958}
+}
+.opal.wide .op-layout{
+  grid-template:'status cpu' 22px 'clock cpu' minmax(0,1fr) 'clock gpu' minmax(0,.47fr)
+    'frames gpu' clamp(74px,20cqh,105px) 'frames memory' 16px 'flow memory' 46px / minmax(0,.77fr) minmax(358px,1fr);
+  gap:clamp(8px,2.5cqh,12px) clamp(12px,2.4cqw,32px);padding:clamp(12px,3.2cqh,24px);
+  .op-wall{transform:scale(1.04) rotate(180deg)}
+  &::after{background:linear-gradient(102deg,#f2f8ff91,transparent 45%),linear-gradient(transparent 72%,#e3f4ff91)}
+  .op-sky{width:53%;height:83%;top:5%;left:18%;z-index:-1}
+  .op-lens{width:85%;max-height:110%;right:2%}
+  .op-status{padding-inline:7px 4px}
+  article{grid-template-columns:30% minmax(0,1fr)}
+  .op-time{padding-left:5px;align-self:center}
+  .op-time strong{font-size:clamp(64px,min(10.2cqw,19cqh),104px)}
+  .op-time div{font-size:17px}
+  .op-frames strong{font-size:clamp(36px,5cqw,47px)}
+  .op-frames b{font-size:clamp(18px,2.5cqw,21px)}
+  .op-frames .spark{height:44%;bottom:-44%}
+  footer{font-size:18px}
+  footer div{gap:4px}
+  footer span:not([data-k]){width:22px;height:22px}
+  .op-memory{padding-inline:20px;gap:28px}
+}
+@keyframes op-float{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(5px) rotate(6deg)}}

@@ -60,11 +60,28 @@ internal static class AutomaticCollectorTests
             check(saved.AutoFullCollection && startup && requests.SequenceEqual(new[] { true }), "Enable persists settings and requests exactly one explicit setup");
             await controller.ApplySettings(controller.Settings.Copy());
             check(requests.Count == 1, "Unrelated settings saves do not repeat UAC when registration is current");
-            ready = false; await controller.ApplySettings(controller.Settings.Copy());
-            check(requests.Count == 2 && requests[1], "Saving enabled setting repairs missing/outdated task explicitly");
+            ready = false; await controller.ApplySettings(controller.Settings.Copy(), "studio");
+            check(requests.Count == 1 && controller.Current.PanelTheme == "studio", "Theme changes never repair an outdated registration implicitly");
+            await controller.ApplySettings(controller.Settings.Copy(), repairAutomatic: true);
+            check(requests.Count == 2 && requests[1], "Explicit repair refreshes missing/outdated registration");
             next = controller.Settings.Copy(); next.AutoFullCollection = false; await controller.ApplySettings(next);
             check(!saved.AutoFullCollection && startup && requests.Last() == false, "Disable removes approval while preserving ordinary startup preference");
         }
+        var prompt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        before = MakeSettings(true); before.PanelTheme = "classic";
+        using (var controller = new Controller(before, (_, _) => Task.FromResult(frame), _ => { },
+            async _ => { prompt.TrySetResult(); await cancel.Task; throw new OperationCanceledException(); }, () => false, _ => { })) {
+            var pending = controller.ApplySettings(before.Copy(), "ambient", repairAutomatic: true);
+            try {
+                await prompt.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                check(controller.Current.PanelTheme == "classic", "A draft is not published while the repair prompt is open");
+            } finally { cancel.TrySetResult(); }
+            try { await pending; throw new Exception("Expected cancellation"); } catch (OperationCanceledException) { }
+            check(controller.Current.PanelTheme == "classic", "Cancelled repair never publishes the draft theme");
+        }
+        check(StartupRegistration.LoginCommand(@"C:\Program Files\PanelDeck") == "\"C:\\Program Files\\PanelDeck\\PanelDeck.exe\" --login",
+            "Login command leaves the window choice to the saved startup preference");
         foreach (bool initial in new[] { false, true }) {
             before = MakeSettings(initial); saved = before.Copy(); startup = before.StartWithWindows;
             using var controller = new Controller(before, (_, _) => Task.FromResult(frame), s => saved = s.Copy(),
@@ -83,6 +100,137 @@ internal static class AutomaticCollectorTests
             check(setups == 0 && !controller.Settings.AutoFullCollection, "Failed local save never installs a privileged task");
         }
         // Content changes, not just assembly version labels, require re-approval.
+        var trial = Directory.CreateTempSubdirectory("PanelDeck-Commit-");
+        try {
+            string configPath = Path.Combine(trial.FullName,"settings.json");
+            var initial = MakeSettings();
+            initial.PanelTheme = "classic";
+            string committed = JsonSerializer.Serialize(initial);
+            File.WriteAllText(configPath,committed);
+            var stage = new SettingsCommit(configPath);
+            var draft = MakeSettings(true);
+            stage.Prepare(draft);
+            bool restored = false;
+            try { stage.Recover(initial,_ => throw new IOException("synthetic rollback failure")); }
+            catch (IOException) { }
+            check(File.Exists(configPath + ".pending") && File.ReadAllText(configPath) == committed, "A failed startup repair retains the pending marker and last committed settings");
+            check(stage.Recover(initial, enabled => restored = !enabled) && restored && !File.Exists(configPath+".pending"),
+                "Interrupted settings preparation restores startup from the prior commit");
+            await CheckBlockedCommit(trial.FullName);
+            bool approved = false;
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var writes = new List<bool>();
+            using var isolated = new Controller(initial,(_,_) => Task.FromResult(frame),
+                configureAutomatic: async _ => {gate.TrySetResult(); await answer.Task; if (!approved) throw new OperationCanceledException();},
+                automaticReady: () => false,registerStartup: enabled => writes.Add(enabled),
+                themePacks:new ThemePacks(Path.Combine(trial.FullName,"packs")), settingsFile:configPath);
+            await isolated.Start();
+            var pendingSave = isolated.ApplySettings(draft,"ambient");
+            using var probe = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+            try {
+                await gate.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                check(File.ReadAllText(configPath) == committed && File.Exists(configPath+".pending") && writes.Count == 0,
+                    "Draft does not change settings or startup while awaiting approval");
+                check((await probe.GetAsync($"http://127.0.0.1:{initial.Port}/api/preview")).IsSuccessStatusCode &&
+                    (int)(await probe.GetAsync($"http://127.0.0.1:{draft.Port}/api/preview")).StatusCode == 503,
+                    "Old port remains live while candidate port refuses draft traffic");
+            } finally { answer.TrySetResult(); }
+            try { await pendingSave; throw new Exception("Expected cancellation"); } catch (OperationCanceledException) { }
+            check(!File.Exists(configPath+".pending") && File.ReadAllText(configPath) == committed && writes.Count==0,
+                "Cancellation discards the staged file without a transient startup edit");
+            using var occupied = new TcpListener(IPAddress.Loopback,0);
+            occupied.Start();
+            var conflict = initial.Copy();
+            conflict.Port = ((IPEndPoint)occupied.LocalEndpoint).Port;
+            try { await isolated.ApplySettings(conflict); throw new Exception("Expected port conflict"); } catch (IOException) { }
+            check(isolated.Settings.Port==initial.Port && !File.Exists(configPath+".pending") &&
+                (await probe.GetAsync($"http://127.0.0.1:{initial.Port}/api/preview")).IsSuccessStatusCode,
+                "A port conflict leaves the previous service available");
+            approved = true;
+            await isolated.ApplySettings(draft,"ambient");
+            check(writes.SequenceEqual(new[]{true}) && !File.Exists(configPath+".pending") &&
+                JsonSerializer.Deserialize<Settings>(File.ReadAllText(configPath))?.PanelTheme == "ambient" &&
+                (await probe.GetAsync($"http://127.0.0.1:{draft.Port}/api/preview")).IsSuccessStatusCode,
+                "Approval commits settings and activates the candidate listener");
+        } finally { trial.Delete(true); }
+
+        async Task CheckBlockedCommit(string directory) {
+            string file = Path.Combine(directory, "blocked.json");
+            var initial = MakeSettings();
+            var next = initial.Copy(); next.AutoFullCollection = true;
+            var calls = new List<bool>();
+            using var preflight = new Controller(initial, (_, _) => Task.FromResult(frame),
+                configureAutomatic: value => { calls.Add(value); return Task.CompletedTask; },
+                registerStartup: calls.Add, themePacks: new ThemePacks(Path.Combine(directory, "packs")), settingsFile: file);
+            string original = JsonSerializer.Serialize(initial);
+            File.WriteAllText(file, original);
+            async Task VerifyBlocked(string cause) {
+                try { await preflight.ApplySettings(next.Copy()); throw new Exception("Expected blocked settings target"); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                check(calls.Count == 0 && !File.Exists(file + ".pending") && !preflight.Settings.AutoFullCollection,
+                    cause + " prevents both startup and automatic task edits before prompting");
+            }
+            File.SetAttributes(file, FileAttributes.ReadOnly);
+            try { await VerifyBlocked("Read-only settings"); }
+            finally { File.SetAttributes(file, FileAttributes.Normal); }
+            foreach (var share in new[] { FileShare.None, FileShare.ReadWrite }) {
+                using var locked = File.Open(file, FileMode.Open, FileAccess.Read, share);
+                await VerifyBlocked("Settings opened with " + share);
+            }
+            check(File.ReadAllText(file) == original, "Blocked writes preserve the original settings bytes");
+
+            // Fail either the startup registration itself, or the real File.Move
+            // after an injected approval. No task or Run key is changed.
+            const string startupFailure = "Simulated startup registration failure";
+            foreach (var (wasOn, repair, cancelUndo, failStartup) in new[] {
+                (false, false, false, false), (true, false, false, false), (true, true, false, false),
+                (false, false, true, false), (true, false, true, false),
+                (false, false, false, true), (true, false, false, true)
+            }) {
+                var saved = MakeSettings(wasOn);
+                string committed = JsonSerializer.Serialize(saved);
+                File.WriteAllText(file, committed);
+                var draft = saved.Copy();
+                draft.AutoFullCollection = draft.StartWithWindows = repair || !wasOn;
+                bool taskOn = wasOn, startupOn = wasOn;
+                int startupCalls = 0;
+                calls.Clear();
+                FileStream? blocker = null;
+                using var instance = new Controller(saved, (_, _) => Task.FromResult(frame),
+                    configureAutomatic: value => {
+                        calls.Add(value);
+                        if (cancelUndo && calls.Count == 2) throw new OperationCanceledException("Simulated rollback cancellation");
+                        taskOn = value;
+                        return Task.CompletedTask;
+                    }, automaticReady: () => false,
+                    registerStartup: value => {
+                        startupOn = value;
+                        startupCalls++;
+                        if (failStartup) {
+                            if (startupCalls == 1) throw new IOException(startupFailure);
+                        } else blocker ??= File.Open(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    }, themePacks: new ThemePacks(Path.Combine(directory, "packs")), settingsFile: file);
+                try { await instance.ApplySettings(draft, "ambient", repair); throw new Exception("Expected settings commit failure"); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+                    if (cancelUndo)
+                        check(ex.InnerException is AggregateException { InnerExceptions.Count: 2 } &&
+                            ex.Message == instance.AutomaticCollectorNotice && ex.Message.Contains(wasOn ? "已移除" : "仍存在"),
+                            "Failed compensation preserves both errors and warns about the possible task state");
+                    else if (failStartup)
+                        check(ex.Message == startupFailure, "Startup registration failure remains visible after compensation");
+                } finally { blocker?.Dispose(); }
+                check(File.ReadAllText(file) == committed && instance.Settings == saved && startupCalls == 2 && startupOn == wasOn,
+                    "A failed publish restores startup and keeps the old settings and theme");
+                check(calls.SequenceEqual(repair ? new[] { true } : new[] { !wasOn, wasOn }) && taskOn == (cancelUndo ? !wasOn : wasOn),
+                    "Failed publication reverses only successful toggles, never reconfigures an approved repair");
+                check(File.Exists(file + ".pending") == cancelUndo, "An incomplete rollback retains the recovery marker");
+                if (cancelUndo)
+                    check(new SettingsCommit(file).Recover(saved, value => startupOn = value) && startupOn == wasOn
+                        && !File.Exists(file + ".pending") && File.ReadAllText(file) == committed,
+                        "Restart recovery preserves the prior commit after cancelled task compensation");
+            }
+        }
         string fixture = Path.Combine(Path.GetTempPath(), "PanelDeck-AutoTests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(fixture);
         try {

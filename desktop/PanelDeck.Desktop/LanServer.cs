@@ -34,6 +34,7 @@ public sealed class LanServer : IAsyncDisposable
     private readonly CancellationTokenSource stopped = new();
     private readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
     private int streams;
+    internal volatile bool Accepting = true;
     public string Address => server.Urls.First();
     public LanServer(string address, int port, Func<Snapshot> snapshot, Func<string> token,
         PairingWindow pairing, Action<int, bool> seen, Action hold, Func<string, bool, Task<string>>? changeTheme = null,
@@ -47,6 +48,7 @@ public sealed class LanServer : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 1024);
         server = builder.Build();
         server.Use(async (context, next) => {
+            if (!Accepting) { context.Response.StatusCode = 503; return; }
             context.Response.Headers.CacheControl = "no-store";
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             var remote = context.Connection.RemoteIpAddress;
@@ -102,17 +104,18 @@ public sealed class LanServer : IAsyncDisposable
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(c.RequestAborted, stopped.Token);
             ScreenDecision? lastScreen = null; PcState? lastPc = null; long lastSample = -1; long lastSend = 0; string? lastTheme = null;
             var connectedToken = token();
+            int lastInterval = -1;
             try {
                 while (!cancel.IsCancellationRequested && token() == connectedToken) {
                     var s = snapshot(); var now = Environment.TickCount64;
                     // Keep the stream alive even when the hardware sampling interval is longer.
-                    if (s.Screen != lastScreen || s.Pc != lastPc || s.Timestamp != lastSample || s.PanelTheme != lastTheme || now - lastSend >= 5000) {
+                    if (s.SampleIntervalMs != lastInterval || s.Screen != lastScreen || s.Pc != lastPc || s.Timestamp != lastSample || s.PanelTheme != lastTheme || now - lastSend >= 5000) {
                         var fresh = s with { SampleAgeMs = s.Timestamp <= 0 ? long.MaxValue : Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - s.Timestamp) };
                         await c.Response.WriteAsync("data: " + JsonSerializer.Serialize(fresh, json) + "\n\n", cancel.Token);
                         await c.Response.Body.FlushAsync(cancel.Token);
                         if (s.Screen != lastScreen) sent?.Invoke(phone.Address, s.Screen);
                         lastScreen = s.Screen; lastPc = s.Pc; lastSample = s.Timestamp; lastSend = now;
-                        lastTheme = s.PanelTheme;
+                        lastTheme = s.PanelTheme; lastInterval = s.SampleIntervalMs;
                     }
                     await Task.Delay(250, cancel.Token);
                 }
@@ -120,7 +123,13 @@ public sealed class LanServer : IAsyncDisposable
             finally { Interlocked.Decrement(ref streams); }
         });
         server.MapGet("/api/preview", () => Results.Json(Fresh()));
-        server.MapGet("/api/themes", () => Results.Json(packs.Refresh()));
+        server.MapGet("/api/themes", (HttpContext c) => {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(packs.Refresh(), json);
+            string tag = "\"" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) + "\"";
+            c.Response.Headers.ETag = tag;
+            return string.Equals(c.Request.Headers.IfNoneMatch.ToString(), tag, StringComparison.Ordinal)
+                ? Results.StatusCode(304) : Results.Bytes(bytes, "application/json");
+        });
         server.MapGet("/theme-packs/{id}/{file}", (HttpContext context, string id, string file) => {
             var version = context.Request.Query.TryGetValue("v", out var value) ? value.ToString() : null;
             var asset = packs.Find(id, file, version);
@@ -132,6 +141,29 @@ public sealed class LanServer : IAsyncDisposable
         foreach (var (route, file, mime) in new[] { ("/", "index.html", "text/html"), ("/panel.js", "panel.js", "text/javascript"), ("/panel.css", "panel.css", "text/css"), ("/network.css", "network.css", "text/css") }) {
             server.MapGet(route, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), mime));
         }
+        server.MapGet("/focus.css", () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", "focus.css"), "text/css"));
+        // Only ship named built-ins. User-supplied theme packs have their own
+        // authenticated routes and cannot add scripts to this inventory.
+        void Builtin(string asset, string mime) {
+            server.MapGet("/" + asset, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", asset), mime));
+        }
+        Builtin("deck.js", "text/javascript");
+        Builtin("instruments.js", "text/javascript");
+        Builtin("deck.css", "text/css");
+        Builtin("fonts.css", "text/css");
+        foreach (var skin in new[] { "atelier", "celestial", "collage", "performance", "prism", "rail", "petal", "opal" }) {
+            Builtin($"skins/{skin}.css", "text/css");
+            Builtin($"skins/{skin}.js", "text/javascript");
+        }
+        foreach (var font in new[] {
+            "anton-latin-400-normal", "barlow-condensed-latin-600-normal", "barlow-condensed-latin-800-normal",
+            "fraunces-latin-wght-normal", "ibm-plex-mono-latin-500-normal", "liyue-sc-800",
+            "manrope-latin-wght-normal", "space-grotesk-latin-wght-normal"
+        }) Builtin($"assets/{font}.woff2", "font/woff2");
+        Builtin("assets/loop.webp", "image/webp");
+        Builtin("assets/anastasya.jpg", "image/jpeg");
+        Builtin("assets/kafka.png", "image/png");
+        Builtin("assets/march.png", "image/png");
         foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio", "genshin", "starrail", "zzz" }) {
             var file = "layout-" + theme + ".css";
             server.MapGet("/" + file, () => Results.File(Path.Combine(AppContext.BaseDirectory, "panel", file), "text/css"));

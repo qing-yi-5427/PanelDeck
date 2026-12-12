@@ -1,5 +1,3 @@
-using System.Net.NetworkInformation;
-
 namespace PanelDeck;
 
 internal sealed class SettingsView : UserControl
@@ -10,6 +8,10 @@ internal sealed class SettingsView : UserControl
     private ThemePackDescriptor[] externalThemes = [];
     private string selectedTheme = PanelThemes.All[0].Id;
     private bool themeEdited, refreshingTheme;
+    private readonly HashSet<string> favorites = new();
+    private readonly UiButton quickPreview = UiTheme.Button("预览所选 ↗");
+    private UiButton? favorite;
+    private CheckBox? repairAutomatic;
     private int galleryRequest;
     internal bool Saving { get; private set; }
     internal Button SaveButton { get; }
@@ -28,6 +30,7 @@ internal sealed class SettingsView : UserControl
     private readonly List<UiButton> navButtons = new();
     private string pairingCode = "";
     private Action? refreshAddresses;
+    private readonly CheckBox otherAdapters = new() { Text = "显示虚拟网卡等其他地址", AutoSize = true, Visible = false };
     private bool tabActive;
     internal SettingsView(Controller controller, Action<bool> reset)
     {
@@ -50,11 +53,12 @@ internal sealed class SettingsView : UserControl
             var next = controller.Settings.Copy();
             foreach (var copy in copyEdits) copy(next);
             Saving = true; Enabled = false;
-            try { await controller.ApplySettings(next, themeEdited ? selectedTheme : null); Saving = false; reset(true); }
+            try { await controller.ApplySettings(next, themeEdited ? selectedTheme : null, repairAutomatic?.Checked == true); Saving = false; reset(true); }
             catch (Exception ex) { message.Text = "保存失败：" + ex.Message; }
             finally { Saving = false; if (!IsDisposed) Enabled = true; }
         };
-        actions.Controls.AddRange([SaveButton, discard]); body.Controls.Add(actions);
+        quickPreview.Visible = false;
+        actions.Controls.AddRange([SaveButton, discard, quickPreview]); body.Controls.Add(actions);
         timer.Tick += (_, _) => {
             RefreshPairing(); RefreshThemeSelection();
             if (SelectedSection == 1 && controller.Themes.HasPendingChanges) RefreshThemeGallery();
@@ -103,6 +107,7 @@ internal sealed class SettingsView : UserControl
             navButtons[previous].Selected = false;
         }
         SelectedSection = index;
+        quickPreview.Visible = index == 1;
         navButtons[index].Selected = true;
         section.Show();
         if (index == 0 && tabActive) refreshAddresses?.Invoke();
@@ -123,6 +128,8 @@ internal sealed class SettingsView : UserControl
         var urls = pairingAddress = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "手机可访问的电脑地址" };
         urls.SelectedIndexChanged += (_, _) => RefreshPairing();
         Row(network, "电脑地址", urls);
+        Row(network, "", otherAdapters);
+        otherAdapters.CheckedChanged += (_,_) => refreshAddresses?.Invoke();
         var pair = UiTheme.Button("生成配对码", () => { pairingCode = controller.Pairing.Open(); RefreshPairing(); timer.Start(); }, primary: true); pair.Width = 160; Row(network, "临时配对", pair);
         pairing = UiTheme.Label("尚未开启配对", 19, UiTheme.Blue, true);
         Row(network, "配对码", pairing);
@@ -157,19 +164,19 @@ internal sealed class SettingsView : UserControl
         Section(network, "联动诊断");
         linkStatus = UiTheme.Label(controller.LinkDiagnostics, 9, UiTheme.Ink);
         Row(network, "手机反馈", linkStatus);
+        var refresh = UiTheme.Button("刷新地址与诊断", () => {
+            refreshAddresses?.Invoke(); linkStatus.Text = controller.LinkDiagnostics;
+        });
+        refresh.Width = 182; Row(network, "重新检测", refresh);
         return network;
     }
     private async Task LoadAddresses(ComboBox urls, ComboBox address) {
         try {
-            var result = await Task.Run(() => (
-                Urls: controller.Addresses(),
-                Ips: NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
-                    .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
-                    .Where(ip => ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                    .Select(ip => ip.ToString()).Distinct().ToArray()));
+            var result = await Task.Run(controller.AddressOptions);
             if (IsDisposed || Disposing) return;
             string? previous = urls.SelectedItem as string;
-            urls.Items.Clear(); urls.Items.AddRange(result.Urls);
+            otherAdapters.Visible = result.All.Length > result.Preferred.Length;
+            urls.Items.Clear(); urls.Items.AddRange(otherAdapters.Checked ? result.All : result.Preferred);
             if (urls.Items.Count > 0) urls.SelectedIndex = previous != null && urls.Items.Contains(previous) ? urls.Items.IndexOf(previous) : 0;
             else message.Text = "尚未发现可配对的电脑地址，请检查局域网连接。";
             foreach (var ip in result.Ips)
@@ -179,7 +186,54 @@ internal sealed class SettingsView : UserControl
         }
     }
     private TableLayoutPanel BuildAppearance() {
-        var appearance = Page("面板外观", "电脑预览与手机面板，共用同一套主题。");
+        var appearance = Page("面板外观", "可先预览所选主题。保存后同步到手机，离线时会在下次连接后应用。");
+        void Preview(bool landscape) {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                controller.PreviewUrl(selectedTheme, landscape)) { UseShellExecute = true }); }
+            catch (Exception error) { ShowResult("预览打开失败，请检查默认浏览器。" + error.Message); }
+        }
+        var previews = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Top, Margin = new(0, 0, 0, 12) };
+        var portraitPreview = UiTheme.Button("竖屏预览 ↗", () => Preview(false)); portraitPreview.Width = 134;
+        var landscapePreview = UiTheme.Button("横屏预览 ↗", () => Preview(true)); landscapePreview.Width = 134;
+        quickPreview.Click += (_,_) => Preview(true);
+        var shortcuts = UiTheme.Button("收藏与最近 ▾");
+        shortcuts.Width = 138;
+        shortcuts.Click += (_,_) => {
+            var menu = new ContextMenuStrip();
+            menu.Closed += (_,_) => menu.Dispose();
+            void AddGroup(string title, IEnumerable<string> ids) {
+                menu.Items.Add(new ToolStripMenuItem(title) { Enabled = false });
+                int count = 0;
+                foreach (var id in ids.Distinct()) {
+                    var tile = tiles.Find(t => t.ThemeId == id);
+                    if (tile == null) continue;
+                    var item = new ToolStripMenuItem(tile.Text) { Checked = tile.Checked };
+                    item.Click += (_,_) => {
+                        if (tile.IsDisposed) return;
+                        tile.Checked = true; themeEdited = true;
+                        sections[1].ScrollControlIntoView(tile); tile.Focus();
+                    };
+                    menu.Items.Add(item); count++;
+                }
+                if (count == 0) menu.Items.Add(new ToolStripMenuItem("暂无主题") { Enabled = false });
+            }
+            AddGroup("收藏",favorites);
+            menu.Items.Add(new ToolStripSeparator());
+            AddGroup("最近使用",controller.Settings.RecentThemes.Prepend(controller.Settings.PanelTheme));
+            menu.Show(shortcuts,0,shortcuts.Height);
+        };
+        favorites.UnionWith(controller.Settings.FavoriteThemes);
+        copyEdits.Add(next => next.FavoriteThemes = favorites.ToArray());
+        favorite = UiTheme.Button("☆ 收藏");
+        favorite.Width = 112;
+        favorite.Click += (_,_) => {
+            if (!favorites.Add(selectedTheme)) favorites.Remove(selectedTheme);
+            RefreshFavorite();
+        };
+        previews.Controls.AddRange([portraitPreview, landscapePreview,shortcuts,favorite]);
+        appearance.RowStyles.Add(new(SizeType.AutoSize));
+        appearance.Controls.Add(previews, 0, appearance.RowCount++);
+        appearance.SetColumnSpan(previews, 2);
         themeGallery = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new(0) };
         for (int i = 0; i < 3; i++) themeGallery.ColumnStyles.Add(new(SizeType.Percent, 100f / 3));
         int galleryRow = appearance.RowCount++;
@@ -199,13 +253,6 @@ internal sealed class SettingsView : UserControl
         Row(appearance, "外置主题", import);
         Row(appearance, "", openFolder);
         Hint(appearance, "导入 ZIP 后可预览，再保存为手机主题。也可把解压后的主题放入文件夹。");
-        Section(appearance, "预览所选主题");
-        void Preview(bool landscape) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            controller.PreviewUrl(selectedTheme, landscape)) { UseShellExecute = true });
-        var portraitPreview = UiTheme.Button("竖屏预览 ↗", () => Preview(false)); portraitPreview.Width = 178;
-        var landscapePreview = UiTheme.Button("横屏预览 ↗", () => Preview(true)); landscapePreview.Width = 178;
-        Row(appearance, "手机比例", portraitPreview); Row(appearance, "横屏布局", landscapePreview);
-        Hint(appearance, "保存后同步到已配对手机；手机离线时会在下次连接后应用。");
         return appearance;
     }
     private async Task ImportTheme() {
@@ -260,6 +307,7 @@ internal sealed class SettingsView : UserControl
                 tile.CheckedChanged += (_, _) => {
                     if (!tile.Checked) return;
                     selectedTheme = theme.Id;
+                    RefreshFavorite();
                     if (!refreshingTheme) themeEdited = true;
                 };
                 tile.Click += (_, _) => themeEdited = true;
@@ -328,7 +376,8 @@ internal sealed class SettingsView : UserControl
         var hardware = Page("采集与运行", "调节采样速度，以及曜屏在电脑上的运行方式。");
         Section(hardware, "硬件数据");
         Hint(hardware, "完整采集提供游戏帧率及硬件支持的温度、功耗和风扇。可在下方开启自动采集，或在主界面仅授权本次运行。");
-        sample.Value = s.SampleSeconds; sleepingSample.Value = s.SleepSampleSeconds; Row(hardware, "亮屏采样 · 秒", sample); Row(hardware, "息屏采样 · 秒", sleepingSample);
+        sample.Value = s.SampleSeconds; sleepingSample.Value = s.SleepSampleSeconds; Row(hardware, "使用中采样 · 秒", sample); Row(hardware, "后台采样 · 秒", sleepingSample);
+        Hint(hardware, "电脑窗口或手机面板可见、正在记录游戏会话时使用“使用中”周期。旧版手机按在线状态判断。");
         gameFps.Checked = s.EnableGameFps; Row(hardware, "游戏帧率", gameFps);
         Hint(hardware, "授权后自动跟随前台全屏或无边框全屏程序，无需游戏名单或额外安装。仅手机在线且亮屏时采集。FPS 统计系统显示事件，含可追踪的生成帧；暂不支持时显示 —。帧率本身不需要 PawnIO 驱动。");
         fan.DropDownStyle = ComboBoxStyle.DropDownList; fan.Items.Add(new FanOption("", "自动识别（部分主板为暂定）"));
@@ -347,10 +396,16 @@ internal sealed class SettingsView : UserControl
         autoFull.Checked = s.AutoFullCollection; Row(hardware, "完整采集", autoFull);
         Hint(hardware, "首次开启并保存时确认一次 UAC，以后登录自动完整采集。关闭也需确认 UAC。需当前登录账户为 Windows 管理员；不会安装驱动。");
         if (s.AutoFullCollection) {
+            repairAutomatic = new CheckBox { Text = "保存时修复过期或缺失的自动采集配置（UAC）", AutoSize = true };
+            Row(hardware, "修复配置", repairAutomatic);
+            autoFull.CheckedChanged += (_, _) => {
+                repairAutomatic.Enabled = autoFull.Checked;
+                if (!autoFull.Checked) repairAutomatic.Checked = false;
+            };
             var status = Hint(hardware, "正在检查自动采集配置…", 10, UiTheme.Ink);
             _ = ReadStatus(status, () => AutomaticCollector.IsReady()
                 ? "自动采集配置就绪。"
-                : "自动采集配置需要修复：保留此开关并保存，完成一次管理员授权。");
+                : "自动采集需要修复。勾选上方修复选项并保存，完成一次管理员授权。");
         }
         startup.Checked = s.StartWithWindows || s.AutoFullCollection; startup.Enabled = !s.AutoFullCollection;
         autoFull.CheckedChanged += (_, _) => { if (autoFull.Checked) startup.Checked = true; startup.Enabled = !autoFull.Checked; };
@@ -394,6 +449,11 @@ internal sealed class SettingsView : UserControl
     private void RefreshThemeSelection() {
         if (themeEdited || tiles.Count == 0) return;
         SetThemeSelection(controller.Settings.PanelTheme);
+    }
+    private void RefreshFavorite() {
+        if (favorite == null) return;
+        favorite.Selected = favorites.Contains(selectedTheme);
+        favorite.Text = favorite.Selected ? "★ 已收藏" : "☆ 收藏";
     }
     private void SetThemeSelection(string id) {
         var tile = tiles.FirstOrDefault(t => t.ThemeId == id) ?? tiles[0];

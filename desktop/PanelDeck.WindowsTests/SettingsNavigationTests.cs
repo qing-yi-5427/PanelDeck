@@ -57,6 +57,13 @@ internal static class SettingsNavigationTests
         tabs.Settings.PerformClick();
         SettingsView Current() => Descendants(form).OfType<SettingsView>().Single(view => view.Visible);
         var first = Current();
+        var normalSize = form.Size;
+        form.Size = form.MinimumSize;
+        Application.DoEvents();
+        var saveBounds = form.RectangleToClient(first.SaveButton.RectangleToScreen(first.SaveButton.ClientRectangle));
+        check(form.ClientRectangle.Contains(saveBounds) && form.MinimumSize.Height <= form.DeviceDpi * 625 / 96,
+            "The settings footer remains reachable in the reduced-height window");
+        form.Size = normalSize;
         var setup = Find<Button>("允许局域网连接…");
         var portInput = Descendants(first).OfType<NumericUpDown>().Single(n => n.Maximum == 65535);
         portInput.Value = config.Port == 65535 ? config.Port - 1 : config.Port + 1;
@@ -71,8 +78,13 @@ internal static class SettingsNavigationTests
         check(controller.Pairing.IsActive, "Pairing opens inside the main window");
         Find<Button>("面板外观").PerformClick();
         var choices = Descendants(first).OfType<ThemeTile>().ToArray();
+        check(Find<Button>("横屏预览 ↗").PointToScreen(System.Drawing.Point.Empty).Y < choices[0].PointToScreen(System.Drawing.Point.Empty).Y,
+            "Theme preview actions appear before the gallery");
         check(choices.Length == PanelThemes.All.Length && choices.Single(t => t.Checked).ThemeId == "classic", "Thumbnail gallery selects the saved theme");
         choices.Single(t => t.ThemeId == "studio").Checked = true;
+        Find<Button>("☆ 收藏").PerformClick();
+        check(Find<Button>("★ 已收藏").Visible && config.FavoriteThemes.Length == 0,
+            "Favorites are local drafts until save");
         tabs.Overview.PerformClick();
         check(!controller.Pairing.IsActive && saved == null, "Switching tabs closes pairing without saving");
         tabs.Settings.PerformClick();
@@ -85,9 +97,12 @@ internal static class SettingsNavigationTests
         check(Current() == next && next.SelectedSection == 0 && form.Handle == handle, "Phone shortcut opens pairing in the same tab");
         Find<Button>("面板外观").PerformClick();
         Descendants(next).OfType<ThemeTile>().Single(t => t.ThemeId == "studio").Checked = true;
+        Find<Button>("☆ 收藏").PerformClick();
         next.SaveButton.PerformClick();
         var deadline = Environment.TickCount64 + 8000;
         while (!next.IsDisposed && Environment.TickCount64 < deadline) { Application.DoEvents(); Thread.Sleep(10); }
+        check(controller.Settings.FavoriteThemes.Contains("studio") && controller.Settings.RecentThemes[0] == "studio",
+            "Saving remembers the starred theme and most recent selection");
         check(next.IsDisposed && saved == "studio" && Current().SelectedSection == 1 && controller.Settings.Port == config.Port
             && controller.Settings.SampleSeconds == 7 && controller.Settings.ScreenOnDelaySeconds == 19 && controller.Settings.Token == config.Token,
             "Saving stays in the settings tab and preserves untouched values");
@@ -117,6 +132,31 @@ internal static class SettingsNavigationTests
         check(Descendants(Current()).OfType<ThemeTile>().All(t => t.ThemeId != "example") &&
             Descendants(Current()).OfType<ThemeTile>().Single(t => t.Checked).ThemeId == "studio",
             "Removing a draft external theme restores the saved selection");
+        // Exercise the actual asynchronous history controls using synthetic data only.
+        var game = new GameSessions(Path.Combine(themeRoot,"replay.json"));
+        long started = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()-3000;
+        game.Start(started);
+        game.Append(started+1000,new HardwareFrame(started+1000,"CPU","GPU",new() {
+            ["gameFps"] = new("FPS","FPS",90,"synthetic")
+        },[],null));
+        game.Stop(started+2000);
+        using var replay = new GameSessionForm(game) { Opacity = 0, ShowInTaskbar = false };
+        replay.Show();
+        var list = Descendants(replay).OfType<DataGridView>().Single();
+        var selection = Descendants(replay).OfType<Button>().Single(b => b.AccessibleName=="回放历史");
+        var keep = Descendants(replay).OfType<Button>().Single(b => b.Text=="保留这次");
+        WaitFor(() => list.RowCount==1 && keep.Enabled);
+        check(list.RowCount==1 && list[1,0].Value?.ToString()=="90" && selection.Text.Contains("02秒") && keep.Enabled,
+            "Replay picker opens the latest saved game and resolves its virtual row");
+        keep.PerformClick();
+        WaitFor(() => keep.Text=="取消保留" && keep.Enabled);
+        check(selection.Text.Contains('★') && game.History().Single().Pinned, "Pinning preserves the selected game and refreshes the menu");
+        var record = Descendants(replay).OfType<Button>().Single(b => b.Text=="开始记录");
+        record.PerformClick();
+        check(game.Recording && !selection.Enabled && !keep.Enabled, "Recording locks replay selection and pin actions");
+        record.PerformClick();
+        WaitFor(() => record.Enabled && selection.Enabled);
+        check(!game.Recording && list.RowCount==1 && selection.Text.Contains('★'), "Empty UI recording returns to the same pinned replay");
     }
 
     private static IEnumerable<Control> Descendants(Control root)

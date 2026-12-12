@@ -1,9 +1,9 @@
-// Isolated headless rendering. Never connects to the user's browser or live PC service.
+// Layout regressions in the CSS-only compatibility renderer. See also test-instruments.cjs.
 const {chromium} = require('playwright');
 const path = require('path'), fs = require('fs'), assert = require('assert/strict');
 const {pathToFileURL} = require('url');
-const legacy = ['classic','material','winui','flutter','glass'];
-const allThemes = [...legacy,'editorial','ambient','telemetry','studio','genshin','starrail','zzz','teyvat','express','interknot'];
+const legacy = require('./theme-catalog.json').filter(t=>t.dashboard).map(t=>t.id);
+const allThemes = require('./theme-catalog.json').map(t=>t.id);
 const selected = process.env.PANELDECK_THEMES?.split(',') || allThemes;
 const sizes = [[1200,2608],[1080,1920],[393,852],[800,1500],[1600,900],[960,432],[800,600]];
 const baseMetrics = {gameFps:144,gameFrameTime:6.9,gameFpsLow:103,cpuPower:105.8,gpuPower:288.6,cpuLoad:42,gpuLoad:98,cpuTemp:67,gpuTemp:73,cpuFan:1840,gpuFan:2150,cpuClock:5250,gpuClock:2820,ramLoad:48,ramUsed:30.7,vramLoad:72,vramUsed:22.4,netDownload:24600000,netUpload:3200000};
@@ -100,11 +100,15 @@ async function inspect(page, classic) {
   }, classic);
 }
 (async()=> {
-  const output=path.resolve(__dirname,'../artifacts/theme-layout'); fs.mkdirSync(output,{recursive:true});
-  const browser=await chromium.launch({headless:true,executablePath:process.env.PANELDECK_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+  const output=path.resolve(__dirname,'../artifacts/theme-layout/compatibility'); fs.mkdirSync(output,{recursive:true});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.PANELDECK_BROWSER||process.env.PREVIEW_BROWSER});
   const errors=[], failures=[]; let checks=0;
   try {
     const page=await browser.newPage(); page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(()=>{
+      const supports=CSS.supports.bind(CSS);
+      CSS.supports=(...args)=>args[0]!=='container-type:size' && supports(...args);
+    });
     for(const [width,height] of sizes) for(const theme of selected) {
       assert.ok(allThemes.includes(theme),'Unknown test theme');
       await page.setViewportSize({width,height});

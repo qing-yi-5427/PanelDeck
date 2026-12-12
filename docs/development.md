@@ -31,7 +31,27 @@
 
 Android 发行包运行 `./gradlew.bat assembleRelease`，使用 Android SDK 的 `apksigner` 签名，并与上一版 APK 的签名证书 SHA-256 比对后发布。
 
-省略 `-FrameworkDependent` 可生成附带 .NET 运行时的自包含包。`-OutputDirectory` 可指定独立输出目录，避免覆盖运行中的版本；`-IncludeDriver` 可额外打包 PawnIO 安装程序。运行包不是源码目录，更新前应从托盘完整退出旧程序。
+省略 `-FrameworkDependent` 可生成附带 .NET 运行时的自包含包。`-OutputDirectory` 可指定独立输出目录，避免覆盖运行中的版本。`-IncludeDriver` 可额外打包 PawnIO 安装程序。运行包与源码分开放置，更新前应从托盘完整退出旧程序。
+
+## 交付前复查安装包
+
+在 Windows 上用 PowerShell 7 运行下列命令，把路径换成本地构建产物。选用上一个已交付的 APK，保留原文件作为升级基准。输出目录必须是新目录，验证过程只在其中展开本地 MSI 并运行隐藏窗口检查，不会替换现有安装或连接手机。
+
+```powershell
+$packages = @{
+    Apk = "artifacts/release/PanelDeck-Android-2.12.0.apk"
+    PreviousApk = "artifacts/previous/PanelDeck-Android-2.11.0.apk"
+    BuildTools = "$env:LOCALAPPDATA/Android/Sdk/build-tools/36.0.0"
+    Msi = "artifacts/release/PanelDeck-PC-2.12.0-x64.msi"
+    PublishDirectory = "artifacts/publish-windows"
+    OutputDirectory = "artifacts/verify-2.12.0"
+}
+./desktop/test-release.ps1 @packages
+```
+
+检查项目包括 APK 包名、签名连续性、版本号递增、非调试标记、压缩包对齐、手机与电脑的版本一致性、MSI 展开清单和每个文件的 SHA-256、源码与两个安装包中全部嵌套资源和 18 张缩略图的路径与 SHA-256、Windows 隐藏窗口布局。通过后输出 `SHA256SUMS.txt`，可保留该文件和 `ui/runtime-checks.txt`，清理展开目录。另用测试机保留数据覆盖安装，检查原配对、主题、首次读数和切回前台。
+
+当前本地升级沿用已有证书。请将签名私钥及其备份与源码和安装包分开保存，报告、日志和自动化输入均无需包含私钥。计划更换签名时，先在独立设备验证旧版到新版的升级与数据保留路径。若计划建立独立发行渠道，可使用单独包名并提供重新配对和迁移说明。签名不匹配时停止覆盖安装，保留原有应用数据。
 
 ## 验证入口
 
@@ -43,19 +63,65 @@ dotnet run --project desktop/PanelDeck.WindowsTests -c Release
 ./desktop/build-presentmon.ps1 -TestOnly
 ./gradlew.bat assembleDebug lintDebug
 ./desktop/test-android-policy.ps1
+node desktop/sync-theme-catalog.cjs
 node desktop/test-panel.cjs
 node desktop/test-panel-themes.cjs
+node desktop/test-instruments.cjs
 node desktop/render-panel.cjs
 node desktop/test-panel-preview.cjs
+node desktop/test-panel-screenshots.cjs
 ```
 
-原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。当前十五主题渲染产物位于 `artifacts/theme-layout/`，均为明确标注的示例数据。
+原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。`test-instruments.cjs` 通过正式的 `PanelDeck` 接口验证 18 套内置主题、两种横屏精简视图和图表数据。`render-panel.cjs` 模拟旧版 WebView，回归兼容布局。渲染报告位于 `artifacts/theme-layout/`，使用本地合成数据。用 `PREVIEW_BROWSER` 指定 Edge 或 Chromium 的可执行文件路径。
+
+修改内置主题后运行 `node docs/next/render.cjs --app-images`，将内置面板的横竖屏图像写入文档并刷新两个应用共用的缩略图。运行 `node docs/next/portable.cjs` 和 `node docs/next/check.cjs` 导出并验证[离线预览](next/README.md)。
 
 扩展主题的安卓端到端测试使用 Android 模拟器和临时局域网服务。用 `./gradlew.bat -PthemePackTest=true assembleDebugAndroidTest` 构建测试 APK，安装对应应用及测试 APK 后执行 `adb shell am instrument -w com.paneldeck.aida.test/com.paneldeck.aida.ThemePackInstrumentation`。
+
+### 慢请求、亮灭屏与诊断
+
+只在隔离模拟器上运行此用例。测试会临时改写模拟器应用的配对信息和主题，并在结束时还原。模拟器保持默认的设备管理权限。先在独立终端运行回环服务，`--pulse-screen` 会在首个采样后第 600 到 2100 毫秒之间请求息屏。首个主题请求等待 3 秒后报错，首个状态请求等待 4 秒。`--reject-cobalt-once` 会模拟旧电脑首次拒绝新主题，检验手机本地保留选择、后续电脑切换与新版电脑同步。
+
+```powershell
+New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+"on" | Set-Content artifacts/fixture-state.txt
+dotnet run --project desktop/PanelDeck.PhoneTest -c Release -- (Resolve-Path artifacts/fixture-state.txt).Path --fail-theme-once --slow-feedback --pulse-screen --reject-cobalt-once
+```
+
+在第二个终端将 `$avd` 设为测试模拟器的序列号。确认未使用转发端口 19864。完成后关闭回环服务。
+
+```powershell
+if ($avd -notmatch '^emulator-\d+$') { throw '请选择隔离模拟器' }
+./gradlew.bat -PthemeSyncTest=true assembleDebug assembleDebugAndroidTest
+adb -s $avd install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -s $avd install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $avd reverse --no-rebind tcp:19864 tcp:19864
+if ($LASTEXITCODE) { throw '测试端口不可用' }
+try {
+    adb -s $avd shell am instrument -w -e pulseScreen true -e rejectCobaltOnce true com.paneldeck.aida.test/com.paneldeck.aida.ThemeSyncInstrumentation
+} finally {
+    adb -s $avd reverse --remove tcp:19864
+}
+```
+
+确认返回 PASS 以及 `offMs` 和 `onMs`，两者均为从应用首次观察到连接开始计时的经过时间。状态与主题回传阻塞期间仍应接收采样和亮灭指令。测试也覆盖保存中断、草稿取消、重连后同步、配对过期、地址错误、长周期采样和无可用值。
 
 普通测试不会安装运行时、配置防火墙或请求 UAC。真机测试使用独立夹具与临时 ADB 转发，仅用于测试，不属于产品的日常连接方式。
 
 Android 仪器测试结束后会停止被测试应用。需重新启动 `com.paneldeck.aida/.MainActivity`，必要时使用唤醒 action `com.paneldeck.aida.WAKE_PANEL`，并检查 `dumpsys activity service com.paneldeck.aida/.DesktopLinkService` 的连接和数据更新；仅启动命令成功不能证明已恢复面板。
+
+## 截图与真机常驻测试
+
+在安装了 Playwright 和 Edge 的 Windows 环境运行截图测试。可通过 `PANELDECK_BROWSER` 指定浏览器。脚本使用固定日期、合成数据与本地文件，不访问已配对电脑。覆盖 18 套主题的横竖屏，以及游戏和时钟的多种尺寸与连接状态。完整截图及差异见 `artifacts/screenshot-checks/`。只有确认视觉变更后才运行 `node desktop/test-panel-screenshots.cjs --update` 更新半尺寸参考图。浏览器和系统字体变化可能造成差异，更新基准前需查看原图。
+
+在已配对手机上保持测试场景、亮度与供电方式稳定，分别运行以下只读脚本。两条命令的输出路径都必须是新文件。创建同名加 `.stop` 后缀的空文件可在下一个采样点结束。
+
+```powershell
+./desktop/measure-android-power.ps1 -Serial $serial -OutputFile artifacts/phone-power.csv -Minutes 480
+./desktop/measure-android-render.ps1 -Serial $serial -OutputFile artifacts/phone-render.csv -Minutes 5
+```
+
+供电时的电量和电流反映电池净充放电变化，不能据此计算应用独立功耗。功耗脚本在电池读数达到 42 °C 时结束采样。绘制脚本读取本应用的帧时间戳并去重，统计实际读到的帧。详细记录与系统累计计数的采样范围可能不同。测试不会清空计数、改变系统设置或开启额外唤醒锁。
 
 ## 发布与验收
 

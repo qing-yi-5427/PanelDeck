@@ -6,8 +6,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $wix = (Resolve-Path -LiteralPath $WixBin).Path
 $publish = (Resolve-Path -LiteralPath $PublishDirectory).Path
-$version = ([xml](Get-Content "$PSScriptRoot/PanelDeck.Desktop/PanelDeck.Desktop.csproj" -Raw)).Project.PropertyGroup.Version
-$out = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($OutputDirectory)).FullName
+$version = ([xml](Get-Content -LiteralPath "$PSScriptRoot/PanelDeck.Desktop/PanelDeck.Desktop.csproj" -Raw)).Project.PropertyGroup.Version
+# Resolve against the caller's PowerShell location, even after Set-Location.
+$out = [IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)).FullName
 $work = [IO.Directory]::CreateDirectory((Join-Path ([IO.Path]::GetTempPath()) ("PanelDeck-msi-" + [guid]::NewGuid()))).FullName
 try {
     $files = Join-Path $work 'files.wxs'

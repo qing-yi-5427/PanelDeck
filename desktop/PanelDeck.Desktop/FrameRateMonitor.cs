@@ -25,6 +25,8 @@ internal sealed class FrameRateMonitor : IDisposable
             catch (Exception ex) { failure = "帧率采集不可用"; retryAt = Environment.TickCount64 + 30000; DiagnosticLog.Write("fps-start", ex); }
         }
         var value = trace?.Read();
+        if (trace?.Statistics.AgeMs is >= 1000 and var age)
+            return Missing($"{next.Name} · 暂无新帧，距上帧 {age / 1000.0:0.0} 秒");
         return new("显示帧率", "FPS", value, next.Name + " · " + (failure ?? (value == null ? "显示帧率暂不可用" : "显示 FPS")),
             trace?.Statistics.FrameTimeMs, trace?.Statistics.Low1Percent);
     }

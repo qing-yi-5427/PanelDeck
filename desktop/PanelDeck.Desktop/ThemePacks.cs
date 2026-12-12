@@ -8,7 +8,10 @@ using Microsoft.Win32.SafeHandles;
 
 namespace PanelDeck;
 
-public sealed record ThemePackDescriptor(string Id, string Name, string Description, bool Landscape, string[] Assets, string Version);
+public sealed record ThemePackDescriptor(string Id, string Name, string Description, bool Landscape, string[] Assets, string Version)
+{
+    public IReadOnlyDictionary<string, string>? Digests { get; init; }
+}
 
 public sealed partial class ThemePacks : IDisposable
 {
@@ -168,7 +171,10 @@ public sealed partial class ThemePacks : IDisposable
             Append(hash, file.Bytes);
         }
         var version = Convert.ToHexStringLower(hash.GetHashAndReset());
-        return new(new(id, manifest.Name.Trim(), manifest.Description?.Trim() ?? "", manifest.Landscape, manifest.Assets, version), files);
+        var descriptor = new ThemePackDescriptor(id, manifest.Name.Trim(), manifest.Description?.Trim() ?? "", manifest.Landscape, manifest.Assets, version) {
+            Digests = files.ToDictionary(f => f.Key, f => Convert.ToHexStringLower(SHA256.HashData(f.Value.Bytes)), StringComparer.Ordinal)
+        };
+        return new(descriptor, files);
     }
 
     private static bool ValidText(string? text, int max) =>

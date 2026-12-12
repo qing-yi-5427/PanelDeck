@@ -91,7 +91,7 @@ public static class AutomaticCollector
         if (pid <= 0 || ticks <= 0) throw new ArgumentException("无效的主程序身份。");
         return WithTask<string>(t => {
             if (!ValidTask((string)t.Xml, UserSid, CurrentBundleId, out var exe) || BundleId(Path.GetDirectoryName(exe)!) != CurrentBundleId)
-                throw new InvalidOperationException("自动采集需修复：请在设置中保留开关并重新保存。");
+                throw new InvalidOperationException("自动采集需要修复，请在“采集与运行”勾选修复并保存。");
             object? running = null;
             try { running = t.Run(new string[] { pid.ToString(), ticks.ToString(), nonce }); }
             finally { Release(running); }

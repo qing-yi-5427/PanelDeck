@@ -27,7 +27,11 @@ public static class ScreenFollowModes
 public sealed record Snapshot(long Timestamp, string Computer, ScreenDecision Screen,
     string Cpu, string Gpu, Dictionary<string, Metric> Metrics, string? Warning,
     PcState? Pc = null, long SampleAgeMs = 0, int ProtocolVersion = 2, string? PanelTheme = null,
-    int FeedbackVersion = 1);
+    int FeedbackVersion = 1, int SampleIntervalMs = 0)
+{
+    public static int ExpiryMs(int intervalMs) => Math.Max(20_000, 2 * Math.Clamp(intervalMs, 0, 60_000) + 2_000);
+    public int StaleAfterMs => ExpiryMs(SampleIntervalMs);
+}
 
 public sealed record PanelThemeOption(string Id, string Name, string Description)
 {
@@ -38,21 +42,24 @@ public static class PanelThemes
 {
     private static readonly Regex PackId = new(@"\A[a-z][a-z0-9-]{0,39}\z", RegexOptions.CultureInvariant);
     public static readonly PanelThemeOption[] All = [
-        new("classic", "经典 · 仪表盘", "经典双列仪表，大字读数与清晰分区。"),
-        new("material", "Material · 安卓", "柔和配色与圆角卡片。"),
-        new("winui", "WinUI · 微软", "清晰分区与细腻描边。"),
-        new("flutter", "Flutter · 清新卡片", "轻盈卡片与鲜明重点色。"),
-        new("glass", "macOS · 玻璃质感", "半透明层次与柔和光感。"),
-        new("editorial", "纸页 · 数据周刊", "暖纸色与章节排版，支持横竖屏重排。"),
-        new("ambient", "静夜 · 桌面时钟", "深色背景、大时钟与紧凑读数，支持横竖屏重排。"),
-        new("telemetry", "遥测 · 性能座舱", "全宽 CPU / GPU 数据轨道，支持横竖屏重排。"),
-        new("studio", "拼贴 · 硬件工作室", "GPU 主卡与非对称信息块，支持横竖屏重排。"),
-        new("genshin", "风起 · 元素罗盘", "金色描边与元素刻度，罗盘式时钟，CPU / GPU 命座对称排列，支持横竖屏重排。"),
-        new("starrail", "光锥 · 银河时刻", "深空星轨与列车车厢，CPU / GPU 沿轨道逐节展开，支持横竖屏重排。"),
-        new("zzz", "街区 · 荧光终端", "黑白高对比街区终端，荧光青柠细线与分段读数，支持横竖屏重排。"),
-        new("teyvat", "圣遗物 · 千岩词条", "以勋绩之花作物品图标，CPU 与 GPU 占用率作主词条，温度、风扇与频率分行显示。"),
-        new("express", "星穹铁道", "六块碎片分别显示 GPU 占用率、温度、风扇转速、频率、功耗和显存占用率，对应读数有效时节点点亮。"),
-        new("interknot", "六分街 · 深夜频道", "奶油色 CRT 和荧光帧率读数，显示连接状态与帧时间。")
+        new("classic", "曜石双擎 · 经典仪表", "黑金双表盘，处理器和显卡一眼对照。"),
+        new("material", "花时 · Material", "花瓣帧率与彩色资源卡。"),
+        new("winui", "云绸 · WinUI", "蓝色飘带，帧率曲线与双栏读数。"),
+        new("flutter", "Flutter · 跃迁", "折纸飞鸟与青粉负载图。"),
+        new("petal", "Flutter · 清新卡片", "浅色卡片、明快配色与分区读数。"),
+        new("glass", "macOS · 熔光", "暖紫流光和半透明弧形仪表。"),
+        new("opal", "macOS · 柔光玻璃", "蓝粉折光、浅色玻璃与双负载环。"),
+        new("editorial", "铅印时刻 · 数据周刊", "红黑排印和暖白纸面。"),
+        new("ambient", "暮光湖畔 · 静夜", "湖畔日落、大时钟和负载曲线。"),
+        new("telemetry", "红线疾驰 · 遥测", "赛车仪表与红色帧率曲线。"),
+        new("studio", "拼贴 · 硬件工作室", "深绿显卡主卡、橙白功耗图和暖色拼贴。"),
+        new("cobalt", "钴蓝回环 · 立体拼贴", "金属回环与钴蓝、黑白卡片。"),
+        new("genshin", "冰之女皇 · 原神", "安娜丝塔夏与冰蓝、金色双表盘。"),
+        new("starrail", "三月七 · 崩坏：星穹铁道", "三月七与星轨通票帧率计。"),
+        new("zzz", "空洞深潜 · 绝区零", "荧光路线、电视墙和橙蓝终端。"),
+        new("teyvat", "千岩牢固 · 原神", "勋绩之花与圣遗物词条。"),
+        new("express", "卡芙卡 · 崩坏：星穹铁道", "六枚星魂随显卡数据逐项亮灭。"),
+        new("interknot", "六分街 · 绝区零", "六分街录像店与双录像带仪表。")
     ];
     public static bool IsKnown(string? id)
     {
@@ -80,6 +87,13 @@ public sealed class Settings
     public string CpuFanId { get; set; } = "";
     // Empty until the first phone connects, preserving its existing selection on upgrade.
     public string PanelTheme { get; set; } = "";
+    public string[] FavoriteThemes { get; set; } = [];
+    public string[] RecentThemes { get; set; } = [];
+    public void RememberTheme(string theme)
+    {
+        RecentThemes = (RecentThemes ?? []).Prepend(PanelTheme).Prepend(theme).Where(PanelThemes.IsPackId).Distinct().Take(6).ToArray();
+        PanelTheme = theme;
+    }
     public string ScreenFollow { get; set; } = ScreenFollowModes.Power;
     // Seconds to wait after the monitor lights up before the phone is allowed to light.
     public int ScreenOnDelaySeconds { get; set; } = 0;
@@ -103,6 +117,8 @@ public sealed class Settings
         if (AutoFullCollection) StartWithWindows = true;
         CpuFanId ??= "";
         if (!PanelThemes.IsPackId(PanelTheme)) PanelTheme = "";
+        FavoriteThemes = (FavoriteThemes ?? []).Where(PanelThemes.IsPackId).Distinct().Take(80).ToArray();
+        RecentThemes = (RecentThemes ?? []).Where(PanelThemes.IsPackId).Distinct().Take(6).ToArray();
         ScreenFollow = ScreenFollowModes.Normalize(ScreenFollow);
         ScreenOnDelaySeconds = Math.Clamp(ScreenOnDelaySeconds, 0, 60);
         Port = Math.Clamp(Port, 1024, 65535);

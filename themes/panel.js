@@ -1,8 +1,9 @@
 (() => {
   const panel = document.getElementById('panel');
-  const themes = ['classic', 'material', 'winui', 'flutter', 'glass', 'editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
-  const layoutThemes = ['editorial', 'ambient', 'telemetry', 'studio', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
+  const themes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'editorial', 'ambient', 'telemetry', 'studio', 'cobalt', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
+  const dashboardThemes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'cobalt'];
   let packs = new Map(), packLink, requestedTheme = 'classic';
+  let layout = 'full';
   const fit = () => {
     // A fixed origin avoids the unscaled canvas affecting percentage centering.
     // visualViewport also covers a WebView with page zoom or a resized keyboard.
@@ -10,7 +11,12 @@
     const width = Math.max(1, viewport?.width || innerWidth);
     const availableHeight = Math.max(1, viewport?.height || innerHeight);
     const id = document.body.dataset?.theme;
-    const landscape = width > availableHeight && (layoutThemes.includes(id) || packs.get(id)?.landscape);
+    if (document.body.dataset) {
+      if (width > availableHeight && layout !== 'full') document.body.dataset.focus = layout;
+      else delete document.body.dataset.focus;
+    }
+    const landscape = width > availableHeight && (themes.includes(id) || packs.get(id)?.landscape);
+    document.body.classList[dashboardThemes.includes(id) ? 'add' : 'remove']('dashboard');
     const canvasWidth = landscape ? 2000 : 1200;
     const height = landscape ? Math.max(1040, Math.min(1700, canvasWidth * availableHeight / width)) :
       Math.max(2200, Math.min(3200, canvasWidth * availableHeight / width));
@@ -22,13 +28,31 @@
     panel.style.transform = `translate(${left}px,${top}px) scale(${scale})`;
     document.body.classList[!landscape && height < 2400 ? 'add' : 'remove']('compact');
     document.body.classList[landscape ? 'add' : 'remove']('landscape');
+    const scene=document.body.dataset?.focus || (themes.includes(id) ? id : null);
+    window.Instruments?.fit(scene,width,availableHeight,viewport?.offsetLeft||0,viewport?.offsetTop||0);
   };
   addEventListener('resize', fit);
   window.visualViewport?.addEventListener('resize', fit);
   window.visualViewport?.addEventListener('scroll', fit);
-  fit();
-  let paused = false, connected = false, receivedAt = 0, sampleAge = 0, poll;
+  let staleAfter = 20000, sampleTimestamp = 0;
+  let paused = false, connected = false, receivedAt = 0, sampleAge = 0, waiting = false, poll;
   const el = id => document.getElementById(id);
+  const metrics = Array.from(document.querySelectorAll('[data-key]'));
+  const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  const title = (node, value) => { if (node.title !== value) node.title = value; };
+  function availability(node, available) {
+    const value = String(available);
+    if (node.dataset.available !== value) node.dataset.available = value;
+  }
+  function gauges(cpu, gpu, ram, vram) {
+    for (const [id, value] of [['cpu-ring',cpu],['gpu-ring',gpu]]) {
+      const style = el(id).style;
+      if (style.getPropertyValue?.('--value') !== String(value)) style.setProperty('--value', value);
+    }
+    for (const [id, value] of [['ram-bar',ram],['vram-bar',vram]]) {
+      if (el(id).style.width !== value + '%') el(id).style.width = value + '%';
+    }
+  }
   function formatRate(value) {
     if (!Number.isFinite(value) || value < 0) return ['—','B/s'];
     const units = ['B/s','KB/s','MB/s','GB/s'];
@@ -37,27 +61,79 @@
     if (unit > 0 && Number(scaled.toFixed(1)) >= 1000 && unit < units.length - 1) { scaled /= 1000; unit++; }
     return [scaled.toFixed(unit === 0 ? 0 : 1),units[unit]];
   }
+  const focus = el('focus');
+  const mirror = Array.from(focus?.querySelectorAll?.('[data-metric]') || [])
+    .map(node => [node,metrics.find(m => m.dataset.key === node.dataset.metric)]);
+  let levelText = '';
+  function syncFocus() {
+    window.Instruments?.sync();
+    if (!document.body.dataset?.focus) return;
+    const live = el('freshness').textContent === 'LIVE';
+    if (focus.dataset.live !== String(live)) focus.dataset.live = String(live);
+    put(el('focus-mode'), layout === 'clock' ? '桌面' : '游戏');
+    put(el('focus-state'), live ? '电脑已连接' : !connected ? '电脑已断开' : waiting ? '等待首次采样' : '等待新采样');
+    put(el('focus-phone'), levelText);
+    for (const [node,src] of mirror) {
+      put(node,src.textContent);
+      const key = node.dataset.metric;
+      if (key === 'gameFps') {
+        const long = String(src.textContent.length > 3);
+        if (node.dataset.long !== long) node.dataset.long = long;
+      }
+      if (key.endsWith('Load')) {
+        const style = el('focus-' + key).style;
+        const scale = 'scaleX(' + Math.max(0,Math.min(1, Number(src.textContent) / 100 || 0)) + ')';
+        if (style.transform !== scale) style.transform = scale;
+      }
+    }
+    put(el('focus-source'), el('fps-source').textContent || '显示帧率');
+    put(el('focus-low'), el('fps-low-window').textContent === '统计中' ? '统计中' : 'FPS');
+    put(el('focus-down'),el('download-unit').textContent);
+    put(el('focus-up'),el('upload-unit').textContent);
+  }
   function tick() {
     if (paused) return;
     const d = new Date();
+    window.Instruments?.clock(d);
     const pad = n => String(n).padStart(2, '0');
-    el('clock').innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}<span>:${pad(d.getSeconds())}</span>`;
-    el('date').textContent = `${d.getFullYear()} / ${pad(d.getMonth()+1)} / ${pad(d.getDate())}`;
-    el('weekday').textContent = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][d.getDay()];
+    if (document.body.dataset?.focus) {
+      const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+      put(el('focus-time'),hm);
+      put(el('focus-hm'),hm);
+      put(el('focus-day'),(d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日　星期' + '日一二三四五六'[d.getDay()]);
+    }
+    const clock = el('clock');
+    if (clock.firstChild) put(clock.firstChild, `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+    if (clock.lastElementChild) put(clock.lastElementChild, ':' + pad(d.getSeconds()));
+    put(el('date'), `${d.getFullYear()} / ${pad(d.getMonth()+1)} / ${pad(d.getDate())}`);
+    put(el('weekday'), ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][d.getDay()]);
     if (connected && performance.now() - receivedAt > 12000) window.PanelDeck.offline();
-    else if (connected && sampleAge + performance.now() - receivedAt > 20000) staleSample();
+    else if (connected && !waiting && sampleAge + performance.now() - receivedAt > staleAfter) staleSample();
   }
   function staleSample() {
-    document.body.classList.add('stale');
-    el('freshness').textContent = '等待新采样';
-    clearFrames(); el('fps-source').textContent = '等待新采样';
-    el('status').textContent = '●  已连接 · 硬件数据暂未更新';
+    clearReadings('等待新采样');
+    put(el('freshness'), '等待新采样');
+    put(el('reason'), '上次采样在 ' + Math.floor((sampleAge + performance.now() - receivedAt) / 1000) + ' 秒前');
+    put(el('status'), '●  已连接 · 硬件数据暂未更新');
+    syncFocus();
   }
-  function clearFrames() {
-    for (const id of ['game-fps','game-frame-time','game-fps-low']) el(id).textContent = '—';
-    el('fps-low-window').textContent = '30s';
+  function clearReadings(reason) {
+    window.Instruments?.reset();
+    if (!document.body.classList.contains?.('stale')) document.body.classList.add('stale');
+    for (const node of metrics) {
+      put(node, '—'); availability(node, false); title(node, reason);
+      if (node.dataset.format === 'rate') put(el(node.dataset.unit), 'B/s');
+    }
+    put(el('fps-low-window'), '30s');
+    put(el('fps-source'), reason); title(el('fps-source'), reason);
+    gauges(0, 0, 0, 0);
   }
   window.PanelDeck = {
+    setLayout(id) {
+      layout = ['clock','game'].includes(id) ? id : 'full';
+      fit(); tick(); syncFocus();
+      return layout;
+    },
     setThemePacks(entries) {
       if (!Array.isArray(entries)) return;
       const next = new Map();
@@ -94,45 +170,83 @@
       if (location.protocol !== 'file:' && !/(?:^#|&)theme=/.test(location.hash || '') && data.panelTheme && requestedTheme !== data.panelTheme) {
         window.PanelDeck.setTheme(data.panelTheme);
       }
-      connected = true; receivedAt = performance.now(); sampleAge = Math.max(0, Number(data.sampleAgeMs) || 0);
-      document.body.classList.remove('stale');
-      el('status').className = ''; el('status').textContent = '●  电脑已连接';
-      el('cpu-name').textContent = data.cpu; el('gpu-name').textContent = data.gpu;
-      el('reason').textContent = data.screen.reason;
-      el('freshness').textContent = 'LIVE';
-      el('cpu-fan-label').textContent = 'FAN 1';
-      for (const node of document.querySelectorAll('[data-key]')) {
+      const now = performance.now();
+      const age = Math.max(0, Number(data.sampleAgeMs) || 0);
+      // A keepalive can carry the previous sample. Advance its age monotonically.
+      sampleAge = connected && data.timestamp > 0 && sampleTimestamp === data.timestamp ?
+        Math.max(age, sampleAge + now - receivedAt) : age;
+      sampleTimestamp = data.timestamp;
+      staleAfter = Math.max(20000, Math.min(122000, Number(data.staleAfterMs) || 20000));
+      connected = true; receivedAt = now;
+      if (el('status').className) el('status').className = '';
+      put(el('cpu-name'), data.cpu); put(el('gpu-name'), data.gpu);
+      waiting = data.timestamp === 0 || sampleAge >= Number.MAX_SAFE_INTEGER;
+      if (waiting) {
+        clearReadings('等待首次采样');
+        put(el('status'), '●  已连接 · 等待首次采样');
+        put(el('reason'), '请确认电脑端采集状态');
+        put(el('freshness'), '等待数据'); syncFocus();
+        return;
+      }
+      if (sampleAge > staleAfter) return staleSample();
+      if (document.body.classList.contains?.('stale')) document.body.classList.remove('stale');
+      put(el('status'), '●  电脑已连接');
+      put(el('reason'), data.screen.reason);
+      put(el('freshness'), 'LIVE');
+      put(el('cpu-fan-label'), 'FAN 1');
+      for (const node of metrics) {
         const metric = data.metrics[node.dataset.key];
-        node.dataset.available = String(Number.isFinite(metric?.value));
+        availability(node, Number.isFinite(metric?.value) && (node.dataset.format !== 'rate' || metric.value >= 0));
         if (node.dataset.format === 'rate') {
           const [value,unit] = formatRate(metric?.value);
-          node.textContent = value; el(node.dataset.unit).textContent = unit;
-        } else node.textContent = metric && Number.isFinite(metric.value) ? metric.value.toFixed(Number(node.dataset.decimals || 0)) : '—';
-        node.title = metric?.source || '暂不可用';
+          put(node, value); put(el(node.dataset.unit), unit);
+        } else put(node, metric && Number.isFinite(metric.value) ? metric.value.toFixed(Number(node.dataset.decimals || 0)) : '—');
+        title(node, metric?.source || '暂不可用');
       }
-      el('fps-source').textContent = data.metrics.gameFps?.source || '当前电脑版本未提供帧率';
-      el('fps-source').title = el('fps-source').textContent;
+      put(el('fps-source'), data.metrics.gameFps?.source || '当前电脑版本未提供帧率');
+      title(el('fps-source'), el('fps-source').textContent);
       const low = data.metrics.gameFpsLow;
-      el('fps-low-window').textContent = low && !Number.isFinite(low.value) && Number.isFinite(data.metrics.gameFps?.value) ? '统计中' : '30s';
+      put(el('fps-low-window'), low && !Number.isFinite(low.value) && Number.isFinite(data.metrics.gameFps?.value) ? '统计中' : '30s');
       const value = key => Math.max(0, Math.min(100, data.metrics[key]?.value || 0));
-      el('cpu-ring').style.setProperty('--value', value('cpuLoad'));
-      el('gpu-ring').style.setProperty('--value', value('gpuLoad'));
-      el('ram-bar').style.width = value('ramLoad') + '%'; el('vram-bar').style.width = value('vramLoad') + '%';
-      if (sampleAge > 20000) staleSample();
+      gauges(value('cpuLoad'), value('gpuLoad'), value('ramLoad'), value('vramLoad'));
+      window.Instruments?.record(data);
+      syncFocus();
     },
-    offline() { clearFrames(); el('fps-source').textContent = '电脑已断开'; connected = false; document.body.classList.add('stale'); el('status').className = 'offline'; el('status').textContent = '○  电脑连接已中断'; el('freshness').textContent = '数据已过期'; },
-    pause(value) { paused = value; if (!value) tick(); },
-    battery(level, charging) { el('phone').textContent = `PHONE ${level}%${charging ? ' ⚡' : ''}`; }
+    offline() {
+      connected = false;
+      clearReadings('电脑已断开');
+      if (el('status').className !== 'offline') el('status').className = 'offline';
+      put(el('status'), '○  电脑连接已中断'); put(el('freshness'), '数据已过期');
+      put(el('reason'), '正在重连 · 请检查电脑和网络'); syncFocus();
+    },
+    pause(value) {
+      if (value === paused) return;
+      paused=value;
+      window.Instruments?.pause(value);
+      if (focus?.dataset) focus.dataset.paused = String(value);
+      if (!value) tick();
+    },
+    battery(level, charging) {
+      window.Instruments?.phone(level,charging);
+      levelText = level + '%' + (charging ? ' ⚡' : '');
+      put(el('phone'), 'PHONE ' + levelText);
+      if (document.body.dataset?.focus) put(el('focus-phone'),levelText);
+    }
   };
   const applyThemeHash = () => window.PanelDeck.setTheme((String(location.hash || '').match(/(?:^#|&)theme=([^&]+)/) || [])[1]);
   addEventListener('hashchange', applyThemeHash);
+  addEventListener('resize', () => { tick(); syncFocus(); });
   applyThemeHash();
   tick(); setInterval(tick, 1000);
   if (location.protocol !== 'file:') {
+    let catalogTag;
     const refreshPacks = async () => {
       try {
-        const response = await fetch('/api/themes', {cache:'no-store'});
-        if (response.ok) window.PanelDeck.setThemePacks(await response.json());
+        const response = await fetch('/api/themes', {cache:'no-store', headers:catalogTag ? {'If-None-Match':catalogTag} : {}});
+        if (response.ok) {
+          window.PanelDeck.setThemePacks(await response.json());
+          catalogTag = response.headers.get('etag');
+        }
       } catch { /* Keep the last catalog while the PC is reconnecting. */ }
       finally { setTimeout(refreshPacks, document.hidden ? 60000 : 10000); }
     };

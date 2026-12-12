@@ -37,8 +37,6 @@ public final class ScheduleReceiver extends BroadcastReceiver {
             try { context.startActivity(show); } catch (Exception ignored) { }
         }
         ScheduleManager.scheduleNext(context);
-        HolidaySync.syncAsync(context, false, updated -> {
-            if (updated) ScheduleManager.scheduleNext(context);
-        });
+        HolidaySync.syncAsync(context, false, null);
     }
 }

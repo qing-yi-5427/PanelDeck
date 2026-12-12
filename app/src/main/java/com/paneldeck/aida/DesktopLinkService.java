@@ -40,6 +40,22 @@ public final class DesktopLinkService extends Service {
     private static volatile DesktopLinkService instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExecutorService worker, packWorker;
+    // A slow write never blocks reading the event stream. Only the newest unsent
+    // request matters, and it reads current preferences when it actually runs.
+    private static ExecutorService latestWorker(String name) {
+        return new java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+                new java.util.concurrent.ArrayBlockingQueue<>(1), task -> new Thread(task, name),
+                new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
+    }
+    private final ExecutorService themeWorker = latestWorker("panel-theme");
+    private final ExecutorService statusWorker = latestWorker("panel-feedback");
+    private volatile int initializingTheme = -1;
+    // Guarded by PanelTheme.class. A PC that predates a built-in can reject
+    // its ID. Keep it locally until the PC explicitly changes its selection.
+    private int localOnlyGeneration = -1, peerThemeGeneration = -1;
+    private String peerTheme;
+    private long sampleTimestamp, sampleAge, sampleReceived;
+    private volatile long packets, themeFailures, statusFailures;
     private final java.util.concurrent.atomic.AtomicBoolean packBusy = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean destroyed;
     private volatile HttpURLConnection activeConnection;
@@ -53,6 +69,7 @@ public final class DesktopLinkService extends Service {
     private volatile int generation;
     private volatile boolean pairingInvalid;
     private volatile boolean retryTheme;
+    private final java.util.concurrent.atomic.AtomicBoolean themeRequested = new java.util.concurrent.atomic.AtomicBoolean();
     private ConnectivityManager connectivity;
     private final ConnectivityManager.NetworkCallback networks = new ConnectivityManager.NetworkCallback() {
         @Override public void onAvailable(Network network) { interruptConnection(); }
@@ -67,9 +84,62 @@ public final class DesktopLinkService extends Service {
     }
 
     static boolean enabled(Context c) { return ScheduleManager.prefs(c).getBoolean(KEY_ENABLED, false); }
+    private static final class SavedLink {
+        final boolean enabled;
+        final String url, token;
+        SavedLink(Context context) {
+            // Pairing replaces all three values in one edit. A background probe
+            // must never combine one computer's token with another one's URL.
+            java.util.Map<String, ?> snapshot = ScheduleManager.prefs(context).getAll();
+            enabled = Boolean.TRUE.equals(snapshot.get(KEY_ENABLED));
+            url = snapshot.get(KEY_URL) instanceof String address ? address : "";
+            token = snapshot.get(KEY_TOKEN) instanceof String secret ? secret : "";
+        }
+    }
     static boolean connected() { return lastSeen > 0 && SystemClock.elapsedRealtime() - lastSeen < 12000L; }
     static String json() { return connected() ? latest : null; }
     static String status() { return connected() ? "电脑已连接 · 局域网联动" : status; }
+    enum Repair { PAIR, ADDRESS, RETRY, PERMISSION, NONE }
+    static final class Diagnosis {
+        final String detail;
+        final Repair repair;
+        Diagnosis(String detail, Repair repair) { this.detail = detail; this.repair = repair; }
+    }
+    // Only probe the saved, paired endpoint. Never send a token to an edited address.
+    static Diagnosis diagnose(Context context) {
+        SavedLink link = new SavedLink(context);
+        if (!link.enabled || !link.token.matches("[a-fA-F0-9]{64}"))
+            return new Diagnosis("还没有可用的配对。请在电脑的「连接与配对」生成二维码。", Repair.PAIR);
+        DesktopLinkService service = instance;
+        if (service == null) return new Diagnosis("后台连接未运行，可以重新启动。",Repair.RETRY);
+        HttpURLConnection request = null;
+        try {
+            String base = LanAddress.normalize(link.url);
+            request = connection(base + "/api/phone/snapshot" + service.batteryQuery(), link.token);
+            int code = request.getResponseCode();
+            if (code == 401) return new Diagnosis("已找到电脑，但配对已失效。请在电脑重新生成配对码。",Repair.PAIR);
+            if (code != 200) return new Diagnosis("电脑返回 HTTP " + code + "，请核对服务端口和电脑版本。",Repair.ADDRESS);
+            JSONObject json;
+            try (InputStream in = request.getInputStream()) {
+                json = new JSONObject(new String(ThemePacks.read(in, 128*1024),StandardCharsets.UTF_8));
+            }
+            if (json.optInt("protocolVersion") != 2) return new Diagnosis("电脑端协议不兼容，请更新电脑端。",Repair.NONE);
+            if (!connected()) return new Diagnosis("地址和配对正常，实时连接未恢复。",Repair.RETRY);
+            if (!freshReading(json)) return new Diagnosis("连接正常，硬件读数尚未更新。请在电脑「采集与运行」检查来源和授权。",Repair.NONE);
+            if (!android.provider.Settings.canDrawOverlays(context))
+                return new Diagnosis("硬件读数正常。后台唤醒缺少「显示在其他应用上层」权限。",Repair.PERMISSION);
+            return new Diagnosis("地址、配对、实时连接和硬件读数正常。上次采样距今 "
+                    + (json.optLong("sampleAgeMs") / 1000) + " 秒。",Repair.NONE);
+        } catch (IllegalArgumentException e) {
+            return new Diagnosis("已保存的地址无效，请核对电脑显示的局域网地址。",Repair.ADDRESS);
+        } catch (java.net.ConnectException e) {
+            return new Diagnosis("无法连接服务端口，请确认电脑端已启动并检查监听地址。",Repair.ADDRESS);
+        } catch (org.json.JSONException e) {
+            return new Diagnosis("返回内容无法识别，请确认地址指向曜屏电脑端。",Repair.ADDRESS);
+        } catch (Exception e) {
+            return new Diagnosis("电脑未响应。请检查电脑是否休眠、手机 Wi-Fi 和电脑是否在同一局域网。",Repair.RETRY);
+        } finally { if (request != null) request.disconnect(); }
+    }
     static String diagnostics(Context c) {
         String connection = status();
         if (!connected()) return connection;
@@ -96,10 +166,29 @@ public final class DesktopLinkService extends Service {
             return theme;
         }
     }
+    static void requestThemeSync() {
+        DesktopLinkService s = instance;
+        if (s != null) s.themeRequested.set(true);
+    }
     static void reconnect() {
         DesktopLinkService s = instance;
+        if (s != null) s.resetConnection();
+    }
+    private synchronized void resetConnection() {
+        startedAt = SystemClock.elapsedRealtime();
         latest = null; lastSeen = 0; status = "正在重新连接";
-        if (s != null) { s.pairingInvalid = false; s.acknowledgedMode = null; s.interruptConnection(); }
+        localHoldUntil = 0; requestHold = false;
+        pairingInvalid = false; acknowledgedMode = null; sampleTimestamp = 0;
+        interruptConnection();
+    }
+    private synchronized void invalidatePairing(int attempt) {
+        if (attempt == generation && !destroyed) {
+            pairingInvalid = true;
+            latest = null; lastSeen = 0;
+            status = "配对已失效，请重新配对";
+            interruptConnection();
+        }
+        throw new IllegalStateException("配对已失效，请重新配对");
     }
 
     @Override public void onCreate() {
@@ -128,7 +217,7 @@ public final class DesktopLinkService extends Service {
             if (now >= nextPowerRefresh) {
                 nextPowerRefresh = now + 15000L;
                 WakePermissionMonitor.check(DesktopLinkService.this);
-                sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()));
+                sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()).putExtra("permissions", true));
                 Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
                 boolean plugged = battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
                 if (plugged && connected() && ScheduleManager.prefs(DesktopLinkService.this).getBoolean(KEY_KEEPALIVE, false)) {
@@ -155,7 +244,7 @@ public final class DesktopLinkService extends Service {
         appliedMode = proposed;
         if (changed || hasData) sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()));
     }
-    private void accept(String raw, int expectedGeneration) throws Exception {
+    private synchronized void accept(String raw, int expectedGeneration) throws Exception {
         JSONObject data = new JSONObject(raw), pc = data.getJSONObject("pc");
         if (data.optInt("protocolVersion", 0) != 2) throw new IllegalStateException("电脑端版本不兼容，请更新电脑端");
         // Older PC builds send neither field: they keep the original power-only behaviour.
@@ -167,9 +256,22 @@ public final class DesktopLinkService extends Service {
         synchronized (PanelTheme.class) {
             SharedPreferences prefs = ScheduleManager.prefs(this);
             String theme = data.optString("panelTheme", "");
-            if (PanelTheme.isKnown(theme) && !prefs.contains(PanelTheme.PENDING) &&
-                    !theme.equals(prefs.getString(PanelTheme.KEY, "classic"))) prefs.edit().putString(PanelTheme.KEY, theme).apply();
+            if (PanelTheme.isKnown(theme)) {
+                if (peerThemeGeneration == expectedGeneration && !theme.equals(peerTheme)) localOnlyGeneration = -1;
+                peerTheme = theme;
+                peerThemeGeneration = expectedGeneration;
+                if (initializingTheme != expectedGeneration && localOnlyGeneration != expectedGeneration &&
+                        !prefs.contains(PanelTheme.PENDING) && !theme.equals(prefs.getString(PanelTheme.KEY, "classic")))
+                    prefs.edit().putString(PanelTheme.KEY, theme).apply();
+            }
         }
+        long now = SystemClock.elapsedRealtime(), timestamp = data.optLong("timestamp");
+        long age = Math.max(0, data.optLong("sampleAgeMs", Long.MAX_VALUE));
+        if (timestamp > 0 && timestamp == sampleTimestamp && sampleAge < Long.MAX_VALUE - (now - sampleReceived)) {
+            age = Math.max(age, sampleAge + now - sampleReceived);
+        }
+        data.put("sampleAgeMs", age);
+        sampleTimestamp = timestamp; sampleReceived = now; sampleAge = age; packets++;
         peerFeedback = data.optInt("feedbackVersion") >= 1;
         mode = proposed; latest = data.toString(); lastSeen = SystemClock.elapsedRealtime(); status = "电脑已连接";
         handler.post(() -> {
@@ -185,7 +287,7 @@ public final class DesktopLinkService extends Service {
     }
     static boolean freshReading(JSONObject data) {
         long age = data.optLong("sampleAgeMs", Long.MAX_VALUE);
-        if (data.optLong("timestamp") <= 0 || age < 0 || age > 20000) return false;
+        if (data.optLong("timestamp") <= 0 || age < 0 || age > Math.max(20000, Math.min(122000, data.optLong("staleAfterMs", 20000)))) return false;
         JSONObject metrics = data.optJSONObject("metrics");
         if (metrics == null) return false;
         for (String key : new String[]{"cpuLoad","gpuLoad","ramUsed","cpuTemp","gpuTemp","ramLoad"}) {
@@ -217,20 +319,21 @@ public final class DesktopLinkService extends Service {
             int attempt = generation;
             long opened = SystemClock.elapsedRealtime();
             try {
-                SharedPreferences p = ScheduleManager.prefs(this);
-                if (!p.getBoolean(KEY_ENABLED, false)) { stopSelf(); return; }
+                SavedLink link = new SavedLink(this);
+                if (!link.enabled) { stopSelf(); return; }
                 if (pairingInvalid) { retry.tryAcquire(30, TimeUnit.SECONDS); continue; }
-                String base = LanAddress.normalize(p.getString(KEY_URL, ""));
-                String token = p.getString(KEY_TOKEN, "");
-                if (!token.matches("[a-fA-F0-9]{64}")) { pairingInvalid = true; throw new IllegalStateException("请先在设置中配对电脑"); }
+                String base = LanAddress.normalize(link.url);
+                String token = link.token;
+                if (!token.matches("[a-fA-F0-9]{64}")) invalidatePairing(attempt);
                 syncPacksSafely(base, token, attempt);
-                syncThemeSafely(base, token, attempt);
-                if (requestHold) { request(base + "/api/phone/hold", token, null); requestHold = false; }
+                initializingTheme = attempt;
+                queueTheme(base, token, attempt);
+                if (attempt != generation || destroyed) continue;
                 HttpURLConnection connection = connection(base + "/api/phone/events" + batteryQuery(), token);
                 activeConnection = connection; connection.setReadTimeout(15000);
                 try {
                     int code = connection.getResponseCode();
-                    if (code == 401) { pairingInvalid = true; throw new IllegalStateException("配对已失效，请重新配对"); }
+                    if (code == 401) invalidatePairing(attempt);
                     if (code != 200) throw new java.io.IOException("Unavailable");
                     String type = connection.getContentType();
                     if (type == null || !type.startsWith("text/event-stream")) throw new java.io.IOException("Invalid stream");
@@ -240,6 +343,8 @@ public final class DesktopLinkService extends Service {
                         while (!destroyed && attempt == generation) {
                             String event = EventStream.readEvent(in);
                             accept(event, attempt);
+                            if (attempt != generation || destroyed) break;
+                            boolean syncNow = themeRequested.getAndSet(false);
                             long now = SystemClock.elapsedRealtime();
                             if (now - opened > 10000) failures = 0;
                             String ack = acknowledgedMode;
@@ -247,17 +352,19 @@ public final class DesktopLinkService extends Service {
                                     | (getSystemService(PowerManager.class).isInteractive() ? 4 : 0)
                                     | (ack != null ? 8 : 0) | (displayState() << 4);
                             if (now >= nextStatus || flags != previousFlags) {
-                                request(base + "/api/phone/status" + batteryQuery(), token, null);
+                                queueFeedback(base, token, attempt);
                                 previousFlags = flags;
                                 syncPacksSafely(base, token, attempt);
-                                if (retryTheme) syncThemeSafely(base, token, attempt);
+                                syncNow |= retryTheme;
                                 nextStatus = now + 10000;
                             }
+                            if (syncNow) queueTheme(base, token, attempt);
                         }
                     }
                 } finally { connection.disconnect(); if (activeConnection == connection) activeConnection = null; }
             } catch (InterruptedException e) { return; }
             catch (Exception e) {
+                if (attempt != generation || destroyed) continue;
                 failures = Math.min(5, failures + 1);
                 status = e instanceof IllegalArgumentException || e instanceof IllegalStateException ? e.getMessage() : "连接中断，正在重连";
                 android.util.Log.w("PanelDeckLink", "Connection retry: " + e.getClass().getSimpleName());
@@ -270,6 +377,19 @@ public final class DesktopLinkService extends Service {
             }
         }
     }
+    private void queueFeedback(String base, String token, int attempt) {
+        statusWorker.execute(() -> {
+            if (destroyed || attempt != generation) return;
+            try {
+                long hold = localHoldUntil;
+                if (requestHold) {
+                    if (SystemClock.elapsedRealtime() < hold) request(base + "/api/phone/hold", token, null);
+                    if (attempt == generation && hold == localHoldUntil) requestHold = false;
+                }
+                if (!destroyed && attempt == generation) request(base + "/api/phone/status" + batteryQuery(), token, null);
+            } catch (Exception ignored) { statusFailures++; }
+        });
+    }
     private volatile long nextPackSync;
     private void syncPacksSafely(String base, String token, int expectedGeneration) {
         long now = SystemClock.elapsedRealtime();
@@ -278,7 +398,7 @@ public final class DesktopLinkService extends Service {
         try {
             packWorker.execute(() -> {
                 try {
-                    if (ThemePacks.sync(this, base, token) && expectedGeneration == generation && !destroyed) {
+                    if (ThemePacks.syncIfNeeded(this, base, token) && expectedGeneration == generation && !destroyed) {
                         retryTheme = true;
                         sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()));
                     }
@@ -290,14 +410,16 @@ public final class DesktopLinkService extends Service {
             });
         } catch (java.util.concurrent.RejectedExecutionException e) { packBusy.set(false); }
     }
-    private void syncThemeSafely(String base, String token, int expectedGeneration) throws Exception {
-        try { syncTheme(base, token, expectedGeneration); retryTheme = false; }
-        catch (Exception error) {
-            if (pairingInvalid) throw error;
-            // Optional appearance must never prevent hardware or power-state updates.
-            retryTheme = true;
-            android.util.Log.w("PanelDeckLink", "Theme sync deferred: " + error.getClass().getSimpleName());
-        }
+    private void queueTheme(String base, String token, int attempt) {
+        themeWorker.execute(() -> {
+            if (destroyed || attempt != generation) return;
+            try {
+                syncTheme(base, token, attempt);
+                if (attempt == generation) retryTheme = false;
+            } catch (Exception error) {
+                if (!destroyed && attempt == generation) { themeFailures++; retryTheme = true; }
+            } finally { if (initializingTheme == attempt) initializingTheme = -1; }
+        });
     }
     private void syncTheme(String base, String token, int expectedGeneration) throws Exception {
         SharedPreferences prefs = ScheduleManager.prefs(this);
@@ -313,7 +435,19 @@ public final class DesktopLinkService extends Service {
             try (java.io.OutputStream out = c.getOutputStream()) { out.write(body); }
             int code = c.getResponseCode();
             if (code == 404) return; // Old PC versions retain local-only theme selection.
-            if (code == 401) { pairingInvalid = true; throw new IllegalStateException("配对已失效，请重新配对"); }
+            if (code == 400) {
+                // Unsupported ID, e.g. cobalt on a 2.11 desktop. This is a
+                // permanent rejection, not a failed delivery worth retrying.
+                synchronized (PanelTheme.class) {
+                    if (destroyed || expectedGeneration != generation ||
+                            !pending.equals(prefs.getString(PanelTheme.PENDING, "")) ||
+                            !selected.equals(prefs.getString(PanelTheme.KEY, "classic"))) return;
+                    localOnlyGeneration = expectedGeneration;
+                    if (!pending.isEmpty()) prefs.edit().remove(PanelTheme.PENDING).apply();
+                }
+                return;
+            }
+            if (code == 401) invalidatePairing(expectedGeneration);
             if (code != 200) throw new java.io.IOException("Theme sync unavailable");
             try (InputStream in = c.getInputStream()) {
                 byte[] bytes = new byte[1025]; int count = 0, n;
@@ -323,7 +457,9 @@ public final class DesktopLinkService extends Service {
                 if (!PanelTheme.isKnown(theme)) throw new java.io.IOException("Unknown theme");
                 synchronized (PanelTheme.class) {
                     if (destroyed || expectedGeneration != generation || !pending.equals(prefs.getString(PanelTheme.PENDING, ""))) return;
+                    localOnlyGeneration = -1;
                     prefs.edit().putString(PanelTheme.KEY, theme).remove(PanelTheme.PENDING).apply();
+                    sendBroadcast(new Intent(ACTION_UPDATE).setPackage(getPackageName()));
                 }
             }
         } finally { c.disconnect(); }
@@ -356,7 +492,9 @@ public final class DesktopLinkService extends Service {
     }
     @Override public void onDestroy() {
         destroyed = true; instance = null; handler.removeCallbacksAndMessages(null);
-        if (activeConnection != null) activeConnection.disconnect();
+        interruptConnection();
+        statusWorker.shutdownNow();
+        themeWorker.shutdownNow();
         if (worker != null) worker.shutdownNow();
         if (packWorker != null) packWorker.shutdownNow();
         if (connectivity != null) connectivity.unregisterNetworkCallback(networks);
@@ -366,10 +504,14 @@ public final class DesktopLinkService extends Service {
     }
     @Override public IBinder onBind(Intent intent) { return null; }
     @Override protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        int current = getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        if (current != Integer.MIN_VALUE && current != 0) writer.println("currentMicroAmp=" + current);
+        writer.println("packets=" + packets + " themeFailures=" + themeFailures + " statusFailures=" + statusFailures);
         writer.println("connected=" + connected() + " mode=" + screenMode() + " status=" + status);
         writer.println("lastPacketAgeMs=" + (lastSeen == 0 ? -1 : SystemClock.elapsedRealtime() - lastSeen) + " generation=" + generation);
         writer.println("poweredKeepaliveHeld=" + (networkWake != null && networkWake.isHeld()));
         writer.println("backgroundLaunchPermission=" + android.provider.Settings.canDrawOverlays(this)
-                + " panelResumed=" + MainActivity.panelResumed + " lastWakeAttempt=" + lastWakeAttempt);
+                + " panelResumed=" + MainActivity.panelResumed + " panelVisible=" + MainActivity.panelVisible
+                + " lastWakeAttempt=" + lastWakeAttempt);
     }
 }

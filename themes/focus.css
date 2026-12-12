@@ -1,0 +1,60 @@
+/* These are independent landscape layouts. Portrait always shows the selected full theme. */
+#focus { display:none }
+body[data-focus] #panel { visibility:hidden }
+body[data-focus] #focus {
+  --live:#80eac2; --hint:#b8c4cb;
+  position:fixed; inset:0; display:grid; color:#f6f6f0; background:#0c1014;
+  font:500 min(3.8vh,2.45vw)/1.16 "Roboto","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums; text-align:left; white-space:nowrap;
+  padding:5vh 5vw 6vh; gap:3vh 4vw; grid-template-rows:6vh minmax(0,1fr) 23vh;
+}
+#focus b { font-weight:600; letter-spacing:-.012em; color:#f6f6f0 }
+#focus .focus-top,#focus .focus-brand,#focus .focus-flow { display:flex; align-items:center; gap:1.2vw }
+#focus .focus-top { grid-column:1/-1; color:var(--hint); gap:2.4vw }
+#focus .focus-brand { font-weight:650; color:#f6f6f0; margin-right:auto }
+#focus .focus-brand i { width:1.15em; height:.92em; border: .105em solid currentColor; border-radius:.23em; position:relative }
+#focus .focus-brand i::after { content:""; position:absolute; bottom:12%; left:15%; width:70%; height:.09em; border-radius:.1em; background:var(--live) }
+#focus-mode { color:var(--hint); font-weight:400; border-left:1px solid #52616c; padding-left:1.2vw }
+#focus-state { color:var(--live); display:flex; align-items:center; gap:.5em }
+#focus-state::before { content:""; width:.5em; height:.5em; border-radius:50%; background:currentColor }
+#focus:not([data-live="true"]) #focus-state { color:#ffca86 }
+#focus .focus-hero { display:grid; align-items:center; min-width:0 }
+#focus .focus-clock { text-align:center }
+#focus-hm { font-size:min(39vh,26vw); line-height:1; letter-spacing:-.015em; padding-right:.015em; font-weight:550 }
+#focus-day { font-size:min(5.3vh,3.5vw); color:var(--hint); letter-spacing:.08em; margin-top:2vh }
+#focus .focus-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.6vw }
+#focus .focus-sensor {
+  --tone:#97bfff; display:grid; align-items:baseline; align-content:space-between; grid-template-columns:1fr auto;
+  background:#161d23; border-radius:3vh; padding:2.2vh 1.8vw 3vh; color:var(--hint); min-width:0;
+}
+#focus .focus-sensor:nth-child(2) { --tone:#ffc67f }
+#focus .focus-sensor:nth-child(3) { --tone:var(--live) }
+#focus .focus-sensor>div:first-child { color:var(--tone); font-weight:600; letter-spacing:.035em }
+#focus .focus-sensor>div:nth-child(2) { text-align:right; font-size:.94em }
+#focus .focus-sensor>div:nth-child(3) { grid-column:1/-1; font-size:min(5.2vh,3.5vw) }
+#focus .focus-sensor>div:nth-child(3) b { font-size:1.68em; margin-right:.06em }
+#focus .focus-track { grid-column:1/-1; height:1.05vh; border-radius:2vh; background:#334049; overflow:hidden }
+#focus .focus-track i { display:block; height:100%; background:var(--tone); transform-origin:left; transform:scaleX(0) }
+@media (prefers-reduced-motion:no-preference) {
+  #focus:not([data-paused="true"]) #focus-state { transition:color 160ms ease-out }
+  #focus[data-live="true"]:not([data-paused="true"]) .focus-track i { transition:transform 180ms ease-out }
+}
+body[data-focus="clock"] #focus .focus-fps, body[data-focus="clock"] #focus .focus-flow,
+body[data-focus="clock"] #focus-time,body[data-focus="game"] #focus .focus-clock { display:none }
+body[data-focus="game"] #focus { grid-template-columns:minmax(0,1fr) 34%; grid-template-rows:6vh minmax(0,1fr) 6vh; row-gap:5vh }
+body[data-focus="game"] #focus .focus-cards { grid-column:2; grid-row:2/4; grid-template-columns:1fr; grid-template-rows:repeat(3,1fr); gap:2.5vh }
+#focus .focus-fps { min-width:0; color:var(--hint); font-size:min(4.4vh,2.5vw) }
+#focus .focus-source { overflow:hidden; text-overflow:ellipsis; font-size:.92em; color:var(--hint) }
+#focus .focus-main { font-size:min(7vh,4vw); margin:1vh 0 3.5vh; color:var(--live) }
+#focus .focus-main b { font-size:min(36vh,18vw); line-height:1.04; letter-spacing:0 }
+#focus .focus-main b[data-long="true"] { font-size:min(30vh,14vw) }
+#focus .focus-frame { display:flex; gap:2.3vw; align-items:baseline; font-size:.85em }
+#focus .focus-frame b { font-size:1.8em; margin-left:.13em }
+#focus .focus-flow { color:var(--hint); font-size:min(3.6vh,1.9vw); gap:.45em; align-self:end }
+#focus .focus-flow b { font-size:1.22em }
+#focus .focus-flow span:nth-of-type(2) { margin-left:1.5vw }
+@media (max-aspect-ratio: 3/2) {
+  body[data-focus="game"] #focus { grid-template-columns:minmax(0,1fr) 36% }
+  #focus .focus-sensor { padding:3vh 1.65vw }
+  #focus .focus-sensor>div:nth-child(2) { font-size:.85em }
+}

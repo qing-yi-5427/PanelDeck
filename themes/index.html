@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline' https://paneldeck.local; img-src 'self' file: data: https://paneldeck.local; font-src 'self' file: data: https://paneldeck.local; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="color-scheme" content="dark light"><title>曜屏 · 实时硬件面板</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="layout-editorial.css"><link rel="stylesheet" href="layout-ambient.css"><link rel="stylesheet" href="layout-telemetry.css"><link rel="stylesheet" href="layout-studio.css"><link rel="stylesheet" href="network.css"><link rel="stylesheet" href="layout-genshin.css"><link rel="stylesheet" href="layout-starrail.css"><link rel="stylesheet" href="layout-zzz.css"><link rel="stylesheet" href="game-teyvat.css"><link rel="stylesheet" href="game-express.css"><link rel="stylesheet" href="game-interknot.css"></head>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="color-scheme" content="dark light"><title>曜屏 · 实时硬件面板</title><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="layout-editorial.css"><link rel="stylesheet" href="layout-ambient.css"><link rel="stylesheet" href="layout-telemetry.css"><link rel="stylesheet" href="layout-studio.css"><link rel="stylesheet" href="network.css"><link rel="stylesheet" href="layout-genshin.css"><link rel="stylesheet" href="layout-starrail.css"><link rel="stylesheet" href="layout-zzz.css"><link rel="stylesheet" href="game-teyvat.css"><link rel="stylesheet" href="game-express.css"><link rel="stylesheet" href="game-interknot.css"><link rel="stylesheet" href="focus.css"><link rel="stylesheet" href="fonts.css"></head>
 <body data-theme="classic"><main id="panel">
 <div class="connection"><span id="status">等待电脑连接</span><span id="phone">PANELDECK</span></div>
 <header><div class="eyebrow">曜屏 <span>DESK MONITOR</span></div><div class="time-row"><div id="clock" role="timer" aria-label="当前时间" aria-live="off">--:--<span>:--</span></div><div class="date"><b id="weekday">FRIDAY</b><div id="date">---- / -- / --</div></div></div><div class="fps-strip" aria-label="全屏游戏显示帧率"><div class="fps-value"><span class="net-label">显示帧率</span><div class="reading"><strong id="game-fps" data-key="gameFps">—</strong><small>FPS</small></div></div><div class="fps-details"><div class="fps-detail"><span class="fps-detail-label">帧时间</span><div class="reading"><strong id="game-frame-time" data-key="gameFrameTime" data-decimals="1">—</strong><small>ms</small></div></div><div class="fps-detail"><span class="fps-detail-label">1% Low <em id="fps-low-window">30s</em></span><div class="reading"><strong id="game-fps-low" data-key="gameFpsLow">—</strong><small>FPS</small></div></div></div><span id="fps-source">等待电脑连接</span></div></header>
@@ -11,4 +11,53 @@
 </section>
 <section class="memory" aria-label="内存与显存"><div class="memory-cell cpu"><div class="memory-head"><label>RAM</label><b><span data-key="ramLoad">—</span>%</b></div><div class="used reading"><strong data-key="ramUsed" data-decimals="1">—</strong><small>GB</small></div><div class="track"><i id="ram-bar"></i></div></div><div class="memory-cell gpu" data-eidolon="6"><div class="memory-head"><label>VRAM</label><b><span data-key="vramLoad">—</span>%</b></div><div class="used reading"><strong data-key="vramUsed" data-decimals="1">—</strong><small>GB</small></div><div class="track"><i id="vram-bar"></i></div></div></section>
 <footer><div class="net-strip" aria-label="电脑物理网卡实时流量"><div class="net-cell"><span class="net-label">↓ 下载</span><div class="reading"><strong data-key="netDownload" data-format="rate" data-unit="download-unit">—</strong><small id="download-unit">B/s</small></div></div><div class="net-cell"><span class="net-label">↑ 上传</span><div class="reading"><strong data-key="netUpload" data-format="rate" data-unit="upload-unit">—</strong><small id="upload-unit">B/s</small></div></div></div><div class="footer-status"><span id="reason">本地面板 · 局域网连接</span><span id="freshness">等待数据</span></div></footer>
-</main><script src="panel.js"></script></body></html>
+</main>
+<aside id="focus" aria-label="横屏专注面板">
+  <div class="focus-top">
+    <div class="focus-brand"><i></i>曜屏 <span id="focus-mode"></span></div>
+    <div id="focus-state">等待连接</div><div id="focus-phone"></div><div id="focus-time"></div>
+  </div>
+  <div class="focus-hero">
+    <div class="focus-clock"><div id="focus-hm" role="timer"></div><div id="focus-day"></div></div>
+    <div class="focus-fps">
+      <div class="focus-source" id="focus-source">显示帧率</div>
+      <div class="focus-main"><b data-metric="gameFps">—</b> FPS</div>
+      <div class="focus-frame">
+        <div>帧时间 <b data-metric="gameFrameTime">—</b> ms</div>
+        <div>1% Low <b data-metric="gameFpsLow">—</b> <span id="focus-low">FPS</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="focus-cards">
+    <div class="focus-sensor"><div>GPU</div><div><b data-metric="gpuTemp">—</b> °C</div><div><b data-metric="gpuLoad">—</b>%</div><div class="focus-track"><i id="focus-gpuLoad"></i></div></div>
+    <div class="focus-sensor"><div>CPU</div><div><b data-metric="cpuTemp">—</b> °C</div><div><b data-metric="cpuLoad">—</b>%</div><div class="focus-track"><i id="focus-cpuLoad"></i></div></div>
+    <div class="focus-sensor"><div>内存</div><div><b data-metric="ramUsed">—</b> GB</div><div><b data-metric="ramLoad">—</b>%</div><div class="focus-track"><i id="focus-ramLoad"></i></div></div>
+  </div>
+  <div class="focus-flow">↓ 下载 <b data-metric="netDownload">—</b><span id="focus-down">B/s</span>
+    <span>↑ 上传</span><b data-metric="netUpload">—</b><span id="focus-up">B/s</span></div>
+</aside>
+<!-- Native packs use the documented light DOM. Built-ins have their own CSS scope. -->
+<div id="instruments"></div>
+<template id="instrument-view">
+  <link rel="stylesheet" href="deck.css">
+  <link rel="stylesheet" href="skins/atelier.css">
+  <link rel="stylesheet" href="skins/performance.css">
+  <link rel="stylesheet" href="skins/prism.css">
+  <link rel="stylesheet" href="skins/celestial.css">
+  <link rel="stylesheet" href="skins/rail.css">
+  <link rel="stylesheet" href="skins/collage.css">
+  <link rel="stylesheet" href="skins/petal.css">
+  <link rel="stylesheet" href="skins/opal.css">
+  <div id="screen"><main id="panel" aria-label="实时硬件面板"></main></div>
+</template>
+<script src="deck.js"></script>
+<script src="skins/atelier.js"></script>
+<script src="skins/performance.js"></script>
+<script src="skins/prism.js"></script>
+<script src="skins/celestial.js"></script>
+<script src="skins/rail.js"></script>
+<script src="skins/collage.js"></script>
+<script src="skins/petal.js"></script>
+<script src="skins/opal.js"></script>
+<script src="instruments.js"></script>
+<script src="panel.js"></script></body></html>

@@ -1,0 +1,143 @@
+/* Studio • warm stock, an asymmetric graphics block and two power swatches. */
+.studio .collage {
+  --paper:#efebe2;--ink:#1c2d28;--muted:#4f5f57;--rust:#a4422d;--lime:#ddf0a2;
+  position:absolute;inset:0;display:grid;
+  grid-template:
+    'meta meta meta' 21px
+    'clock clock clock' clamp(64px,9.4cqh,91px)
+    'frames frames frames' clamp(58px,7.7cqh,76px)
+    'gpu gpu watt-g' minmax(0,1.1fr)
+    'gpu gpu watt-c' minmax(0,.9fr)
+    'cpu cpu cpu' clamp(116px,14.5cqh,133px)
+    'ram vram vram' clamp(82px,11cqh,108px)
+    'flow flow flow' 37px / minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(7px,1cqh,10px) 8px;
+  padding:14px 14px 8px;
+  color:var(--ink);background:var(--paper);color-scheme:light;
+  font-family:Manrope,"Microsoft YaHei",sans-serif;
+  section {display:grid;min-width:0;min-height:0;border-radius:14px}
+  label,small {font-size:12px;font-weight:600;color:var(--muted);letter-spacing:0;white-space:nowrap}
+  small {margin-left:4px;line-height:1}
+  strong,b {white-space:nowrap}
+  .co-meta,.co-meta>*,.co-clock,header,h3,footer,footer>div {display:flex;align-items:center}
+  .co-meta {grid-area:meta;gap:16px;padding-inline:2px;color:var(--muted);font-size:13px;font-weight:600}
+  .co-meta>* {gap:6px}
+  .co-meta>b {margin-right:auto;font-weight:700;font-size:16px;letter-spacing:1px;color:var(--ink)}
+  .co-meta>b svg {width:22px}
+  .live {background:#267052;box-shadow:none}
+  .co-clock {grid-area:clock;justify-content:space-between;padding-right:3px}
+  .co-clock strong {font:580 clamp(53px,7.8cqh,74px)/1.22 "Space Grotesk",sans-serif;letter-spacing:-.018em}
+  .co-clock strong span {display:inline-block}
+  .co-clock small {font:500 .53em/1.22 "Space Grotesk",sans-serif;letter-spacing:-.025em;margin-left:2px}
+  .co-clock div {display:grid;text-align:right;gap:5px;font-size:15px;font-weight:600}
+  .co-clock div b {color:var(--rust)}
+  .co-frames {
+    grid-area:frames;container-type:size;grid-template-columns:1.14fr 1fr 1fr;
+    align-items:center;padding:0 12px;background:#dbe3c5;
+  }
+  .co-frames strong {font:650 clamp(27px,9.6cqw,39px)/1.1 "Space Grotesk",sans-serif;letter-spacing:.025em}
+  .co-frames strong small {font:800 13px/1 Manrope,sans-serif;color:var(--ink)}
+  .co-frames div {display:grid;justify-items:center;gap:3px;border-left:1px solid #bcc5aa}
+  .co-frames b {font:650 clamp(18px,6.1cqw,23px)/1.1 "Space Grotesk",sans-serif;letter-spacing:.02em}
+  .co-frames label {color:#465545}
+  header {min-width:0;gap:8px;justify-content:space-between}
+  h2 {font:700 23px/1.15 "Space Grotesk",sans-serif;letter-spacing:-.4px}
+  header p {color:var(--muted);text-align:right;font-size:13px;font-weight:550;line-height:1.3;min-width:0}
+  header p span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+  .co-gpu {
+    --muted:#c3d8c8;grid-area:gpu;container-type:size;
+    padding:14px 13px;grid-template-rows:auto minmax(0,1fr) clamp(37px,18cqh - 86px,114px) auto;
+    background:#1e3d34;color:#f8f9e8;
+  }
+  .co-gpu h2 {color:var(--lime);font-size:27px}
+  .co-load {display:flex;align-items:center;gap:9px;color:var(--lime)}
+  .co-load strong {font:550 min(41cqw,34cqh)/1.25 "Space Grotesk",sans-serif;letter-spacing:-.02em}
+  .co-load strong span {display:block}
+  .co-load div {display:grid;gap:4px}
+  .co-load b {font-size:27px;line-height:1.25}
+  .co-load label {white-space:nowrap}
+  .co-history {
+    position:relative;min-width:0;margin-bottom:10px;
+    background:repeating-linear-gradient(90deg,#c8daaa23 0 1px,transparent 1px 12.5%),
+      repeating-linear-gradient(0deg,#c8daaa16 0 1px,transparent 1px 33%);
+  }
+  .co-history .spark {position:absolute;inset:0;width:100%;height:100%;color:var(--lime)}
+  .co-history .trace {stroke-width:2.4}
+  .co-stats {display:grid;grid-template-columns:.84fr 1fr 1fr;align-items:center;gap:6px}
+  .co-stat {display:grid;gap:6px}
+  .co-stat label {font-size:12px}
+  .co-stat label small {font-size:11px;margin-left:4px}
+  .co-stat b {font:600 clamp(21px,11cqw,27px)/1.1 "Space Grotesk",sans-serif}
+  .co-stat b span {display:inline-block}
+  .co-gpu .co-stat {border-top:1px solid #aac8ad55;padding-top:9px}
+  h3 {justify-content:space-between;font-size:13px;font-weight:750;white-space:nowrap;gap:3px}
+  .co-power,.co-memory {container-type:size;padding:11px 10px;align-content:space-between}
+  .co-power strong,.co-memory strong {font:620 clamp(24px,28cqw,36px)/1.1 'Space Grotesk',sans-serif}
+  .co-power small,.co-memory small {font-family:Manrope,sans-serif}
+  .co-power strong span,.co-memory strong span {display:inline-block}
+  .co-power .spark {width:100%;height:min(30cqh,34px);color:var(--bars)}
+  .co-gpu-power {grid-area:watt-g;background:#bf5034;--muted:#fff6e4;--bars:#ffdab6;color:#fffaf0}
+  .co-cpu-power {grid-area:watt-c;background:#fffdf6;--bars:#bd7558}
+  .co-cpu-power h3 {color:var(--rust)}
+  .co-cpu {
+    --muted:#684f43;grid-area:cpu;container-type:size;background:#eed8c9;
+    grid-template-rows:auto 1fr;gap:8px;padding:11px 13px;
+  }
+  .co-cpu h2 {color:var(--rust)}
+  .co-cpu .co-stats {grid-template-columns:1.1fr 1fr 1.1fr 1.1fr;gap:0}
+  .co-cpu .co-stat+.co-stat {padding-left:11px;border-left:1px solid #91553645}
+  .co-cpu .co-stat b {font-size:clamp(22px,7cqw,27px)}
+  .co-cpu .co-stat:first-child b {color:var(--rust);font-size:clamp(25px,8.5cqw,32px)}
+  .co-cpu .co-stat:first-child small {font-size:14px;color:inherit;margin-left:2px}
+  .co-ram {grid-area:ram;--muted:#5d4c74;background:#e0daed}
+  .co-vram {grid-area:vram;--muted:#405c37;background:#d6e0bd}
+  .co-memory {padding-block:10px}
+  .co-memory h3 b {font-size:14px;color:var(--muted)}
+  .co-memory .meter {height:5px;color:var(--muted)}
+  .co-memory strong {font-size:clamp(23px,25cqw,29px)}
+  footer {grid-area:flow;border-top:1px solid #bec3b5;padding:5px 3px 0;justify-content:space-between}
+  footer svg {margin-right:4px;color:var(--muted)}
+  footer label {margin-right:8px}
+  footer b {font-size:18px}
+}
+.studio.wide .collage {
+  padding:10px 15px 6px;gap:7px 8px;
+  grid-template:
+    'meta meta frames frames' 18px
+    'clock clock frames frames' 59px
+    'gpu gpu watt-g watt-c' minmax(0,1fr)
+    'gpu gpu ram vram' minmax(0,1fr)
+    'cpu cpu cpu cpu' 68px
+    'flow flow flow flow' 30px / minmax(0,1.14fr) minmax(0,1.14fr) minmax(0,1fr) minmax(0,1fr);
+  section {border-radius:12px}
+  .co-meta {padding-right:10px}
+  .co-meta>b {font-size:14px}
+  .co-meta>b svg {width:19px}
+  .co-clock {padding-right:10px}
+  .co-clock strong {font-size:50px}
+  .co-clock div {font-size:14px;gap:3px}
+  .co-frames {align-self:stretch;margin:3px 0 2px}
+  .co-gpu {grid-template-columns:1.12fr 1fr;grid-template-rows:auto 1fr auto;gap:0 15px;padding:11px 14px}
+  .co-gpu header,.co-gpu .co-stats {grid-column:1/-1}
+  .co-gpu h2 {font-size:22px}
+  .co-gpu .co-load strong {font-size:min(19cqw,38cqh)}
+  .co-gpu .co-load b {font-size:21px}
+  .co-gpu .co-history {height:min(34cqh,57px);align-self:center;margin-bottom:0}
+  .co-gpu .co-stat {padding-top:6px;gap:4px}
+  .co-gpu .co-stat b {font-size:23px}
+  .co-power {grid-template-columns:max-content minmax(0,1fr);grid-template-rows:auto 1fr;align-items:end;gap:3px 7px}
+  .co-power h3 {grid-column:1/-1}
+  .co-power strong {font-size:clamp(27px,19cqw,34px)}
+  .co-power .spark {height:min(40cqh,29px)}
+  .co-power .trace {stroke-width:3.6}
+  .co-memory {padding-block:7px}
+  .co-memory strong {font-size:28px}
+  .co-cpu {grid-template-columns:1fr 3.24fr;grid-template-rows:100%;align-items:center;gap:14px;padding-block:7px}
+  .co-cpu header {display:grid;gap:3px}
+  .co-cpu header h2 {font-size:20px}
+  .co-cpu header p {text-align:left;font-size:12px;line-height:1.2}
+  .co-cpu .co-stat {padding-left:14px;border-left:1px solid #91553645;gap:4px}
+  .co-cpu .co-stat b {font-size:24px}
+  .co-cpu .co-stat:first-child b {font-size:29px}
+  footer {justify-content:space-around;padding-top:4px}
+}

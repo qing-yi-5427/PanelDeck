@@ -93,3 +93,59 @@ body[data-theme="editorial"].landscape .fps-detail strong{font-size:34px}
 body[data-theme="editorial"].landscape .fps-detail small{font-size:18px}
 body[data-theme="editorial"].landscape .fps-detail-label{font-size:22px}
 body[data-theme="editorial"].landscape #fps-source{grid-column:1;grid-row:3;font-size:18px}
+
+/* The five dashboard skins retain their palettes and aligned CPU/GPU columns.
+   A wide display gives each processor a dedicated stack of secondary readings. */
+body.dashboard.landscape #panel {
+  --gap: 16px;
+  display: grid;
+  grid-template-rows: 44px 170px 114px minmax(0, 1fr) 132px var(--footer-height);
+  padding: 18px 38px;
+}
+.dashboard.landscape .connection { height: auto; font-size: 32px }
+.dashboard.landscape header { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--gap); padding: 0; border: 0 }
+.dashboard.landscape .eyebrow { display: none }
+.dashboard.landscape .time-row { align-items: center; padding-right: 34px }
+.dashboard.landscape #clock { font-size: 132px }
+body.dashboard.landscape .fps-strip { height: 100%; margin: 0; grid-template-columns: minmax(0,.85fr) minmax(0,1.4fr); grid-template-rows: minmax(0,1fr) 32px }
+body.dashboard.landscape .fps-value strong { font-size: 91px }
+body.dashboard.landscape .fps-detail strong { font-size: 52px }
+body.dashboard.landscape .fps-detail-label,body.dashboard.landscape .fps-value .net-label { font-size: 27px }
+body.dashboard.landscape #fps-source { font-size: 26px; line-height: 32px }
+.dashboard.landscape .power,.dashboard.landscape .memory { height: auto }
+.dashboard.landscape .power-cell { display: flex; align-items: center; justify-content: space-between; padding: 0 38px }
+.dashboard.landscape .power-cell label { white-space: nowrap }
+.dashboard.landscape .power-cell .reading { margin: 0; height: auto; width: auto }
+.dashboard.landscape .power-cell strong { font-size: 80px; letter-spacing: -3px }
+.dashboard.landscape .power-cell small { font-size: 34px }
+.dashboard.landscape .processor {
+  grid-template-columns: 44% 56%;
+  grid-template-rows: repeat(3, minmax(0,1fr));
+}
+.dashboard.landscape .processor-head { grid-area: 1 / 1; padding: 14px 26px; align-self: start; height: 84px }
+.dashboard.landscape .processor-head b { font-size: 44px }
+.dashboard.landscape .processor-head span { font-size: 23px }
+.dashboard.landscape .model { grid-area: 1 / 1 / 3 / 2; align-self: start; margin-top: 86px; padding: 6px 26px 0; font-size: 26px }
+.dashboard.landscape .util { grid-area: 1 / 1 / 4 / 2; margin-top: 166px; padding: 0 26px; display: flex; flex-direction: column; justify-content: center; border: 0 }
+.dashboard.landscape .util label { font-size: 28px }
+.dashboard.landscape .util-row { margin-top: 4px; gap: 8px }
+.dashboard.landscape .util .reading { height: auto }
+.dashboard.landscape .util .reading strong { font-size: 108px; letter-spacing: -5px }
+.dashboard.landscape .util .reading small { font-size: 40px }
+.dashboard.landscape .ring { width: 94px; height: 94px }
+.dashboard.landscape .stat {
+  grid-column: 2; grid-row: auto; margin: 0 30px; flex-direction: row;
+  align-items: center; justify-content: space-between;
+}
+.dashboard.landscape .stat label { font-size: 25px; letter-spacing: 0 }
+.dashboard.landscape .stat .reading { height: auto; width: auto; gap: 6px }
+.dashboard.landscape .stat strong { font-size: 62px }
+.dashboard.landscape .stat small { font-size: 26px }
+.dashboard.landscape .memory-cell { padding: 12px 38px 18px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 12px; align-items: center }
+.dashboard.landscape .memory-head { min-height: 0; justify-content: flex-start; gap: 30px }
+.dashboard.landscape .used.reading { height: auto; width: auto; margin: 0; justify-self: end }
+.dashboard.landscape .used.reading strong { font-size: 64px }
+.dashboard.landscape .used.reading small { font-size: 28px }
+.dashboard.landscape .track { height: 12px; grid-column: 1 / -1 }
+body.dashboard.landscape .net-label { font-size: 28px }
+body.dashboard.landscape .footer-status { font-size: 26px }

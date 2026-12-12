@@ -1,0 +1,26 @@
+曜屏 PanelDeck · 内置主题图像来源
+
+本项目是独立的硬件监控面板，与以下游戏的发行方无隶属或合作关系。
+游戏名、角色立绘、道具图和标识的权利归相应权利人所有。项目代码许可不适用于这些素材。
+
+《原神》
+冰之女皇 · 霜冕昭苏·安娜丝塔夏
+https://ys.mihoyo.com/main/news/detail/167267
+https://www.hoyolab.com/article/47339559?reply=1
+https://upload-os-bbs.hoyolab.com/upload/2026/11/06/7d6aec0260562f07bd527fdaa4f56f63_3162148687500586184.jpg
+千岩牢固 · 勋绩之花
+https://wiki.hoyolab.com/pc/genshin/entry/2064?lang=en-us
+https://bbs.hoyolab.com/hoyowiki/picture/reliquary/Tenacity%20of%20the%20Millelith/flower_of_life_icon.png
+
+《崩坏：星穹铁道》
+三月七、卡芙卡、雷属性图标和星魂轮廓
+https://hsr.hoyoverse.com/en-us/character?catchSpider=1
+https://fastcdn.hoyoverse.com/content-v2/hkrpg/124841/70f9cc3cb4d0c0deff2bdae077b389ff_1056449609531264267.png
+https://webstatic.hoyoverse.com/upload/op-public/2022/04/11/d9ab700ee0713acf78eb04d930f5c3fc_4622587084501383915.png
+https://webstatic.hoyoverse.com/upload/op-public/2022/04/11/414155c014accfa8cfd68cb42383e170_4980742770490946415.png
+https://wiki.hoyolab.com/pc/hsr/entry/791
+
+《绝区零》
+字标与六分街场景参考
+https://zenless.hoyoverse.com/_nuxt/img/logo.1e072ee.png
+https://zenless.hoyoverse.com/zh-cn/news/112950

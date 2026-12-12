@@ -25,6 +25,11 @@ public final class PanelScheduleTest {
         expect(time("2026-12-05T22:00"), holidays.nextChange(time("2026-12-05T03:00"), 0, HK));
         PanelSchedule empty = new PanelSchedule(120, 120, 480, 480, "", "");
         expect(0, empty.nextChange(time("2026-12-05T16:00"), 0, HK));
+        // Synthetic next-year holiday and make-up Saturday; do not depend on an online calendar.
+        PanelSchedule newYear = new PanelSchedule(22*60,2*60,10*60,18*60,"2027-01-01","2027-01-02");
+        expect(time("2027-01-01T02:00"), newYear.nextChange(time("2026-12-31T23:59"),0,HK));
+        expect(time("2027-01-01T10:00"), newYear.nextChange(time("2027-01-01T02:01"),0,HK));
+        expect(time("2027-01-02T22:00"), newYear.nextChange(time("2027-01-01T18:00"),0,HK));
 
         ZoneId ny = ZoneId.of("America/New_York");
         PanelSchedule spring = new PanelSchedule(150, 210, 150, 210, "", "");
@@ -35,6 +40,6 @@ public final class PanelScheduleTest {
         long secondHour = Instant.parse("2026-11-01T06:00:00Z").toEpochMilli();
         expect(secondHour, fall.nextChange(firstHour, 0, ny));
         expect(Instant.parse("2026-11-01T06:30:00Z").toEpochMilli(), fall.nextChange(secondHour, 0, ny));
-        System.out.println("PASS: overnight schedules, contiguous windows, calendar overrides, temporary wake, DST gap and fold");
+        System.out.println("PASS: overnight schedules, New Year boundaries, contiguous windows, calendar overrides, temporary wake, DST gap and fold");
     }
 }

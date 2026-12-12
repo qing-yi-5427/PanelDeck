@@ -121,6 +121,22 @@ await using var server = new LanServer("127.0.0.1", 0, () => frame, () => token,
 await server.Start();
 using var client = new HttpClient { BaseAddress = new Uri(server.Address), Timeout = TimeSpan.FromSeconds(5) };
 await ThemePackTests.Run(frame, token, Assert);
+var panelRoot = Path.Combine(AppContext.BaseDirectory, "panel");
+foreach (string filename in Directory.EnumerateFiles(panelRoot, "*", SearchOption.AllDirectories)) {
+    string path = Path.GetRelativePath(panelRoot, filename).Replace('\\', '/');
+    var mime = Path.GetExtension(path) switch {
+        ".css" => "text/css", ".js" => "text/javascript", ".woff2" => "font/woff2",
+        ".webp" => "image/webp", ".png" => "image/png", ".jpg" => "image/jpeg",
+        _ => null
+    };
+    if (mime == null) continue;
+    using var resource = await client.GetAsync("/" + path);
+    byte[] actual = await resource.Content.ReadAsByteArrayAsync();
+    Assert(resource.IsSuccessStatusCode && resource.Content.Headers.ContentType?.MediaType == mime &&
+        actual.Length > 0 && actual.SequenceEqual(File.ReadAllBytes(filename)), "Panel asset matches bytes and MIME " + path);
+}
+Assert((await client.GetAsync("/skins/unknown.js")).StatusCode == System.Net.HttpStatusCode.NotFound,
+    "Preview does not serve arbitrary theme scripts");
 foreach (var theme in new[] { "editorial", "ambient", "telemetry", "studio" }) {
     using var style = await client.GetAsync("/layout-" + theme + ".css");
     Assert(style.IsSuccessStatusCode && style.Content.Headers.ContentType?.MediaType == "text/css" &&
@@ -155,27 +171,42 @@ Assert(malformedTheme.StatusCode == System.Net.HttpStatusCode.BadRequest, "Malfo
 using var themeResponse = await client.PostAsync("/api/phone/theme", new StringContent("{\"theme\":\"glass\",\"initialize\":true}", System.Text.Encoding.UTF8, "application/json"));
 Assert(themeResponse.IsSuccessStatusCode && (await themeResponse.Content.ReadAsStringAsync()).Contains("glass"), "Authenticated phone theme returns canonical value");
 Assert((await client.GetAsync("/api/phone/snapshot")).IsSuccessStatusCode, "Authenticated snapshot works");
+Assert(Snapshot.ExpiryMs(0) == 20000 && Snapshot.ExpiryMs(10000) == 22000 &&
+    Snapshot.ExpiryMs(60000) == 122000 && Snapshot.ExpiryMs(int.MaxValue) == 122000, "Bounded active and idle sample expiry");
+using (var catalog = await client.GetAsync("/api/themes")) {
+    Assert(catalog.IsSuccessStatusCode && catalog.Headers.ETag != null, "Catalog provides a stable validator");
+    using var conditional = new HttpRequestMessage(HttpMethod.Get, "/api/themes");
+    conditional.Headers.IfNoneMatch.Add(catalog.Headers.ETag!);
+    using var unchanged = await client.SendAsync(conditional);
+    Assert((int)unchanged.StatusCode == 304 && (await unchanged.Content.ReadAsByteArrayAsync()).Length == 0, "Unchanged catalog has no body");
+}
 int previousReports = reports;
 await client.PostAsync("/api/phone/status?battery=77&charging=1", null);
 Assert(reports == previousReports + 1, "Phone heartbeat is acknowledged");
 Assert(receivedPhone is { Feedback: false, Battery: 77 }, "Legacy heartbeats keep the PC policy without claiming handset capabilities");
 var phones = new PhonePresence();
 phones.Update(receivedPhone!, 1000);
+Assert(phones.HasVisiblePanel(1000), "A legacy phone uses the online fallback for sampling");
 Assert(phones.CanCapture(true, false, false, false, 1000) && !phones.CanCapture(true, false, false, true, 1000), "Legacy capture follows the configured PC screen policy");
 await client.PostAsync("/api/phone/status?battery=71&charging=1&feedback=1&interactive=1&visible=0&wake=1&ack=on&version=2.11.0", null);
 Assert(receivedPhone is { Feedback: true, Interactive: true, PanelVisible: false, WakeAllowed: true, AcknowledgedMode: "on", Version: "2.11.0" }, "Phone status reports negotiated capabilities and its observed state");
 phones.Update(receivedPhone!, 2000);
+Assert(!phones.HasVisiblePanel(2000), "A hidden panel does not keep hardware sampling active");
+Assert(phones.CaptureBlocker(true,false,false,false,2000)?.Contains("回到面板") == true, "Hidden panel offers a precise recovery instruction");
 Assert(!phones.CanCapture(true, false, false, false, 2000), "Background panel pauses FPS even if the device remains interactive");
 phones.Update(receivedPhone! with { PanelVisible = true, Interactive = false }, 3000);
 Assert(!phones.CanCapture(true, false, false, false, 3000), "Locked phone does not request FPS");
 phones.Update(receivedPhone! with { PanelVisible = true, Interactive = true, DisplayState = 1 }, 3500);
 Assert(!phones.CanCapture(true, false, false, false, 3500), "An off display pauses FPS even while Android still considers the device interactive");
 phones.Update(receivedPhone! with { PanelVisible = true, Address = "another" }, 4000);
+Assert(phones.HasVisiblePanel(4001) && !phones.CanCapture(false, false, false, false, 4001) && !phones.HasVisiblePanel(29000),
+    "Fresh visible panels request hardware sampling even with FPS disabled, then expire");
 Assert(phones.CanCapture(true, false, false, false, 4001) && !phones.CanCapture(true, false, false, false, 29000), "Another visible phone keeps FPS active only while its heartbeat is fresh");
 using var snap = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/phone/snapshot"));
 Assert(!snap.RootElement.TryGetProperty("brightness", out _), "PC protocol does not override phone brightness");
 Assert(snap.RootElement.GetProperty("feedbackVersion").GetInt32() == 1, "New PC advertises support for device feedback without changing protocol 2");
 Assert(snap.RootElement.GetProperty("sampleAgeMs").GetInt64() > 20000, "Sample age is computed on PC, independent of phone clock");
+Assert(snap.RootElement.GetProperty("staleAfterMs").GetInt32() == frame.StaleAfterMs, "Synchronized stale threshold reaches phone");
 Assert(snap.RootElement.GetProperty("pc").GetProperty("screenFollow").GetString() == ScreenFollowModes.Power, "Snapshot carries the screen-follow mode");
 Assert(!snap.RootElement.GetProperty("pc").GetProperty("displayOff").GetBoolean(), "Snapshot carries the display power state");
 await client.PostAsync("/api/phone/hold", null); Assert(holds == 1, "Authenticated hold request delivered once");
@@ -195,6 +226,9 @@ Assert(line != null && line.Contains("\"displayOff\":true") && line.Contains("\"
 frame = frame with { PanelTheme = "studio" };
 do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("studio"));
 Assert(line != null, "SSE delivers a theme change even without a new hardware sample");
+frame = frame with { SampleIntervalMs = 60000 };
+do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("\"staleAfterMs\":122000"));
+Assert(line != null && line.Contains("\"sampleIntervalMs\":60000"), "Freshness policy changes reach SSE without a new hardware sample");
 Assert((await client.GetStringAsync("/api/preview")).Contains("studio"), "Browser preview and phone snapshot share the saved theme");
 Assert(reports >= 2, "Authenticated requests report phone presence");
 token = new string('b', 64);

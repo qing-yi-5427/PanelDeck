@@ -16,3 +16,7 @@ javac -encoding UTF-8 -d $output (Join-Path $javaSource 'PanelSchedule.java') (J
 if ($LASTEXITCODE -ne 0) { throw 'Android 日程测试编译失败。' }
 java -cp $output com.paneldeck.aida.PanelScheduleTest
 if ($LASTEXITCODE -ne 0) { throw 'Android 日程测试失败。' }
+javac -encoding UTF-8 -d $output (Join-Path $javaSource 'HolidayCache.java') (Join-Path $root 'app/src/testStandalone/java/com/paneldeck/aida/HolidayCacheTest.java')
+if ($LASTEXITCODE -ne 0) { throw 'Holiday cache compilation failed.' }
+java -cp $output com.paneldeck.aida.HolidayCacheTest
+if ($LASTEXITCODE -ne 0) { throw 'Holiday cache tests failed.' }

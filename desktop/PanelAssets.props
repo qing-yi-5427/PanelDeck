@@ -1,0 +1,12 @@
+<Project>
+  <!-- Shared by the Windows host and the HTTP integration tests. Preserve the
+       same relative asset paths that aapt packages under android_asset/. -->
+  <ItemGroup>
+    <Content Include="../../themes/*.html;../../themes/*.css;../../themes/*.js;../../themes/game-*-art.webp"
+             Link="panel/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../themes/skins/*.css;../../themes/skins/*.js"
+             Link="panel/skins/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../themes/assets/*.woff2;../../themes/assets/*-LICENSE.txt;../../themes/assets/ARTWORK.txt;../../themes/assets/*.webp;../../themes/assets/*.png;../../themes/assets/*.jpg"
+             Link="panel/assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

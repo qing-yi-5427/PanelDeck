@@ -1,4 +1,11 @@
 /* The five original skins share this grid; layout-*.css adds independently scoped compositions. */
+#instruments{display:none}
+body.deck-active>#panel,body.deck-active>#focus{display:none!important}
+body.deck-active>#instruments{display:block;position:fixed;inset:0;overflow:hidden;background:#08090c}
+body[data-theme="cobalt"]{--bg:#12192b;--surface:#172a54;--line:#365ac1;--cpu:#faf3d9;--gpu:#a4c0ff}
+body[data-theme="petal"]{--bg:#edf6fe;--surface:#fbfcff;--text:#182942;--muted:#4a5c75;--line:#d7deec;--track:#e3eaf5;--cpu:#006e99;--gpu:#77429c;--radius:44px}
+body[data-theme="opal"]{--bg:#d9e5ff;--surface:#ffffffc9;--text:#15254b;--muted:#495779;--line:#fff;--track:#dbe6f6;--cpu:#095dc8;--gpu:#964186;--radius:52px}
+body[data-theme="opal"] #panel{background:linear-gradient(155deg,#d2e3ff,#f6e9fa 55%,#bedfec)}
 :root{font-family:"Roboto","Segoe UI",Arial,sans-serif;background:#090d10;color-scheme:dark}
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden}body{--bg:#0b0e11;--surface:#11171b;--text:#f5f4ed;--muted:#b5c0c3;--line:#2c383e;--track:#2a343a;--cpu:#ffc16d;--gpu:#98bbff;--radius:30px;--gap:26px;--inset:30px;color:var(--text);background:var(--bg)}
 #panel{position:fixed;left:0;top:0;width:1200px;height:2608px;transform-origin:0 0;background:var(--bg);padding:44px 48px;display:flex;flex-direction:column;gap:var(--gap);overflow:hidden}

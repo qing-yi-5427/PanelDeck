@@ -1,0 +1,24 @@
+*,:before,:after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#08090c}
+#screen{font-family:Manrope,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;line-height:1.15;color:white;user-select:none;-webkit-text-size-adjust:none}
+b,strong{font-weight:700}
+i,em{font-style:normal}
+small{font-size:inherit}
+svg{display:block}
+#screen{transform-origin:0 0;container-type:size}
+#panel{position:relative;overflow:hidden;width:100%;height:100%;container-type:size;isolation:isolate}
+.live{width:7px;height:7px;background:#3ae8a1;display:inline-block;vertical-align:middle;border-radius:50%;box-shadow:0 0 10px #3ae8a175}
+.offline #panel .live{background:#9b9fa8;box-shadow:none}
+.meter{display:block;overflow:hidden;height:5px;width:100%;background:color-mix(in srgb,currentColor 18%,transparent);border-radius:99px}
+.meter>i{display:block;height:100%;width:var(--level);background:currentColor;border-radius:inherit;transition:width 800ms ease}
+.paused *,.paused :before,.paused :after{animation-play-state:paused!important;transition-duration:0s!important}
+#panel :is([data-k=cpu],[data-k=gpu]){display:block;min-width:0;max-width:min(100%,8em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel [data-k=gameFps][data-digits="4"]{font-size:.78em}
+#panel [data-k=gameFrameTime][data-digits="6"]{font-size:.81em}
+#panel [data-k=gameFpsLow][data-digits="4"]{font-size:.9em}
+#panel [data-k=lowUnit]{white-space:nowrap}
+#screen.offline .live{background:#989fac;box-shadow:none}
+#screen.charging [data-k=battery]::before{content:"ϟ";font-family:Arial,sans-serif;font-size:.95em;margin-inline-end:1px}
+@media(prefers-reduced-motion:reduce){
+  *,::before,::after{animation:none!important;transition:none!important}
+}
