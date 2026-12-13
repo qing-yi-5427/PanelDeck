@@ -142,9 +142,11 @@
 }
 #screen[data-edges] .petal.wide .pf-page {
   .pf-meta {padding-left:max(6px,var(--edge-tl) - 13px)}
+  .pf-horizon {mask-image:linear-gradient(#000 55%,transparent),linear-gradient(90deg,transparent var(--hole-left),#000 calc(2 * var(--hole-left)));mask-composite:intersect}
+  .pf-frames {margin-left:max(0px,var(--hole-left) - 13px)}
   .pf-gpu {border-top-right-radius:max(23px,var(--radius-tr) - 12px)}
   .pf-gpu header {padding-right:max(12px,var(--edge-tr) - 13px)}
-  .pf-gpu .pf-list {padding-right:max(14px,var(--hole-right) - 12px)}
+  .pf-gpu {margin-right:max(0px,var(--hole-right) - 12px)}
   .pf-vram {border-bottom-right-radius:max(23px,var(--radius-br) - 12px)}
   footer {border-bottom-left-radius:max(23px,var(--radius-bl) - 12px)}
 }

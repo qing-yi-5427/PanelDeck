@@ -95,7 +95,7 @@
   .op-status {padding-left:max(7px,var(--edge-tl) - var(--rim))}
   .op-time {padding-left:max(5px,var(--hole-left) - var(--rim))}
   .op-cpu {border-top-right-radius:max(24px,var(--radius-tr) - var(--rim))}
-  .op-gpu .op-specs header {padding-right:max(0px,var(--hole-right) - var(--rim) - 12px)}
+  .op-gpu {margin-right:max(0px,var(--hole-right) - var(--rim))}
   .op-memory {border-bottom-right-radius:max(24px,var(--radius-br) - var(--rim))}
 }
 @keyframes op-float{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(5px) rotate(6deg)}}

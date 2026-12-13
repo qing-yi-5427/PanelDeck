@@ -126,11 +126,14 @@
   .gx-load strong{font-size:35px}
 }
 /* The sky and dials stay full size. Only the edge-facing labels move. */
+#screen[data-camera="left"] .genshin.wide .gx-hero .gi-sky {
+  mask-image:linear-gradient(90deg,transparent 28%,#000 44%);
+}
 #screen[data-edges] .genshin.wide .gx {
   .gx-hero{padding-left:max(16px,var(--edge-tl))}
   .gx-profile{margin-bottom:6px}
   .gx-gpu h3{padding-right:max(0px,var(--edge-tr) - 19px)}
-  .gx-gpu .gi-stat{padding-right:max(0px,var(--hole-right) - 19px)}
+  .gx-chips{padding-right:max(19px,var(--hole-right))}
   .gx-fps{padding-left:max(0px,var(--edge-bl) - 13px);column-gap:6px}
   @container (max-width:265px) {
     .gx-top h2{font-size:13px;gap:3px}
@@ -263,9 +266,9 @@
 #screen[data-edges] .teyvat.wide .gt{
   .gt-top{padding-left:max(1px,var(--edge-tl) - 15px)}
   .gt-clock{padding-left:max(8px,var(--edge-bl) - 15px)}
-  .gt-legend{padding-left:max(14px,var(--hole-left) - 15px)}
+  .gt-item{margin-left:max(0px,var(--hole-left) - 14px)}
   .gt-stats{border-top-right-radius:max(9px,var(--radius-tr) - 14px)}
-  .gt-attrs{padding-right:max(0px,var(--hole-right) - 31px)}
+  .gt-stats{margin-right:max(0px,var(--hole-right) - 14px)}
   @container (max-width:730px) {
     .gt-top>div:first-child{font-size:15px;gap:5px}
   }

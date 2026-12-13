@@ -102,7 +102,7 @@ async function inspect({names,states}) {
 // Test real Android pixel coordinates against WebView CSS pixels at 480 dpi.
 // Range reports line boxes, so measure the painted ascent/descent of each label.
 async function inspectEdges({theme,side,readings,state,legacy}) {
-  const geometry=Deck.k90Landscape(side);
+  const geometry=Deck.k90Geometry(side);
   const focus=theme==='clock'||theme==='game';
   PanelDeck.setDisplayGeometry(geometry);
   PanelDeck.setLayout(focus?theme:'full');
@@ -128,7 +128,7 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   const issues=[];
   if(Math.abs(rect.left)>1||Math.abs(rect.top)>1||Math.abs(rect.width-width)>1||Math.abs(rect.height-height)>1)
     issues.push('panel does not fill the viewport');
-  if(!(shadow?root.parentElement:root).hasAttribute('data-edges'))issues.push('no window geometry');
+  if(!(shadow?root.parentElement:root).hasAttribute(side==='top'?'data-top-cutout':'data-edges'))issues.push('no window geometry');
   const ctx=document.createElement('canvas').getContext('2d');
   const range=document.createRange(),walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   let visible=0;
@@ -167,6 +167,31 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   if(!visible)issues.push('blank panel');
   return issues;
 }
+// Text bounds miss card borders, separators and SVG strokes. On the K90,
+// HyperOS reports the lens centre 81.023 physical pixels from the short edge.
+// Check the painted 36 px radius plus 12 px clearance, at 3 physical px per CSS px.
+async function checkLens(page,side) {
+  const {width,height}=page.viewportSize();
+  const x=side==='top'?width/2:side==='left'?27:width-27,y=side==='top'?27:height/2;
+  const shot=await page.screenshot({clip:{x:x-18,y:y-18,width:36,height:36}});
+  return page.evaluate(async encoded=>{
+    const img=new Image();
+    img.src='data:image/png;base64,'+encoded;
+    await img.decode();
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.drawImage(img,0,0);
+    const pixels=ctx.getImageData(0,0,36,36).data;
+    let edges=0;
+    for(let y=2;y<34;y++)for(let x=2;x<34;x++){
+      if(Math.hypot(x-17.5,y-17.5)>16)continue;
+      const i=(36*y+x)*4;
+      // Smooth gradients and isolated star specks are fine. Look for
+      // high-contrast steps across neighbouring pixels in either axis.
+      if([4,36*4].some(d=>[0,1,2].some(c=>Math.abs(pixels[i+c-d]-pixels[i+c+d])>18)))edges++;
+    }
+    return edges;
+  },shot.toString('base64'));
+}
 async function roundedDisplays(browser,errors,failures) {
   const folder=path.resolve(__dirname,'../theme');
   const packs=fs.readdirSync(folder).filter(dir=>dir.startsWith('pd-')).map(dir=>{
@@ -181,17 +206,23 @@ async function roundedDisplays(browser,errors,failures) {
     await page.clock.setFixedTime(new Date('2026-12-12T21:48:36+08:00'));
     await page.goto(url);
     await page.evaluate(packs=>PanelDeck.setThemePacks(packs),packs);
-    const names=legacy?themes:[...themes,'clock','game',...packs.map(pack=>pack.id)];
-    for(const theme of names)for(const side of ['left','right']){
-      for(const [state,readings] of Object.entries({normal:sample,max,offline:sample})){
+    for(const side of ['left','right','top']){
+      const tall=side==='top';
+      if(tall)await page.setViewportSize({width:400,height:869});
+      const names=legacy?themes:[...themes,...(tall?[]:['clock','game']),...packs.map(pack=>pack.id)];
+      for(const theme of names)for(const [state,readings] of Object.entries({normal:sample,max,offline:sample})){
         const issues=await page.evaluate(inspectEdges,{theme,side,state,readings,legacy});
+        if(state==='normal'){
+          const edges=await checkLens(page,side);
+          if(edges>5)issues.push('visible edge at camera ('+edges+' pixels)');
+        }
         failures.push(...issues.map(issue=>[legacy?'legacy':'current',theme,side,state,issue]));
         checks++;
       }
     }
     await page.close();
   }
-  console.log('Checked '+checks+' K90 landscape cases with both camera positions and '+packs.length+' CSS packs.');
+  console.log('Checked '+checks+' K90 cases with left, right and top camera positions and '+packs.length+' CSS packs.');
   return checks;
 }
 async function history(page) {
@@ -250,9 +281,10 @@ async function history(page) {
       }
     }
     await page.setViewportSize({width:869,height:400});
-    for(const side of ['left','right']){
-      await page.evaluate(side=>PanelDeck.setDisplayGeometry(Deck.k90Landscape(side)),side);
-      const result=await page.evaluate(inspect,{names:[...themes,'clock','game'],states});
+    for(const side of ['left','right','top']){
+      if(side==='top')await page.setViewportSize({width:400,height:869});
+      await page.evaluate(side=>PanelDeck.setDisplayGeometry(Deck.k90Geometry(side)),side);
+      const result=await page.evaluate(inspect,{names:side==='top'?themes:[...themes,'clock','game'],states});
       failures.push(...result.issues.map(issue=>['K90 '+side,...issue]));
       checks+=result.total;
     }

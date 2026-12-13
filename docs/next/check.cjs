@@ -254,7 +254,7 @@ async function gallery(browser) {
     const bounds=await page.locator('#landscape').boundingBox();
     assert(Math.abs(bounds.width/bounds.height-2608/1200)<.02);
     assert.equal(await page.locator('body').getAttribute('data-camera'),side);
-    assert.equal(await tall.locator('#screen').getAttribute('data-edges'),null);
+    await tall.locator('#screen[data-top-cutout]').waitFor();
   }
   await page.selectOption('#ratio','19.5');
   await wide.locator('#screen:not([data-edges])').waitFor();

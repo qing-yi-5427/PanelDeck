@@ -44,7 +44,7 @@
   addEventListener('message',e=>{
     if(e.source!==parent || e.data?.type!=='deck-preview' || !Deck.has(e.data.name))return;
     name=e.data.name;
-    geometry=Deck.k90Landscape(e.data.camera);
+    geometry=Deck.k90Geometry(e.data.camera);
     paused=!!e.data.paused; offline=!!e.data.offline;
     missing=new Set(Array.isArray(e.data.missing)?e.data.missing:[]);
     stamp=paused && Number.isSafeInteger(e.data.stamp) ? e.data.stamp : Math.floor(Date.now()/1000);

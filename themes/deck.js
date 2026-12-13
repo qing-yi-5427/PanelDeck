@@ -74,10 +74,24 @@
   // theme packs and the built-in instruments use different logical canvases.
   function fitEdges(node, display) {
     const w = parseFloat(node.style.width), h = parseFloat(node.style.height);
+    const matched = display && Math.abs(w / h * display.height / display.width - 1) <= .02;
+    let top = 0;
+    if (matched && h > w && display.height > display.width) {
+      for (const rect of display.cutouts || []) {
+        if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite)) continue;
+        const [x,y,end,bottom] = rect;
+        if (end > x && x < display.width && end > 0 && bottom > y && bottom > 0 && bottom < display.height / 4)
+          top = Math.max(top,bottom);
+      }
+    }
+    if (top) {
+      node.style.setProperty('--hole-top',top * h / display.height + 'px');
+      node.dataset.topCutout = '';
+    } else if (node.dataset?.topCutout !== undefined) delete node.dataset.topCutout;
     // Resize and WindowInsets callbacks can arrive in either order on rotation.
-    if (!display || w <= h || display.width <= display.height ||
-        Math.abs(w / h * display.height / display.width - 1) > .02) {
+    if (!matched || w <= h || display.width <= display.height) {
       if (node.dataset?.edges !== undefined) delete node.dataset.edges;
+      if (node.dataset?.camera !== undefined) delete node.dataset.camera;
       return;
     }
     const unit = h / 390, scale = h / display.height;
@@ -103,12 +117,15 @@
     }
     set('hole-left', left ? left * w / display.width + gap : 0);
     set('hole-right', right ? right * w / display.width + gap : 0);
+    if (left || right) node.dataset.camera = left && right ? 'both' : left ? 'left' : 'right';
+    else delete node.dataset.camera;
     if (shaped || left || right) node.dataset.edges = '';
     else delete node.dataset.edges;
   }
   // Optional reference device for the desktop and offline previews only.
   // The phone always sends its own WindowInsets measurements.
-  function k90Landscape(side) {
+  function k90Geometry(side) {
+    if (side === 'top') return {width:1200,height:2608,corners:[174,174,174,174],cutouts:[[564,0,636,144]]};
     if (side !== 'left' && side !== 'right') return null;
     return {width:2608, height:1200, corners:[174,174,174,174],
       cutouts:[side === 'left' ? [0,564,144,636] : [2464,564,2608,636]]};
@@ -174,5 +191,5 @@
     }
     return {layout,clock,update};
   }
-  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Landscape};
+  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Geometry};
 })();

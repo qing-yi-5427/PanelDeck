@@ -67,14 +67,19 @@ h1{font-size:clamp(24px,2.45vw,44px);font-weight:670;letter-spacing:.04em;line-h
  border-radius:calc(var(--short) * .082);box-shadow:0 0 0 1px #ffffff3d,0 0 0 6px #060709,0 0 0 7px #74767b,0 0 0 9px #272729,0 20px 54px #0006}
 #portrait{grid-area:p;width:var(--short);height:var(--long)}
 #landscape{grid-area:l;width:var(--long);height:var(--short)}
-/* The inset marks the area reserved by Android, not the diameter of the lens. */
+/* 81.023 px to the lens centre, 36 px conservative radius on a 2608 px display. */
 body[data-camera]:not([data-camera=""]) #landscape {border-radius:6.672% / 14.5%}
 body[data-camera]:not([data-camera=""]) #landscape::after {
-  content:"";position:absolute;pointer-events:none;top:47%;width:5.522%;height:6%;
-  background:#101319b3;box-shadow:inset 0 0 0 1px #ffffff38;
+  content:"";position:absolute;pointer-events:none;top:50%;width:2.76074%;aspect-ratio:1;
+  transform:translateY(-50%);background:#030305;border-radius:50%;z-index:3;
 }
-body[data-camera="left"] #landscape::after {left:0;border-radius:0 99px 99px 0}
-body[data-camera="right"] #landscape::after {right:0;border-radius:99px 0 0 99px}
+body[data-camera="left"] #landscape::after {left:1.72634%}
+body[data-camera="right"] #landscape::after {right:1.72634%}
+body[data-camera]:not([data-camera=""]) #portrait {border-radius:14.5% / 6.672%}
+body[data-camera]:not([data-camera=""]) #portrait::after {
+  content:"";position:absolute;pointer-events:none;left:47%;top:3.10671%;width:6%;aspect-ratio:1;
+  transform:translateY(-50%);background:#030305;border-radius:50%;z-index:3;
+}
 .device iframe,.device button{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .device iframe{pointer-events:none}
 .device button{cursor:zoom-in;touch-action:pan-y pinch-zoom}

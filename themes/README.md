@@ -88,7 +88,7 @@ body[data-theme="slate"] {
 
 主题 ID 使用小写英文字母开头，其余可用小写字母、数字和连字符，最多 40 个字符，且与内置主题和其他主题互异。将图片或字体放在同一目录，把文件名列入 `assets`，再从 CSS 用相对路径引用，例如 `url("flower.webp")`。样式作用于现有的时钟和硬件读数元素。需要横屏重排时，将 `landscape` 设为 `true`，用 `body.landscape[data-theme="slate"]` 编写横屏规则。竖屏画布宽 1200 像素，横屏画布按窗口比例伸展，最小宽度为 2000 像素，最小高度为 1040 像素。建议用百分比、弹性列或网格分配多出的宽度。
 
-Android 向本地面板提供窗口尺寸、圆角半径和镜头区域。屏幕有圆角或侧边镜头时，横屏的 `#panel[data-edges]`（内置仪表为 `#screen[data-edges]`）会设置画布坐标下的 CSS 长度。`--edge-tl`、`--edge-tr`、`--edge-br`、`--edge-bl` 从左上角起顺时针给出首尾文字行的水平安全距离。`--hole-left` 和 `--hole-right` 用于与镜头同高的内容。保持背景铺满，只移动受影响的文字。竖屏或无屏幕形状信息时沿用常规排版。
+Android 向本地面板提供窗口尺寸、圆角半径和镜头区域。屏幕有圆角或侧边镜头时，横屏的 `#panel[data-edges]`（内置仪表为 `#screen[data-edges]`）会设置画布坐标下的 CSS 长度。`--edge-tl`、`--edge-tr`、`--edge-br`、`--edge-bl` 从左上角起顺时针给出首尾文字行的水平安全距离。`--hole-left` 和 `--hole-right` 用于与镜头同高的内容。横屏的 `data-camera` 标出 left、right 或 both。竖屏的 `[data-top-cutout]` 提供 `--hole-top`。背景可以铺满，文字、卡片边框、刻度和装饰线要一起避开镜头。没有屏幕形状信息时沿用常规排版。
 
 可用的资源格式包括 PNG、JPEG、WebP、GIF、AVIF、WOFF 和 WOFF2。文件名使用英文字母、数字、下划线或连字符，扩展名前最多 64 个字符，首字符为字母或数字。CSS 最大 1 MiB，每项资源最大 12 MiB，每包最多 24 项资源、合计 32 MiB。程序一次可载入最多 64 个扩展主题、合计 96 MiB。
 

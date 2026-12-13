@@ -1,5 +1,10 @@
 /* The five original skins share this grid; layout-*.css adds independently scoped compositions. */
 #instruments{display:none}
+body:not(.landscape)[data-theme] #panel[data-top-cutout] {
+  padding-top:max(50px,var(--hole-top));
+  padding-bottom:64px;
+}
+body:not(.landscape) #panel[data-top-cutout] .footer-status {padding-inline:44px}
 /* CSS packs share the same DOM, including packs cached by an older phone.
    Protect the text rows without moving the backgrounds or narrowing the grid. */
 .landscape #panel[data-edges] > .connection {
@@ -14,21 +19,31 @@
   padding-left:max(0px,calc(var(--edge-bl) - 62px));
   padding-right:max(0px,calc(var(--edge-br) - 62px));
 }
-/* Only the inner column nearest the camera needs a wider text inset. */
-.landscape.dashboard #panel[data-edges] .cpu .model,
-.landscape:is([data-theme="telemetry"],[data-theme="pd-telemetry"]) #panel[data-edges] .gpu .processor-head {
-  margin-left:max(0px,calc(var(--hole-left) - 58px));
+/* Legacy panels and cached CSS packs draw borders on the grid itself.
+   Move that side of the grid, keeping the painted canvas full width. */
+body.landscape[data-theme] #panel:is([data-camera="left"],[data-camera="both"]) {
+  padding-left:var(--hole-left);
 }
-.landscape:is([data-theme="ambient"],[data-theme="pd-ambient"],[data-theme="editorial"],[data-theme="pd-editorial"]) #panel[data-edges] #clock span,
-.landscape:is([data-theme="editorial"],[data-theme="pd-editorial"],[data-theme="starrail"],[data-theme="pd-starrail"],[data-theme="teyvat"],[data-theme="pd-teyvat"],[data-theme="zzz"],[data-theme="pd-zzz"]) #panel[data-edges] .date {
-  margin-left:max(0px,calc(var(--hole-left) - 36px));
+body.landscape[data-theme] #panel:is([data-camera="right"],[data-camera="both"]) {
+  padding-right:var(--hole-right);
 }
-.landscape:is([data-theme="interknot"],[data-theme="pd-interknot"]) #panel[data-edges] .fps-value {
-  padding-left:max(0px,calc(var(--hole-left) - 66px));
+/* The CRT has a solid casing. Keep the casing full width and let the
+   lens sit on it, clear of both the screen bezel and the stat dividers. */
+body.landscape:is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel[data-camera] {
+  padding-inline:32px;
 }
-.landscape:is(.dashboard,[data-theme="interknot"],[data-theme="pd-interknot"],[data-theme="teyvat"],[data-theme="pd-teyvat"],[data-theme="zzz"],[data-theme="pd-zzz"]) #panel[data-edges] .gpu .stat,
-.landscape:is([data-theme="starrail"],[data-theme="pd-starrail"],[data-theme="studio"],[data-theme="pd-studio"]) #panel[data-edges] .memory-head {
-  padding-right:max(0px,calc(var(--hole-right) - 52px));
+.landscape:is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel[data-camera="left"] header {
+  margin-left:-13px;
+  padding-left:26px;
+}
+.landscape:is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel[data-camera="left"] .fps-strip {
+  margin-left:max(0px,calc(var(--hole-left) - 47px));
+}
+.landscape:is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel[data-camera="right"] .gpu {
+  margin-right:-13px;
+}
+.landscape:is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel[data-camera="right"] .gpu .stat {
+  margin-right:max(0px,calc(var(--hole-right) - 14px));
 }
 body.deck-active>#panel,body.deck-active>#focus{display:none!important}
 body.deck-active>#instruments{display:block;position:fixed;inset:0;overflow:hidden;background:#08090c}

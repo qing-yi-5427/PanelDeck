@@ -1,15 +1,17 @@
 :root{font-family:system-ui,"Segoe UI","Microsoft YaHei UI",sans-serif;color:#23342e;background:#e9ece7;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:20px 32px;border-bottom:1px solid #cdd3cb;background:#f5f6f2}.brand{font-size:12px;font-weight:650;letter-spacing:3px;color:#65756a}h1{font-size:23px;font-weight:650;margin:4px 0 6px}p{margin:0;color:#637268;font-size:13px}nav{display:flex;flex-wrap:wrap;gap:8px}select,button{font:inherit;font-size:13px;padding:10px 16px;min-height:40px;border:1px solid #c4cec3;border-radius:9px;background:#fff;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#243e31;color:white;border-color:#243e31}button:focus-visible{outline:3px solid #578e6e;outline-offset:3px}main{display:grid;place-items:center;padding:22px;min-height:0}#device{width:276px;height:600px;box-shadow:0 8px 24px #23342e21;border:6px solid #26322c;border-radius:19px;overflow:hidden;background:#101516;box-sizing:content-box}iframe{display:block;width:100%;height:100%;border:0}footer{padding:0 24px 16px;text-align:center;color:#617065;font-size:12px;line-height:1.7}@media(max-width:660px){header{padding:16px 20px;align-items:flex-start;flex-direction:column;gap:12px}h1{font-size:20px}main{padding:18px}footer{font-size:11px}}
 
-/* K90 Pro Max landscape guide. The mask shows the OS-reserved area,
-   whose depth is larger than the lens itself. */
-#device[data-camera]:not([data-camera=""]) {
+/* HyperOS cut_out_center_y = 81.023 px. Use the 72 px cutout width
+   for the preview circle, not the 144 px system inset. */
+#device:is([data-camera="left"],[data-camera="right"],[data-camera="top"]) {
   position:relative;
   border-radius:calc(6.672% + 5px) / calc(14.5% + 4px);
 }
-#device[data-camera]:not([data-camera=""])::after {
-  content:"";position:absolute;pointer-events:none;top:47%;width:5.522%;height:6%;
-  background:#101319b3;box-shadow:inset 0 0 0 1px #ffffff38;
+#device:is([data-camera="left"],[data-camera="right"],[data-camera="top"])::after {
+  content:"";position:absolute;pointer-events:none;top:50%;width:2.76074%;aspect-ratio:1;
+  transform:translateY(-50%);background:#030305;border-radius:50%;
 }
-#device[data-camera="left"]::after {left:0;border-radius:0 99px 99px 0}
-#device[data-camera="right"]::after {right:0;border-radius:99px 0 0 99px}
+#device[data-camera="left"]::after {left:1.72634%}
+#device[data-camera="right"]::after {right:1.72634%}
+#device[data-camera="top"] {border-radius:calc(14.5% + 4px) / calc(6.672% + 5px)}
+#device[data-camera="top"]::after {left:47%;top:3.10671%;width:6%}

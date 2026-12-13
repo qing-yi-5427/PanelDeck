@@ -144,6 +144,6 @@
 #screen[data-edges] .studio.wide .collage {
   .co-meta {padding-left:max(2px,var(--edge-tl) - 14px)}
   .co-frames {border-top-right-radius:max(12px,var(--radius-tr) - 13px)}
-  .co-load {padding-left:max(0px,var(--hole-left) - 28px)}
-  .co-vram h3 {padding-right:max(0px,var(--hole-right) - 24px)}
+  .co-gpu {margin-left:max(0px,var(--hole-left) - 15px)}
+  .co-cpu-power,.co-vram {margin-right:max(0px,var(--hole-right) - 15px)}
 }

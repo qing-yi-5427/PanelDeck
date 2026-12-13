@@ -104,17 +104,30 @@ const server=http.createServer((req,res)=>{
     await visible('ambient','wide');
     await page.screenshot({path:path.join(out,'follow-phone-landscape.png')});
     const screen=panel.locator('#instruments #screen');
+    async function camera(side) {
+      const circle=await page.locator('#device').evaluate((el,side)=>{
+        const style=getComputedStyle(el,'::after');
+        const w=parseFloat(style.width),h=parseFloat(style.height);
+        const inset=side==='top'?parseFloat(style.top):parseFloat(style[side])+w/2;
+        return {w,h,inset,short:Math.min(el.clientWidth,el.clientHeight)};
+      },side);
+      assert(Math.abs(circle.w-circle.h)<1);
+      assert(Math.abs(circle.w-circle.short*72/1200)<1);
+      assert(Math.abs(circle.inset-circle.short*81.023/1200)<1);checks+=3;
+    }
     for (const side of ['left','right']) {
       await page.selectOption('#edges',side);
       await page.locator('#device[data-camera="'+side+'"]').waitFor();
+      await camera(side);
       const [left,right,radius]=await screen.evaluate(n=>['hole-left','hole-right','radius-tr']
         .map(key=>parseFloat(n.style.getPropertyValue('--'+key))));
       assert.equal(left>50,side==='left');assert.equal(right>50,side==='right');
       assert(Math.abs(radius-174*390/1200)<.1);checks+=3;
     }
     await page.click('#portrait');await visible('ambient');
-    assert.equal(await page.locator('#device').getAttribute('data-camera'),'');
-    assert.equal(await screen.getAttribute('data-edges'),null);checks+=2;
+    assert.equal(await page.locator('#device').getAttribute('data-camera'),'top');
+    await camera('top');
+    assert.equal(await screen.getAttribute('data-top-cutout'),'');checks+=2;
     await page.click('#landscape');await visible('ambient','wide');
     assert.equal(await screen.getAttribute('data-edges'),'');checks++;
     await page.selectOption('#edges','');

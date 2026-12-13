@@ -172,7 +172,8 @@
 
 #screen[data-edges] .classic.wide {
   .cl-mark { padding-left:max(0px,var(--edge-tl) - 22px); }
-  .cl-game strong { padding-left:max(0px,var(--hole-left) - 22px); }
+  .cl-game { margin-left:max(0px,var(--hole-left) - 20px); }
+  .cl-engines { margin-right:max(0px,var(--hole-right) - 16px); }
 }
 
 /* Redline */
@@ -405,7 +406,7 @@
   > header { padding-left:max(0px,var(--edge-tl) - 20px); }
   .rd-dash { margin-left:max(0px,var(--hole-left) - 34px); }
   .rd-hardware { grid-template-columns:minmax(0,1fr); }
-  .rd-flag { padding-right:max(0px,var(--hole-right) - 20px); }
+  .rd-hardware { margin-right:max(0px,var(--hole-right) - 20px); }
   .rd-flag > span { min-width:0; }
   @container (max-width:760px) {
     .rd-timing { font-size:12px; }
@@ -767,7 +768,8 @@
   > header { padding-left:max(0px,var(--edge-tl) - 15px); }
   .hd-players { grid-template-columns:minmax(0,1fr); }
   article:first-child { border-top-right-radius:max(18px,var(--radius-tr) - 15px); }
-  article header { padding-right:max(0px,var(--hole-right) - 27px); }
+  .hd-wall { margin-left:max(0px,var(--hole-left) - 11px); }
+  .hd-players { margin-right:max(0px,var(--hole-right) - 14px); }
   article header > div { min-width:0; }
   footer { padding-left:max(0px,var(--edge-bl) - 15px); }
 }
@@ -1016,7 +1018,9 @@
     border-top-right-radius:max(3px,var(--radius-tr) - 28px);
     padding-right:max(7px,var(--edge-tr) - 9px);
   }
-  .rp-transport { padding-right:max(6px,var(--hole-right) - 28px); }
+  .rp-shopfront { margin-left:max(0px,var(--hole-left) - 14px); }
+  .rp-rack { margin-right:max(0px,var(--hole-right) - 14px); }
+  .rp-transport { padding-right:6px; }
   .rp-vcr { border-bottom-left-radius:max(8px,var(--radius-bl) - 15px); }
   footer { padding-right:max(0px,var(--edge-br) - 15px); }
 }

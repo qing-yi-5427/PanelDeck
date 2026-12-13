@@ -222,7 +222,7 @@
   .at-state {padding-left:max(21px,var(--edge-tl))}
   .at-fps {margin-right:max(0px,var(--edge-tr) - 22px)}
   .at-fps>.spark {top:6px;height:calc(100% - 6px)}
-  .at-chips .at-gpu {padding-right:max(0px,var(--hole-right) - 21px)}
+  .at-chips .at-gpu {margin-right:max(0px,var(--hole-right) - 21px)}
 }
 #screen[data-edges] .editorial.wide {
   .ed-top {padding-left:max(0px,var(--edge-tl) - 23px)}
@@ -232,14 +232,25 @@
 #screen[data-edges] .cobalt.wide {
   .st-cover {border-top-left-radius:max(24px,var(--radius-tl) - 11px)}
   .st-gpu {border-top-right-radius:max(21px,var(--radius-tr) - 11px)}
-  .st-hero {padding-left:max(0px,var(--hole-left) - 26px)}
-  .st-cpu .st-art {padding-right:max(0px,var(--hole-right) - 28px)}
+  .st-cover {margin-left:max(0px,var(--hole-left) - 11px)}
+  .st-cpu {margin-right:max(0px,var(--hole-right) - 11px)}
   aside {padding-right:max(9px,var(--edge-br) - 11px)}
   footer {padding-left:max(8px,var(--edge-bl) - 11px)}
 }
 #screen[data-edges] .game.wide {
   .at-race>div {margin-left:max(0px,var(--hole-left) - 4cqw + 1px)}
   .at-cpu>div {padding-right:max(0px,var(--hole-right) - 4cqw + 1px)}
+}
+/* Fade fine moving lines before they reach the lens. Keep the underlying
+   sky and gradients continuous all the way to the edge. */
+#screen[data-camera="left"] .ambient.wide .at-clouds {
+  mask-image:linear-gradient(90deg,transparent 30%,#000 48%);
+}
+#screen[data-top-cutout] .ambient.tall .at-art {
+  mask-image:radial-gradient(circle at 50% calc(.56 * var(--hole-top)),transparent 20px,#000 72px);
+}
+#screen[data-camera] .clock.wide .at-aurora {
+  mask-image:linear-gradient(90deg,transparent,#000 27% 73%,transparent);
 }
 @container (max-width:760px) {
   #screen[data-edges] .clock.wide .at-sensors {

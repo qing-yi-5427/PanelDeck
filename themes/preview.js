@@ -32,11 +32,11 @@
   }
   const layout = document.getElementById('layout'), edges = document.getElementById('edges');
   function showLayout() {
-    const side = landscape ? edges.value : '';
+    const side = landscape || !edges.value ? edges.value : 'top';
     device.dataset.camera = side;
     const panel = frame.contentWindow;
     if (!panel?.PanelDeck) return;
-    panel.PanelDeck.setDisplayGeometry(panel.Deck.k90Landscape(side));
+    panel.PanelDeck.setDisplayGeometry(panel.Deck.k90Geometry(side));
     panel.PanelDeck.setLayout(layout.value);
   }
   frame.addEventListener('load', showLayout);
