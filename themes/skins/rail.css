@@ -146,6 +146,19 @@
   .march-stats {padding-top:5px}
   .hsr-net {padding-bottom:4px}
 }
+#screen[data-edges] .starrail.wide .hsr-march {
+  .hsr-profile {padding-left:max(19px,var(--edge-tl))}
+  .hsr-clock {align-self:end}
+  .hsr-frames {border-bottom-left-radius:max(14px,var(--radius-bl) - 15px)}
+  .hsr-frames:before {border-bottom-left-radius:max(11px,var(--radius-bl) - 19px)}
+  .march-stats article+article .hsr-stat {padding-right:max(0px,var(--hole-right) - 18px)}
+  @container (max-width:760px) {
+    .march-stats {gap:18px}
+    .hsr-stat,.hsr-stat label {gap:4px}
+    .hsr-stat b {font-size:17px}
+    .hsr-stat small {width:auto;margin-left:3px}
+  }
+}
 @keyframes hsr-ticket {
   0%,72%{transform:translateX(-250%) rotate(27deg)}
   100%{transform:translateX(560%) rotate(27deg)}
@@ -295,6 +308,11 @@
   .kafka-cap .hsr-stat label {font-size:0;gap:0}
   .kafka-data .hsr-stat b {font-size:clamp(16px,2.15cqw,19px)}
   .hsr-frames strong {font-size:clamp(33px,4.7cqw,42px)}
+}
+#screen[data-edges] .express.wide .hsr-kafka {
+  .hsr-profile {padding-left:max(16px,var(--edge-tl))}
+  .hsr-frames {padding-left:var(--hole-left)}
+  .kafka-souls .kafka-cap {padding-right:max(0px,var(--edge-tr) - 17px)}
 }
 @keyframes hsr-node {
   0%,18%,100% {opacity:0}

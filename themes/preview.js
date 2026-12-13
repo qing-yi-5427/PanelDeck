@@ -30,13 +30,20 @@
     frame.src = '/#theme=' + requested;
     mode.textContent = name + ' · 仅预览，尚未保存';
   }
-  const layout = document.getElementById('layout');
-  const showLayout = () => frame.contentWindow?.PanelDeck?.setLayout(layout.value);
+  const layout = document.getElementById('layout'), edges = document.getElementById('edges');
+  function showLayout() {
+    const side = landscape ? edges.value : '';
+    device.dataset.camera = side;
+    const panel = frame.contentWindow;
+    if (!panel?.PanelDeck) return;
+    panel.PanelDeck.setDisplayGeometry(panel.Deck.k90Landscape(side));
+    panel.PanelDeck.setLayout(layout.value);
+  }
   frame.addEventListener('load', showLayout);
-  layout.onchange = () => { landscape = true; fit(); showLayout(); };
+  edges.onchange = layout.onchange = () => { landscape = true; fit(); showLayout(); };
   openDraft();
-  document.getElementById('portrait').onclick = () => { landscape = false; fit(); };
-  document.getElementById('landscape').onclick = () => { landscape = true; fit(); };
+  document.getElementById('portrait').onclick = () => { landscape = false; fit(); showLayout(); };
+  document.getElementById('landscape').onclick = () => { landscape = true; fit(); showLayout(); };
   document.getElementById('follow').onclick = follow;
   addEventListener('resize', fit); fit();
 })();

@@ -8,9 +8,11 @@
 
 ## 手机主题
 
-[下载离线互动预览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.0/PanelDeck-Preview.html) · [竖屏总览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.0/PanelDeck-portrait.webp) · [横屏总览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.0/PanelDeck-landscape.webp) · [游戏主题与图像来源](docs/next/README.md)
+[下载离线互动预览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.1/PanelDeck-Preview.html) · [竖屏总览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.1/PanelDeck-portrait.webp) · [横屏总览](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.1/PanelDeck-landscape.webp) · [游戏主题与图像来源](docs/next/README.md)
 
-2.12.0 内置 **18 套主题**，横竖屏分别排版。横屏默认显示「完整仪表」，旧版已保存的布局会保留。在手机上向上滑动，打开「设置 → 面板外观」，还可以选择「时钟优先」或「游戏优先」。点「全屏预览 4 秒」后左右滑动对比，满意后点「应用外观」。
+2.12.1 内置 **18 套主题**，横竖屏分别排版。横屏默认显示「完整仪表」，旧版已保存的布局会保留。在手机上向上滑动，打开「设置 → 面板外观」，还可以选择「时钟优先」或「游戏优先」。点「全屏预览 4 秒」后左右滑动对比，满意后点「应用外观」。
+
+横屏会按屏幕比例铺满画面。手机根据系统报告的圆角和前置摄像头位置调整文字，向另一侧旋转时会自动换边。用电脑预览或打开离线预览，可选「K90 Pro Max · 左孔」或「K90 Pro Max · 右孔」查看效果。
 
 「拼贴 · 硬件工作室」沿用暖纸底、深绿 GPU 主卡和橙白功耗卡。竖屏把显卡负载曲线放在大读数下方，横屏并列显示两组功耗趋势。「钴蓝回环」则把帧率放在首位。下面的图片来自内置面板，使用同一组模拟数据。
 
@@ -43,7 +45,7 @@
 
 游戏主题包含《原神》的冰之女皇安娜丝塔夏与千岩牢固、《崩坏：星穹铁道》的三月七与卡芙卡、《绝区零》的空洞深潜与六分街。立绘保持静止，星光、票面反光和仪表独立变化。系统开启「减少动态效果」时，硬件读数继续更新。请保持 Android System WebView 为较新版本，缺少布局支持时使用兼容界面。
 
-[六套游戏主题竖屏对比](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.0/PanelDeck-Games-portrait.webp) · [六套游戏主题横屏对比](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.0/PanelDeck-Games-landscape.webp)
+[六套游戏主题竖屏对比](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.1/PanelDeck-Games-portrait.webp) · [六套游戏主题横屏对比](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.12.1/PanelDeck-Games-landscape.webp)
 
 ## 安装与新增主题
 
@@ -88,6 +90,6 @@
 2. 在手机安装配套的 Android APK，首次启动选择连接曜屏电脑。两端接入同一可信局域网，在电脑「设置与配对 → 连接与配对」允许局域网连接，选择手机可达的地址并生成配对码。在手机扫码或输入地址和 8 位码，等待首条硬件读数。遇到问题时，在手机「面板连接」点击「诊断连接」。
 3. 如需游戏 FPS 或更多硬件读数，在电脑概览中点击“授权完整读取”。也可在“采集与运行”启用登录后自动完整采集。
 
-**两端升级到 2.12.0 后可以使用动态过期时间和主题增量同步。** 从托盘退出旧 PC 版后运行 MSI，手机覆盖安装可保留配对和主题。如需更新自动完整采集副本，请在「采集与运行」勾选修复选项并保存，按提示确认 UAC。显示器联动位于「手机屏幕 → 熄屏依据」。
+**建议两端一起升级到 2.12.1。** 从托盘退出旧 PC 版后运行 MSI，手机覆盖安装可保留配对和主题。如需更新自动完整采集副本，请在「采集与运行」勾选修复选项并保存，按提示确认 UAC。显示器联动位于「手机屏幕 → 熄屏依据」。
 
 [电脑使用说明](desktop/README.md) · [手机权限与屏幕联动](docs/android.md) · [主题 HTML 编写指南](themes/README.md) · [本地构建](docs/development.md) · [AIDA64 兼容模式](docs/aida64-mode.md) · [第三方组件](desktop/THIRD-PARTY.md)

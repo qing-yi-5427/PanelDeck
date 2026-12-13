@@ -103,6 +103,22 @@ const server=http.createServer((req,res)=>{
     await page.locator('#landscape').click();
     await visible('ambient','wide');
     await page.screenshot({path:path.join(out,'follow-phone-landscape.png')});
+    const screen=panel.locator('#instruments #screen');
+    for (const side of ['left','right']) {
+      await page.selectOption('#edges',side);
+      await page.locator('#device[data-camera="'+side+'"]').waitFor();
+      const [left,right,radius]=await screen.evaluate(n=>['hole-left','hole-right','radius-tr']
+        .map(key=>parseFloat(n.style.getPropertyValue('--'+key))));
+      assert.equal(left>50,side==='left');assert.equal(right>50,side==='right');
+      assert(Math.abs(radius-174*390/1200)<.1);checks+=3;
+    }
+    await page.click('#portrait');await visible('ambient');
+    assert.equal(await page.locator('#device').getAttribute('data-camera'),'');
+    assert.equal(await screen.getAttribute('data-edges'),null);checks+=2;
+    await page.click('#landscape');await visible('ambient','wide');
+    assert.equal(await screen.getAttribute('data-edges'),'');checks++;
+    await page.selectOption('#edges','');
+    assert.equal(await screen.getAttribute('data-edges'),null);checks++;
     for(const mode of ['clock','game']) {
       await page.locator('#layout').selectOption(mode);
       await visible('ambient','wide',mode);
@@ -126,6 +142,12 @@ const server=http.createServer((req,res)=>{
     const livePanel=page.frames().find(frame=>frame.url().includes('#theme=test-slate'));
     const cssVersion=v=>livePanel.waitForFunction(expected=>getComputedStyle(document.body).getPropertyValue('--test-version').trim()===expected,v);
     await cssVersion('first');checks++;
+    await page.selectOption('#edges','right');
+    assert(await panel.locator('body > #panel[data-edges]').evaluate(el=>{
+      const bounds=el.getBoundingClientRect();
+      return Math.abs(bounds.width-innerWidth)<1 && Math.abs(bounds.height-innerHeight)<1 &&
+        parseFloat(el.style.getPropertyValue('--hole-right'))>120;
+    }));checks++;
     await panel.locator('body:not(.deck-active) #clock').waitFor();
     assert.equal(await panel.locator('#instruments').isVisible(),false);checks+=2;
     packCatalog=[{...pack,version:'second'}];

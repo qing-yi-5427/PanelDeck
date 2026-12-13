@@ -65,7 +65,7 @@
   }
   window.Instruments={
     record,reset,sync,
-    fit(id,width,height,x,y){
+    fit(id,width,height,x,y,display){
       const enabled=!broken&&Deck.has(id);
       const entering=enabled&&!active;
       if(enabled!==active){
@@ -73,7 +73,7 @@
         document.body.classList.toggle('deck-active',active);
       }
       if(!active)return;
-      const changed=view.layout(id,width,height,x,y);
+      const changed=view.layout(id,width,height,x,y,display);
       if(changed||entering){view.clock(new Date());sync()}
     },
     clock(d){if(active)view.clock(d)},

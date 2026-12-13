@@ -215,3 +215,35 @@
   .at-flow{grid-area:net;justify-content:start;gap:5cqw;align-self:end;padding-top:18px}
   .at-flow b{font-size:20px}
 }
+
+/* Keep the scene and card backgrounds full bleed. Only inset the rows
+   which cross the rounded glass or the camera on the short edge. */
+#screen[data-edges] .ambient.wide {
+  .at-state {padding-left:max(21px,var(--edge-tl))}
+  .at-fps {margin-right:max(0px,var(--edge-tr) - 22px)}
+  .at-fps>.spark {top:6px;height:calc(100% - 6px)}
+  .at-chips .at-gpu {padding-right:max(0px,var(--hole-right) - 21px)}
+}
+#screen[data-edges] .editorial.wide {
+  .ed-top {padding-left:max(0px,var(--edge-tl) - 23px)}
+  .ed-cover {padding-left:max(0px,var(--hole-left) - 21px)}
+  .ed-gpu .ed-load {padding-right:max(0px,var(--hole-right) - 22px)}
+}
+#screen[data-edges] .cobalt.wide {
+  .st-cover {border-top-left-radius:max(24px,var(--radius-tl) - 11px)}
+  .st-gpu {border-top-right-radius:max(21px,var(--radius-tr) - 11px)}
+  .st-hero {padding-left:max(0px,var(--hole-left) - 26px)}
+  .st-cpu .st-art {padding-right:max(0px,var(--hole-right) - 28px)}
+  aside {padding-right:max(9px,var(--edge-br) - 11px)}
+  footer {padding-left:max(8px,var(--edge-bl) - 11px)}
+}
+#screen[data-edges] .game.wide {
+  .at-race>div {margin-left:max(0px,var(--hole-left) - 4cqw + 1px)}
+  .at-cpu>div {padding-right:max(0px,var(--hole-right) - 4cqw + 1px)}
+}
+@container (max-width:760px) {
+  #screen[data-edges] .clock.wide .at-sensors {
+    grid-template-columns:1fr 1fr 1.12fr;gap:3cqw;
+    strong,b {white-space:nowrap}
+  }
+}

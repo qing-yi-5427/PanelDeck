@@ -140,4 +140,12 @@
     .pf-sky {height:calc(100% - 94px);right:0;width:100%}
   }
 }
+#screen[data-edges] .petal.wide .pf-page {
+  .pf-meta {padding-left:max(6px,var(--edge-tl) - 13px)}
+  .pf-gpu {border-top-right-radius:max(23px,var(--radius-tr) - 12px)}
+  .pf-gpu header {padding-right:max(12px,var(--edge-tr) - 13px)}
+  .pf-gpu .pf-list {padding-right:max(14px,var(--hole-right) - 12px)}
+  .pf-vram {border-bottom-right-radius:max(23px,var(--radius-br) - 12px)}
+  footer {border-bottom-left-radius:max(23px,var(--radius-bl) - 12px)}
+}
 @keyframes pf-soar {from{transform:translateY(2px) rotate(1deg)}to{transform:translateY(-5px) rotate(-2deg)}}

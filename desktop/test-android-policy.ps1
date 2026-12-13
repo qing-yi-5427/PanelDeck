@@ -12,6 +12,10 @@ javac -encoding UTF-8 -d $output (Join-Path $javaSource 'PanelTheme.java') (Join
 if ($LASTEXITCODE -ne 0) { throw 'Android 主题测试编译失败。' }
 java -cp $output com.paneldeck.aida.PanelThemeTest
 if ($LASTEXITCODE -ne 0) { throw 'Android 主题测试失败。' }
+javac -encoding UTF-8 -d $output (Join-Path $javaSource 'PanelGeometry.java') (Join-Path $root 'app/src/testStandalone/java/com/paneldeck/aida/PanelGeometryTest.java')
+if ($LASTEXITCODE -ne 0) { throw 'Android 屏幕几何测试编译失败。' }
+java -cp $output com.paneldeck.aida.PanelGeometryTest
+if ($LASTEXITCODE -ne 0) { throw 'Android 屏幕几何测试失败。' }
 javac -encoding UTF-8 -d $output (Join-Path $javaSource 'PanelSchedule.java') (Join-Path $root 'app/src/testStandalone/java/com/paneldeck/aida/PanelScheduleTest.java')
 if ($LASTEXITCODE -ne 0) { throw 'Android 日程测试编译失败。' }
 java -cp $output com.paneldeck.aida.PanelScheduleTest

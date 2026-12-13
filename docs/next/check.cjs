@@ -243,6 +243,22 @@ async function gallery(browser) {
       }
     }
   }
+  for (const side of ['left','right']) {
+    await page.selectOption('#ratio','k90-'+side);
+    const screen=await wide.locator('#screen[data-edges]').elementHandle();
+    await (await screen.ownerFrame()).waitForFunction(side=>{
+      const style=document.getElementById('screen').style;
+      return parseFloat(style.getPropertyValue('--hole-'+side))>50 &&
+        parseFloat(style.getPropertyValue('--hole-'+(side==='left'?'right':'left')))===0;
+    },side);
+    const bounds=await page.locator('#landscape').boundingBox();
+    assert(Math.abs(bounds.width/bounds.height-2608/1200)<.02);
+    assert.equal(await page.locator('body').getAttribute('data-camera'),side);
+    assert.equal(await tall.locator('#screen').getAttribute('data-edges'),null);
+  }
+  await page.selectOption('#ratio','19.5');
+  await wide.locator('#screen:not([data-edges])').waitFor();
+  ok('K90 Pro Max camera sides and return to the rectangular preview passed.');
   await page.click('#portrait button');await page.locator('.immersive[data-view=tall]').waitFor();
   await page.click('#portrait button');await page.locator('body:not(.immersive)').waitFor();
   await page.keyboard.press('f');await page.locator('.immersive[data-view=wide]').waitFor();

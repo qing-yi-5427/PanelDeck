@@ -70,9 +70,10 @@
   footer small{font-weight:700;color:#273958}
 }
 .opal.wide .op-layout{
+  --rim:clamp(12px,3.2cqh,24px);
   grid-template:'status cpu' 22px 'clock cpu' minmax(0,1fr) 'clock gpu' minmax(0,.47fr)
     'frames gpu' clamp(74px,20cqh,105px) 'frames memory' 16px 'flow memory' 46px / minmax(0,.77fr) minmax(358px,1fr);
-  gap:clamp(8px,2.5cqh,12px) clamp(12px,2.4cqw,32px);padding:clamp(12px,3.2cqh,24px);
+  gap:clamp(8px,2.5cqh,12px) clamp(12px,2.4cqw,32px);padding:var(--rim);
   .op-wall{transform:scale(1.04) rotate(180deg)}
   &::after{background:linear-gradient(102deg,#f2f8ff91,transparent 45%),linear-gradient(transparent 72%,#e3f4ff91)}
   .op-sky{width:53%;height:83%;top:5%;left:18%;z-index:-1}
@@ -89,5 +90,12 @@
   footer div{gap:4px}
   footer span:not([data-k]){width:22px;height:22px}
   .op-memory{padding-inline:20px;gap:28px}
+}
+#screen[data-edges] .opal.wide .op-layout {
+  .op-status {padding-left:max(7px,var(--edge-tl) - var(--rim))}
+  .op-time {padding-left:max(5px,var(--hole-left) - var(--rim))}
+  .op-cpu {border-top-right-radius:max(24px,var(--radius-tr) - var(--rim))}
+  .op-gpu .op-specs header {padding-right:max(0px,var(--hole-right) - var(--rim) - 12px)}
+  .op-memory {border-bottom-right-radius:max(24px,var(--radius-br) - var(--rim))}
 }
 @keyframes op-float{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(5px) rotate(6deg)}}

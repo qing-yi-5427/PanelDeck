@@ -4,6 +4,7 @@
   const dashboardThemes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'cobalt'];
   let packs = new Map(), packLink, requestedTheme = 'classic';
   let layout = 'full';
+  let display = null;
   const fit = () => {
     // A fixed origin avoids the unscaled canvas affecting percentage centering.
     // visualViewport also covers a WebView with page zoom or a resized keyboard.
@@ -17,8 +18,10 @@
     }
     const landscape = width > availableHeight && (themes.includes(id) || packs.get(id)?.landscape);
     document.body.classList[dashboardThemes.includes(id) ? 'add' : 'remove']('dashboard');
-    const canvasWidth = landscape ? 2000 : 1200;
-    const height = landscape ? Math.max(1040, Math.min(1700, canvasWidth * availableHeight / width)) :
+    // Keep the minimum row height. On wider phones give the extra space to
+    // the grid columns instead of centering a 2000 x 1040 rectangle.
+    const canvasWidth = landscape ? Math.max(2000, 1040 * width / availableHeight) : 1200;
+    const height = landscape ? canvasWidth * availableHeight / width :
       Math.max(2200, Math.min(3200, canvasWidth * availableHeight / width));
     const scale = Math.min(width / canvasWidth, availableHeight / height);
     const left = (viewport?.offsetLeft || 0) + (width - canvasWidth * scale) / 2;
@@ -26,10 +29,11 @@
     panel.style.width = `${canvasWidth}px`;
     panel.style.height = `${height}px`;
     panel.style.transform = `translate(${left}px,${top}px) scale(${scale})`;
+    window.Deck?.fitEdges(panel,display);
     document.body.classList[!landscape && height < 2400 ? 'add' : 'remove']('compact');
     document.body.classList[landscape ? 'add' : 'remove']('landscape');
     const scene=document.body.dataset?.focus || (themes.includes(id) ? id : null);
-    window.Instruments?.fit(scene,width,availableHeight,viewport?.offsetLeft||0,viewport?.offsetTop||0);
+    window.Instruments?.fit(scene,width,availableHeight,viewport?.offsetLeft||0,viewport?.offsetTop||0,display);
   };
   addEventListener('resize', fit);
   window.visualViewport?.addEventListener('resize', fit);
@@ -129,6 +133,11 @@
     gauges(0, 0, 0, 0);
   }
   window.PanelDeck = {
+    setDisplayGeometry(value) {
+      display = value && Number.isFinite(value.width) && Number.isFinite(value.height) &&
+        value.width > 0 && value.height > 0 && Array.isArray(value.cutouts) ? value : null;
+      fit();
+    },
     setLayout(id) {
       layout = ['clock','game'].includes(id) ? id : 'full';
       fit(); tick(); syncFocus();

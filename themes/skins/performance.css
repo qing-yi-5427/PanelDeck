@@ -170,6 +170,11 @@
   }
 }
 
+#screen[data-edges] .classic.wide {
+  .cl-mark { padding-left:max(0px,var(--edge-tl) - 22px); }
+  .cl-game strong { padding-left:max(0px,var(--hole-left) - 22px); }
+}
+
 /* Redline */
 .telemetry {
   --racing: #ff492c;
@@ -393,6 +398,19 @@
     & .rd-memory { gap:14px; }
     & .rd-memory > div { gap:6px; }
     & .rd-memory b { font-size: 23px; }
+  }
+}
+
+#screen[data-edges] .telemetry.wide {
+  > header { padding-left:max(0px,var(--edge-tl) - 20px); }
+  .rd-dash { margin-left:max(0px,var(--hole-left) - 34px); }
+  .rd-hardware { grid-template-columns:minmax(0,1fr); }
+  .rd-flag { padding-right:max(0px,var(--hole-right) - 20px); }
+  .rd-flag > span { min-width:0; }
+  @container (max-width:760px) {
+    .rd-timing { font-size:12px; }
+    .rd-timing div { padding-left:5px; }
+    .rd-timing b { font-size:28px; }
   }
 }
 
@@ -745,6 +763,15 @@
   }
 }
 
+#screen[data-edges] .zzz.wide {
+  > header { padding-left:max(0px,var(--edge-tl) - 15px); }
+  .hd-players { grid-template-columns:minmax(0,1fr); }
+  article:first-child { border-top-right-radius:max(18px,var(--radius-tr) - 15px); }
+  article header { padding-right:max(0px,var(--hole-right) - 27px); }
+  article header > div { min-width:0; }
+  footer { padding-left:max(0px,var(--edge-bl) - 15px); }
+}
+
 /* Zenless Zone Zero · Sixth Street / Random Play */
 @keyframes rp-rotation { to { transform:rotate(360deg); } }
 @keyframes rp-shine {
@@ -981,4 +1008,15 @@
     & .rp-cache { gap:14px; }
     & .rp-cache b { font-size:22px; }
   }
+}
+#screen[data-edges] .interknot.wide {
+  > header { padding-left:max(0px,var(--edge-tl) - 15px); }
+  article:first-child { border-top-right-radius:max(9px,var(--radius-tr) - 14px); }
+  article:first-child .rp-label {
+    border-top-right-radius:max(3px,var(--radius-tr) - 28px);
+    padding-right:max(7px,var(--edge-tr) - 9px);
+  }
+  .rp-transport { padding-right:max(6px,var(--hole-right) - 28px); }
+  .rp-vcr { border-bottom-left-radius:max(8px,var(--radius-bl) - 15px); }
+  footer { padding-right:max(0px,var(--edge-br) - 15px); }
 }

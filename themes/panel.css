@@ -1,5 +1,35 @@
 /* The five original skins share this grid; layout-*.css adds independently scoped compositions. */
 #instruments{display:none}
+/* CSS packs share the same DOM, including packs cached by an older phone.
+   Protect the text rows without moving the backgrounds or narrowing the grid. */
+.landscape #panel[data-edges] > .connection {
+  padding-left:max(0px,calc(var(--edge-tl) - 24px));
+  padding-right:max(0px,calc(var(--edge-tr) - 24px));
+}
+.landscape #panel[data-edges] .footer-status {
+  padding-left:max(0px,calc(var(--edge-bl) - 8px));
+  padding-right:max(0px,calc(var(--edge-br) - 8px));
+}
+.landscape #panel[data-edges] .net-strip {
+  padding-left:max(0px,calc(var(--edge-bl) - 62px));
+  padding-right:max(0px,calc(var(--edge-br) - 62px));
+}
+/* Only the inner column nearest the camera needs a wider text inset. */
+.landscape.dashboard #panel[data-edges] .cpu .model,
+.landscape:is([data-theme="telemetry"],[data-theme="pd-telemetry"]) #panel[data-edges] .gpu .processor-head {
+  margin-left:max(0px,calc(var(--hole-left) - 58px));
+}
+.landscape:is([data-theme="ambient"],[data-theme="pd-ambient"],[data-theme="editorial"],[data-theme="pd-editorial"]) #panel[data-edges] #clock span,
+.landscape:is([data-theme="editorial"],[data-theme="pd-editorial"],[data-theme="starrail"],[data-theme="pd-starrail"],[data-theme="teyvat"],[data-theme="pd-teyvat"],[data-theme="zzz"],[data-theme="pd-zzz"]) #panel[data-edges] .date {
+  margin-left:max(0px,calc(var(--hole-left) - 36px));
+}
+.landscape:is([data-theme="interknot"],[data-theme="pd-interknot"]) #panel[data-edges] .fps-value {
+  padding-left:max(0px,calc(var(--hole-left) - 66px));
+}
+.landscape:is(.dashboard,[data-theme="interknot"],[data-theme="pd-interknot"],[data-theme="teyvat"],[data-theme="pd-teyvat"],[data-theme="zzz"],[data-theme="pd-zzz"]) #panel[data-edges] .gpu .stat,
+.landscape:is([data-theme="starrail"],[data-theme="pd-starrail"],[data-theme="studio"],[data-theme="pd-studio"]) #panel[data-edges] .memory-head {
+  padding-right:max(0px,calc(var(--hole-right) - 52px));
+}
 body.deck-active>#panel,body.deck-active>#focus{display:none!important}
 body.deck-active>#instruments{display:block;position:fixed;inset:0;overflow:hidden;background:#08090c}
 body[data-theme="cobalt"]{--bg:#12192b;--surface:#172a54;--line:#365ac1;--cpu:#faf3d9;--gpu:#a4c0ff}

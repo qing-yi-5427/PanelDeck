@@ -102,6 +102,8 @@ for (const scene of [...themes,'clock','game']) {
 // the unzoomed layout viewport (which caused a cropped left edge on WebView).
 for (const [width, height, viewport] of [
   [1200, 2608], [1080, 1920], [797, 1509], [393, 852], [1600, 900],
+  [2608, 1200], [869, 400], [2520, 1080],
+  [2608, 1200, {width: 869.33, height: 400, offsetLeft: 12.5, offsetTop: 2.25, addEventListener() {}}],
   [1200, 2608, {width: 600, height: 1304, offsetLeft: 173, offsetTop: 81, addEventListener() {}}],
   [980, 1900, {width: 393, height: 740, offsetLeft: 0, offsetTop: 0, addEventListener() {}}]
 ]) {
@@ -113,6 +115,10 @@ for (const [width, height, viewport] of [
   const originX = viewport?.offsetLeft || 0, originY = viewport?.offsetTop || 0;
   assert.ok(left >= originX - 0.01 && left + parseFloat(node('panel').style.width) * scale <= originX + visibleWidth + 0.01, 'horizontal corners fit'); checks++;
   assert.ok(top >= originY - 0.01 && top + parseFloat(node('panel').style.height) * scale <= originY + visibleHeight + 0.01, 'vertical corners fit'); checks++;
+  if (visibleWidth > visibleHeight) {
+    assert.ok(Math.abs(parseFloat(node('panel').style.width) * scale - visibleWidth) < .01, 'no side bars'); checks++;
+    assert.ok(Math.abs(parseFloat(node('panel').style.height) * scale - visibleHeight) < .01, 'no letterboxing'); checks++;
+  }
   deck.layout('classic', visibleWidth, visibleHeight, originX, originY);
   const transform = screen.style.transform.match(/^translate\(([^,]+)px,([^,]+)px\) scale\(([^)]+)\)$/);
   equal(Number(transform[1]), originX); equal(Number(transform[2]), originY);

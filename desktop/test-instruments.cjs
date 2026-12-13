@@ -99,6 +99,101 @@ async function inspect({names,states}) {
   }
   return {issues,total};
 }
+// Test real Android pixel coordinates against WebView CSS pixels at 480 dpi.
+// Range reports line boxes, so measure the painted ascent/descent of each label.
+async function inspectEdges({theme,side,readings,state,legacy}) {
+  const geometry=Deck.k90Landscape(side);
+  const focus=theme==='clock'||theme==='game';
+  PanelDeck.setDisplayGeometry(geometry);
+  PanelDeck.setLayout(focus?theme:'full');
+  PanelDeck.setTheme(focus?'studio':theme);
+  const pack=theme.startsWith('pd-');
+  if(pack) {
+    const link=document.head.querySelector('link[href*="/theme/'+theme+'/theme.css"]');
+    if(!link)throw new Error('Missing pack '+theme);
+    if(!link.sheet)await new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});
+  }
+  const shadow=document.body.classList.contains('deck-active');
+  if(shadow!==(!legacy&&!pack))throw new Error('Unexpected renderer for '+theme);
+  const root=(shadow?document.getElementById('instruments').shadowRoot:document).getElementById('panel');
+  const {width,height}=visualViewport;
+  const metrics=Object.fromEntries(Object.entries(readings).map(([key,value])=>[key,{value,source:'测试 '+key}]));
+  PanelDeck.update({timestamp:Date.now(),sampleAgeMs:0,cpu:'AMD Ryzen 7 9800X3D',gpu:'NVIDIA GeForce RTX 5090 D',
+    screen:{reason:'电脑已开机，保持亮屏'},metrics});
+  PanelDeck.battery(100,true);
+  if(state==='offline')PanelDeck.offline();
+  void root.offsetWidth;
+  await document.fonts.ready;
+  const rect=root.getBoundingClientRect(),scale=rect.width/root.offsetWidth;
+  const issues=[];
+  if(Math.abs(rect.left)>1||Math.abs(rect.top)>1||Math.abs(rect.width-width)>1||Math.abs(rect.height-height)>1)
+    issues.push('panel does not fill the viewport');
+  if(!(shadow?root.parentElement:root).hasAttribute('data-edges'))issues.push('no window geometry');
+  const ctx=document.createElement('canvas').getContext('2d');
+  const range=document.createRange(),walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  let visible=0;
+  while(walker.nextNode()){
+    const text=walker.currentNode,el=text.parentElement,value=text.nodeValue.trim();
+    if(!value||!el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||el.closest('svg,style,script'))continue;
+    const css=getComputedStyle(el);
+    if(parseFloat(css.fontSize)<1||css.color==='rgba(0, 0, 0, 0)')continue;
+    ctx.font=[css.fontStyle,css.fontWeight,css.fontSize,css.fontFamily].join(' ');
+    const m=ctx.measureText(value);
+    range.selectNodeContents(text);
+    for(const item of range.getClientRects()){
+      if(!item.width||!item.height)continue;
+      const base=item.y+(item.height+scale*(m.fontBoundingBoxAscent-m.fontBoundingBoxDescent))/2;
+      let l=item.left,r=item.right,t=base-m.actualBoundingBoxAscent*scale,b=base+m.actualBoundingBoxDescent*scale;
+      // Only painted text matters here. Long model names can end with an ellipsis.
+      for(let parent=el;parent&&parent!==root;parent=parent.parentElement){
+        const style=getComputedStyle(parent),bounds=parent.getBoundingClientRect();
+        if(['hidden','clip'].includes(style.overflowX)){l=Math.max(l,bounds.left);r=Math.min(r,bounds.right)}
+        if(['hidden','clip'].includes(style.overflowY)){t=Math.max(t,bounds.top);b=Math.min(b,bounds.bottom)}
+      }
+      if(r<=l||b<=t)continue;
+      visible++;
+      l*=geometry.width/width;r*=geometry.width/width;t*=geometry.height/height;b*=geometry.height/height;
+      const label=value.slice(0,16);
+      if(l< -4||r>geometry.width+4||t< -4||b>geometry.height+4)issues.push('viewport '+label);
+      const corners=[[l,t],[geometry.width-r,t],[geometry.width-r,geometry.height-b],[l,geometry.height-b]];
+      for(const [i,[x,y]] of corners.entries()){
+        const radius=geometry.corners[i];
+        if(x<radius&&y<radius&&Math.hypot(radius-x,radius-y)>radius-8)issues.push('corner '+i+' '+label);
+      }
+      for(const [x1,y1,x2,y2] of geometry.cutouts)
+        if(r>x1-10&&l<x2+10&&b>y1-10&&t<y2+10)issues.push('camera '+label);
+    }
+  }
+  if(!visible)issues.push('blank panel');
+  return issues;
+}
+async function roundedDisplays(browser,errors,failures) {
+  const folder=path.resolve(__dirname,'../theme');
+  const packs=fs.readdirSync(folder).filter(dir=>dir.startsWith('pd-')).map(dir=>{
+    const manifest=require(path.join(folder,dir,'theme.json'));
+    return {...manifest,stylesheet:pathToFileURL(path.join(folder,dir,'theme.css')).href};
+  }).filter(pack=>pack.landscape);
+  let checks=0;
+  for(const legacy of [false,true]) {
+    const page=await browser.newPage({viewport:{width:869,height:400},reducedMotion:'reduce',offline:true,locale:'zh-CN'});
+    if(legacy)await page.addInitScript(()=>{CSS.supports=()=>false});
+    page.on('pageerror',e=>errors.push(String(e)));
+    await page.clock.setFixedTime(new Date('2026-12-12T21:48:36+08:00'));
+    await page.goto(url);
+    await page.evaluate(packs=>PanelDeck.setThemePacks(packs),packs);
+    const names=legacy?themes:[...themes,'clock','game',...packs.map(pack=>pack.id)];
+    for(const theme of names)for(const side of ['left','right']){
+      for(const [state,readings] of Object.entries({normal:sample,max,offline:sample})){
+        const issues=await page.evaluate(inspectEdges,{theme,side,state,readings,legacy});
+        failures.push(...issues.map(issue=>[legacy?'legacy':'current',theme,side,state,issue]));
+        checks++;
+      }
+    }
+    await page.close();
+  }
+  console.log('Checked '+checks+' K90 landscape cases with both camera positions and '+packs.length+' CSS packs.');
+  return checks;
+}
 async function history(page) {
   const result=await page.evaluate(sample=>{
     const viewer=document.querySelector('#instruments').shadowRoot;
@@ -154,6 +249,15 @@ async function history(page) {
         checks+=zoomed.total;
       }
     }
+    await page.setViewportSize({width:869,height:400});
+    for(const side of ['left','right']){
+      await page.evaluate(side=>PanelDeck.setDisplayGeometry(Deck.k90Landscape(side)),side);
+      const result=await page.evaluate(inspect,{names:[...themes,'clock','game'],states});
+      failures.push(...result.issues.map(issue=>['K90 '+side,...issue]));
+      checks+=result.total;
+    }
+    await page.evaluate(()=>PanelDeck.setDisplayGeometry(null));
+    checks+=await roundedDisplays(browser,errors,failures);
     fs.writeFileSync(path.join(out,'instruments.json'),JSON.stringify({checks,errors,failures},null,2));
     await history(page);
     assert.deepEqual(errors,[]);

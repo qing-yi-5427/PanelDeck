@@ -31,10 +31,11 @@ public final class ThemeUiInstrumentation extends Instrumentation {
     private String originalTheme;
     private File output;
 
-    private boolean linkedSmoke;
+    private boolean linkedSmoke, linkedLandscape;
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
-        linkedSmoke = arguments != null && "true".equals(arguments.getString("linkedSmoke"));
+        linkedLandscape = arguments != null && "true".equals(arguments.getString("linkedLandscape"));
+        linkedSmoke = linkedLandscape || arguments != null && "true".equals(arguments.getString("linkedSmoke"));
         start();
     }
 
@@ -60,6 +61,12 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             require(activity != null, "Activity launch completed");
             originalOrientation = onMain(() -> activity.getRequestedOrientation());
             originalTheme = onMain(() -> ScheduleManager.prefs(activity).getString(PanelTheme.KEY, "classic"));
+            if (linkedLandscape) {
+                checkLinkedLandscape();
+                result.putString("stream", "PASS " + checks + " paired landscape checks, both rotations and saved theme.\n");
+                resultCode = Activity.RESULT_OK;
+                return;
+            }
             if (linkedSmoke) {
                 checkLinkedPanel();
                 result.putString("stream", "PASS " + checks + " checks on paired panel. Live readings, preview, return, swipe, settings, rotation and cancel.\n");
@@ -196,7 +203,8 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 + " && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && getComputedStyle(e).visibility!=='hidden'};"
                 + "const fields=[...root.querySelectorAll('[data-k]')];"
                 + "return (innerWidth>innerHeight)===" + wide + " && root.classList.contains('" + (wide ? "wide" : "tall") + "')"
-                + " && visible(root) && document.fonts.status==='loaded'"
+                + " && visible(root) && Math.abs(root.getBoundingClientRect().width-visualViewport.width)<1"
+                + " && Math.abs(root.getBoundingClientRect().height-visualViewport.height)<1 && document.fonts.status==='loaded'"
                 + " && [...keys,'time'].every(k=>fields.some(n=>n.dataset.k===k && n.textContent && visible(n)))"
                 + " && (!" + live + " || (root.dataset.live==='true' && fields.some(n=>keys.includes(n.dataset.k)"
                 + " && n.dataset.available==='true' && visible(n)) && !document.body.classList.contains('stale')))})()";
@@ -206,6 +214,68 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             SystemClock.sleep(120);
             return "true".equals(result.get());
         }, live ? 10000 : 2500, "WebView instruments " + id + (wide ? " landscape" : " portrait"));
+    }
+
+    // Opt-in, in-app previews with the real WebView and display geometry. A hidden
+    // draft keeps incoming PC updates live without saving or syncing a selection.
+    private void checkLinkedLandscape() throws Exception {
+        WebView panel = onMain(() -> (WebView) field("panel"));
+        await(() -> onMain(() -> dialog() != null && dialog().isShowing() && (boolean) field("desktopPageReady")),
+                10000, "Local panel and settings available");
+        await(DesktopLinkService::connected, 15000, "Connected to paired PC");
+        String layout = ScheduleManager.prefs(activity).getString(ThemeGallery.LAYOUT, "full");
+        String[] ids = PanelTheme.snapshot()[0];
+        Method select = MainActivity.class.getDeclaredMethod("applyPanelTheme", String.class);
+        select.setAccessible(true);
+        onMain(() -> {
+            find(dialog().getWindow().getDecorView(), Button.class, "完整仪表").performClick();
+            dialog().hide();
+            invoke("applyScreenMode");
+            return null;
+        });
+        int previous = -1;
+        for (int orientation : new int[]{ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+                ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE}) {
+            final int last = previous;
+            onMain(() -> { activity.setRequestedOrientation(orientation); return null; });
+            await(() -> onMain(() -> panel.getWidth() > panel.getHeight() && panel.getDisplay().getRotation() != last
+                    && field("dispatchedGeometry") != null), 7000, "Landscape display ready");
+            previous = onMain(() -> panel.getDisplay().getRotation());
+            step("Display rotation " + previous);
+            for (int i = 0; i < PanelTheme.builtinCount(); i++) {
+                String id = ids[i];
+                onMain(() -> { select.invoke(activity, id); return null; });
+                checkRenderedPanel(panel, id, true, true);
+                if (i == 0) checkDisplayEdges(panel);
+            }
+        }
+        onMain(() -> { dialog().dismiss(); return null; });
+        await(() -> onMain(() -> dialog() == null && originalTheme.equals(field("activeTheme"))),
+                3000, "Cancel restores active theme");
+        require(layout.equals(ScheduleManager.prefs(activity).getString(ThemeGallery.LAYOUT, "full"))
+                && originalTheme.equals(ScheduleManager.prefs(activity).getString(PanelTheme.KEY, "classic")),
+                "Saved layout and theme retained");
+    }
+
+    private void checkDisplayEdges(WebView panel) throws Exception {
+        await(() -> {
+            AtomicReference<String> result = new AtomicReference<>();
+            onMain(() -> {
+                String geometry = (String) field("dispatchedGeometry");
+                panel.evaluateJavascript("(()=>{const d=" + geometry + ";"
+                        + "const s=document.getElementById('instruments').shadowRoot.getElementById('screen');"
+                        + "if(!d||d.width<=d.height||Math.abs(d.width/d.height-innerWidth/innerHeight)>.02)return false;"
+                        + "if(!d.corners.some(Boolean)&&!d.cutouts.length)return !s.hasAttribute('data-edges');"
+                        + "const style=getComputedStyle(s),inset=k=>parseFloat(style.getPropertyValue('--'+k));"
+                        + "return s.hasAttribute('data-edges') && ['tl','tr','br','bl'].every((k,i)=>"
+                        + "Math.abs(inset('radius-'+k)-d.corners[i]*parseFloat(s.style.height)/d.height)<.1)"
+                        + " && (inset('hole-left')>0)===d.cutouts.some(r=>r[2]<d.width/4)"
+                        + " && (inset('hole-right')>0)===d.cutouts.some(r=>r[0]>.75*d.width)})()", result::set);
+                return null;
+            });
+            SystemClock.sleep(120);
+            return "true".equals(result.get());
+        }, 3500, "WebView matches rotated window insets");
     }
 
     // Optional smoke test for a previously paired phone. Only interact with this

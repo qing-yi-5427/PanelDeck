@@ -42,7 +42,8 @@
     const name=target===landscape&&layout!=='full'?layout:themes[idx][0];
     const offline=$('link').value==='offline';
     const missing=$('link').value==='partial'?['gpuTemp','vramLoad']:[];
-    target.contentWindow.postMessage({type:'deck-preview',name,paused,stamp,offline,missing},'*');
+    const camera=target===landscape?body.dataset.camera:'';
+    target.contentWindow.postMessage({type:'deck-preview',name,paused,stamp,offline,missing,camera},'*');
   }
   function updateScreens() {
     send(portrait);send(landscape);
@@ -106,7 +107,13 @@
     const orientation=innerWidth>innerHeight?'wide':'tall';
     const current=compact?orientation:immersive||view;
     body.dataset.view=current;
-    const ratio=Number($('ratio').value)/9;
+    const preset=$('ratio').value;
+    const camera=!compact&&preset.startsWith('k90-')?preset.slice(4):'';
+    if(body.dataset.camera!==camera){
+      body.dataset.camera=camera;
+      send(landscape);
+    }
+    const ratio=preset.startsWith('k90-')?2608/1200:Number(preset)/9;
     const w=$('stage').clientWidth,h=$('stage').clientHeight;
     let gap=Math.min(88,Math.max(35,w*.056));
     let size;

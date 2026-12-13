@@ -301,3 +301,46 @@
   }
 }
 @keyframes pr-refract {to {transform:rotate(7deg) scale(1.07) skewX(6deg)}}
+
+/* Follow the glass at each outer corner. The camera only needs space in
+   the central band, so keep charts and the other cards at their full width. */
+#screen[data-edges] .material.wide {
+  .pr-cpu {border-top-right-radius:max(38px,var(--radius-tr) - 14px)}
+  .pr-gpu :is(.pr-head,.pr-noodle) {margin-right:max(0px,var(--hole-right) - 35px)}
+}
+#screen[data-edges] .winui.wide {
+  .pr-body {
+    border-top-right-radius:max(20px,var(--radius-tr) - 16px);
+    border-bottom-right-radius:max(20px,var(--radius-br) - 16px);
+  }
+  .pr-game {padding-top:clamp(14px,var(--hole-left),21px)}
+  .pr-gpu .pr-stat {padding-right:max(0px,var(--hole-right) - 35px)}
+  footer {border-bottom-left-radius:max(13px,var(--radius-bl) - 16px)}
+}
+#screen[data-edges] .flutter.wide {
+  header {padding-left:max(0px,var(--edge-tl) - 21px)}
+  .pr-hero {margin-left:max(0px,var(--hole-left) - 15px)}
+  .pr-flight {width:62%}
+  .pr-compare b:last-of-type {margin-right:max(0px,var(--hole-right) - 20px)}
+  footer {padding-left:max(0px,var(--edge-bl) - 18px)}
+}
+#screen[data-edges] .glass.wide {
+  .pr-cpu {
+    border-top-left-radius:max(28px,var(--radius-tl) - 15px);
+    border-bottom-left-radius:max(28px,var(--radius-bl) - 15px);
+  }
+  .pr-gpu {
+    border-top-right-radius:max(28px,var(--radius-tr) - 15px);
+    border-bottom-right-radius:max(28px,var(--radius-br) - 15px);
+  }
+  .pr-cpu .pr-stat {padding-left:max(0px,var(--hole-left) - 28px)}
+  .pr-gpu .pr-stat {padding-right:max(0px,var(--hole-right) - 24px)}
+  .pr-stat b {font-size:clamp(14px,2.1cqw,17px)}
+}
+@container (max-width:760px) {
+  #screen[data-edges] :is(.winui,.glass).wide {
+    .pr-game {padding-inline:11px}
+    .pr-frame {gap:11px}
+    .pr-frame b {font-size:17px}
+  }
+}

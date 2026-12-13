@@ -70,23 +70,68 @@
       .replace(/^Ryzen \d /i,'Ryzen ').replace(/^(?:Ryzen )?Threadripper /i,'TR ')
       .replace(/ Founders Edition$/i,'').replace(/ -(?=\d)/g,'-');
   }
+  // Android reports physical pixels in the WebView's coordinate space. The CSS
+  // theme packs and the built-in instruments use different logical canvases.
+  function fitEdges(node, display) {
+    const w = parseFloat(node.style.width), h = parseFloat(node.style.height);
+    // Resize and WindowInsets callbacks can arrive in either order on rotation.
+    if (!display || w <= h || display.width <= display.height ||
+        Math.abs(w / h * display.height / display.width - 1) > .02) {
+      if (node.dataset?.edges !== undefined) delete node.dataset.edges;
+      return;
+    }
+    const unit = h / 390, scale = h / display.height;
+    const gap = 4 * unit, row = 10 * unit;
+    const set = (key, value) => node.style.setProperty('--' + key, value + 'px');
+    let shaped = false;
+    for (const [i, corner] of ['tl','tr','br','bl'].entries()) {
+      const r = Math.min(h / 2, Math.max(0, Number(display.corners?.[i]) || 0) * scale);
+      // Intersect the first text line with a circle just inside the glass.
+      const edge = r <= row ? Math.min(r, gap) :
+        r - Math.sqrt((r - gap) ** 2 - (r - row) ** 2);
+      set('radius-' + corner, r);
+      set('edge-' + corner, edge);
+      if (r) shaped = true;
+    }
+    let left = 0, right = 0;
+    for (const box of display.cutouts || []) {
+      if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) continue;
+      const [x, y, end, bottom] = box;
+      if (end <= x || bottom <= y || bottom <= 0 || y >= display.height) continue;
+      if (end > 0 && end < display.width / 4) left = Math.max(left, end);
+      if (x < display.width && x > display.width * .75) right = Math.max(right, display.width - x);
+    }
+    set('hole-left', left ? left * w / display.width + gap : 0);
+    set('hole-right', right ? right * w / display.width + gap : 0);
+    if (shaped || left || right) node.dataset.edges = '';
+    else delete node.dataset.edges;
+  }
+  // Optional reference device for the desktop and offline previews only.
+  // The phone always sends its own WindowInsets measurements.
+  function k90Landscape(side) {
+    if (side !== 'left' && side !== 'right') return null;
+    return {width:2608, height:1200, corners:[174,174,174,174],
+      cutouts:[side === 'left' ? [0,564,144,636] : [2464,564,2608,636]]};
+  }
   function create(screen,root) {
-    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='';
+    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='',lastDisplay;
     const put=(n,s)=>{if(n.textContent!==s)n.textContent=s};
     function clock(date){
       const parts=dateParts(date);
       for(const n of clocks)put(n,parts[n.dataset.k]);
       if(root.style.getPropertyValue('--sec')!==String(date.getSeconds()))root.style.setProperty('--sec',date.getSeconds());
     }
-    function layout(id,w,h,x=0,y=0) {
+    function layout(id,w,h,x=0,y=0,display=null) {
       if(!themes.has(id))return false;
       const horizontal=w>h;
       const size=[w,h,x,y].join(',');
-      if(size!==dimensions) {
+      if(size!==dimensions || display!==lastDisplay) {
         dimensions=size;
         const zoom=Math.max(.001,Math.min(Math.max(w,h)/690,Math.min(w,h)/390));
         screen.style.width=w/zoom+'px';screen.style.height=h/zoom+'px';
         screen.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;
+        fitEdges(screen,display);
+        lastDisplay=display;
       }
       if(wide===horizontal && name===id)return false;
       wide=horizontal;name=id;
@@ -129,5 +174,5 @@
     }
     return {layout,clock,update};
   }
-  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create};
+  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Landscape};
 })();

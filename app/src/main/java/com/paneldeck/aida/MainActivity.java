@@ -10,7 +10,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Point;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -19,9 +22,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
+import android.view.DisplayCutout;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.RoundedCorner;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -102,6 +107,8 @@ public final class MainActivity extends Activity {
     }
     private Boolean panelPaused;
     private String dispatchedJson, batteryScript, dispatchedBattery;
+    private String dispatchedGeometry;
+    private final Runnable refreshGeometry = this::dispatchDisplayGeometry;
     private boolean dispatchedState;
 
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -277,9 +284,23 @@ public final class MainActivity extends Activity {
         else showSettingsButton();
     }
 
-    @Override public void onConfigurationChanged(android.content.res.Configuration configuration) {
+    @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        updateCutoutMode(PanelTheme.isLocalUrl(panel.getUrl()));
         if (controlDialog != null) sizeControlPanel(controlDialog);
+    }
+
+    private void updateCutoutMode(boolean local) {
+        // Android 15+ already lays our non-floating activity out edge to edge.
+        if (Build.VERSION.SDK_INT < 28 || Build.VERSION.SDK_INT >= 35) return;
+        boolean wide = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int mode = local && wide ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+        WindowManager.LayoutParams attributes = getWindow().getAttributes();
+        if (attributes.layoutInDisplayCutoutMode != mode) {
+            attributes.layoutInDisplayCutoutMode = mode;
+            getWindow().setAttributes(attributes);
+        }
     }
 
     private void enterImmersiveMode() {
@@ -306,6 +327,12 @@ public final class MainActivity extends Activity {
         panel = new WebView(this);
         configurePanel();
         root.addView(panel, match());
+        // A half-turn can move the camera to the opposite edge without a resize.
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            scheduleDisplayGeometry();
+            return view.onApplyWindowInsets(insets);
+        });
+        panel.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> scheduleDisplayGeometry());
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
@@ -510,6 +537,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 desktopPageReady = false;
                 panelVisible = false;
+                updateCutoutMode(PanelTheme.isLocalUrl(url));
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (PanelTheme.isLocalUrl(url)) {
@@ -518,6 +546,8 @@ public final class MainActivity extends Activity {
                     renderedLayout = null;
                     panelPaused = null; dispatchedState = false; dispatchedBattery = null;
                     desktopPageReady = true;
+                    dispatchedGeometry = null;
+                    dispatchDisplayGeometry();
                     applyPanelTheme(activeTheme);
                     applyScreenMode();
                     updateDesktopPanel();
@@ -1224,6 +1254,39 @@ public final class MainActivity extends Activity {
                     : "window.PanelDeck && PanelDeck.update(" + json + ")", null);
         }
         dispatchBattery();
+    }
+
+    private void scheduleDisplayGeometry() {
+        if (!desktopPageReady) return;
+        handler.removeCallbacks(refreshGeometry);
+        handler.post(refreshGeometry);
+    }
+
+    private void dispatchDisplayGeometry() {
+        if (!desktopPageReady || !PanelTheme.isLocalUrl(panel.getUrl())) return;
+        WindowInsets insets = panel.getRootWindowInsets();
+        if (insets == null || panel.getWidth() <= 0 || panel.getHeight() <= 0) return;
+        int[] location = new int[2];
+        panel.getLocationInWindow(location);
+        PanelGeometry geometry = new PanelGeometry(location[0], location[1], panel.getWidth(), panel.getHeight());
+        if (Build.VERSION.SDK_INT >= 31) {
+            for (int i = RoundedCorner.POSITION_TOP_LEFT; i <= RoundedCorner.POSITION_BOTTOM_LEFT; i++) {
+                RoundedCorner corner = insets.getRoundedCorner(i);
+                if (corner == null) continue;
+                Point center = corner.getCenter();
+                geometry.corner(i, corner.getRadius(), center.x, center.y);
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            if (cutout != null) {
+                for (Rect rect : cutout.getBoundingRects()) geometry.cutout(rect.left, rect.top, rect.right, rect.bottom);
+            }
+        }
+        String json = geometry.json();
+        if (json.equals(dispatchedGeometry)) return;
+        dispatchedGeometry = json;
+        panel.evaluateJavascript("window.PanelDeck && PanelDeck.setDisplayGeometry && PanelDeck.setDisplayGeometry(" + json + ")", null);
     }
 
     private void dispatchBattery() {

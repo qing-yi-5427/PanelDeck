@@ -39,12 +39,12 @@ Android 发行包运行 `./gradlew.bat assembleRelease`，使用 Android SDK 的
 
 ```powershell
 $packages = @{
-    Apk = "artifacts/release/PanelDeck-Android-2.12.0.apk"
-    PreviousApk = "artifacts/previous/PanelDeck-Android-2.11.0.apk"
+    Apk = "artifacts/release/PanelDeck-Android-2.12.1.apk"
+    PreviousApk = "artifacts/previous/PanelDeck-Android-2.12.0.apk"
     BuildTools = "$env:LOCALAPPDATA/Android/Sdk/build-tools/36.0.0"
-    Msi = "artifacts/release/PanelDeck-PC-2.12.0-x64.msi"
+    Msi = "artifacts/release/PanelDeck-PC-2.12.1-x64.msi"
     PublishDirectory = "artifacts/publish-windows"
-    OutputDirectory = "artifacts/verify-2.12.0"
+    OutputDirectory = "artifacts/verify-2.12.1"
 }
 ./desktop/test-release.ps1 @packages
 ```
@@ -72,7 +72,7 @@ node desktop/test-panel-preview.cjs
 node desktop/test-panel-screenshots.cjs
 ```
 
-原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。`test-instruments.cjs` 通过正式的 `PanelDeck` 接口验证 18 套内置主题、两种横屏精简视图和图表数据。`render-panel.cjs` 模拟旧版 WebView，回归兼容布局。渲染报告位于 `artifacts/theme-layout/`，使用本地合成数据。用 `PREVIEW_BROWSER` 指定 Edge 或 Chromium 的可执行文件路径。
+原生测试使用与构建相同的工具链路径参数。浏览器渲染和预览检查需要 Node.js、Playwright 与 Microsoft Edge；Playwright 必须能被 Node 解析。`test-instruments.cjs` 通过正式的 `PanelDeck` 接口验证 18 套内置主题、两种横屏精简视图和图表数据。它还模拟 K90 Pro Max 的两个横屏方向，在内置、兼容和支持横屏的外置主题上检查画布尺寸、圆角与镜头范围内的可见文字。`render-panel.cjs` 模拟旧版 WebView，回归兼容布局。渲染报告位于 `artifacts/theme-layout/`，使用本地合成数据。用 `PREVIEW_BROWSER` 指定 Edge 或 Chromium 的可执行文件路径。
 
 修改内置主题后运行 `node docs/next/render.cjs --app-images`，将内置面板的横竖屏图像写入文档并刷新两个应用共用的缩略图。运行 `node docs/next/portable.cjs` 和 `node docs/next/check.cjs` 导出并验证[离线预览](next/README.md)。
 

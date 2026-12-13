@@ -2,6 +2,7 @@
 (() => {
   const screen=document.getElementById('screen'),root=document.getElementById('panel');
   const view=Deck.create(screen,root);
+  let geometry=null;
   const decimals = new Set(['cpuPower','gpuPower','gameFrameTime','ramUsed','vramUsed','netDownload','netUpload']);
   const hash=location.hash.slice(1).split('&');
   let name=hash[0]||'classic', wide, paused=hash.includes('still'), offline=hash.includes('offline');
@@ -26,7 +27,7 @@
     });
     document.body.classList.toggle('paused',paused);
     document.body.classList.toggle('offline',offline);
-    view.layout(name,innerWidth||1,innerHeight||1);
+    view.layout(name,innerWidth||1,innerHeight||1,0,0,geometry);
     view.clock(d);
     view.update({display,levels,history,paused,offline});
   }
@@ -43,6 +44,7 @@
   addEventListener('message',e=>{
     if(e.source!==parent || e.data?.type!=='deck-preview' || !Deck.has(e.data.name))return;
     name=e.data.name;
+    geometry=Deck.k90Landscape(e.data.camera);
     paused=!!e.data.paused; offline=!!e.data.offline;
     missing=new Set(Array.isArray(e.data.missing)?e.data.missing:[]);
     stamp=paused && Number.isSafeInteger(e.data.stamp) ? e.data.stamp : Math.floor(Date.now()/1000);
