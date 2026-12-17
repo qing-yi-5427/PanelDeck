@@ -2,6 +2,8 @@
 (() => {
   const themes = new Map();
   const glyphs = {
+    keyboard: '<rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2M5 12h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2M8 15h8"/>',
+    mouse: '<rect x="5" y="1.5" width="14" height="21" rx="7"/><path d="M12 5v4"/>',
     cpu: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>',
     gpu: '<path d="M2 3v18M2 6h18a2 2 0 0 1 2 2v8a1 1 0 0 1-1 1H2m4 0v2h9v-2"/><circle cx="8" cy="11.5" r="3"/><circle cx="16.5" cy="11.5" r="3"/>',
     temp: '<path d="M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M12 9v8m6-11h2m-2 4h1"/><circle cx="12" cy="17" r="1.3"/>',
@@ -20,6 +22,46 @@
   const icon = (name, size=18) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
   const v = k => `<span data-k="${k}"></span>`;
   const bar = k => `<span class="meter" style="--level:calc(var(--${k}) * 1%)"><i></i></span>`;
+  const device=(key,label)=>`<div aria-label="${label}电量">${icon(key,22)}<span>${label}</span>${v(key+'Battery')}</div>`;
+  const quota=(period,label)=>`<div class="deck-quota ${period==='FiveHour'?'deck-five':'deck-week'}">
+    <span>${label}</span>${v('codex'+period+'Used')}${bar('codex'+period+'Used')}
+    ${v('codex'+period+'Reset')}
+  </div>`;
+  const status=`<div class="deck-status">
+    <div class="deck-devices">${device('keyboard','键盘')}${device('mouse','鼠标')}</div>
+    <div class="deck-usage"><div class="deck-title">Codex 已用<span>个人重置</span></div>
+      ${quota('Weekly','本周')}${quota('FiveHour','5h')}</div>
+    <div class="deck-forecast">
+      <div><span>全局预测</span>24h ${v('codexForecast24h')} <i>·</i> 48h ${v('codexForecast48h')}</div>
+      <div><span>历史高发</span>${v('codexPeak')}</div>
+    </div>
+  </div>`;
+  const statusKeys=['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset','codexFiveHourReset','codexForecast24h','codexForecast48h'];
+  function statusValues(display,offline) {
+    const values={};
+    if(offline)return values;
+    const number=key=>{
+      const raw=display[key];
+      return typeof raw==='string'&&raw.trim()?Number(raw):raw;
+    };
+    for(const key of statusKeys) {
+      const n=number(key);
+      if(!Number.isFinite(n)||n<0)continue;
+      if(key.endsWith('Reset')) {
+        const d=new Date(n*1000);
+        if(n>0&&Number.isFinite(d.getTime()))values[key]=pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+dateParts(d).time;
+      } else if(n<=100)values[key]=Math.round(n);
+    }
+    const hours=[number('codexPeakStartUtc'),number('codexPeakEndUtc')];
+    if(hours.every(h=>Number.isInteger(h)&&h>=0&&h<24)) {
+      const offset=new Date().getTimezoneOffset();
+      values.codexPeak=hours.map(h=>{
+        const minutes=(h*60-offset+1440)%1440;
+        return pad(Math.floor(minutes/60))+':'+pad(minutes%60);
+      }).join('–');
+    }
+    return values;
+  }
   let uid = 0;
   function line(k, kind='area') {
     const id = 'history-' + uid++;
@@ -131,7 +173,7 @@
       cutouts:[side === 'left' ? [0,564,144,636] : [2464,564,2608,636]]};
   }
   function create(screen,root) {
-    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='',lastDisplay;
+    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='',lastDisplay,five;
     const put=(n,s)=>{if(n.textContent!==s)n.textContent=s};
     function clock(date){
       const parts=dateParts(date);
@@ -144,7 +186,11 @@
       const size=[w,h,x,y].join(',');
       if(size!==dimensions || display!==lastDisplay) {
         dimensions=size;
-        const zoom=Math.max(.001,Math.min(Math.max(w,h)/690,Math.min(w,h)/390));
+        // Reserve a row below each instrument canvas without scaling the axes
+        // independently or squeezing the original 690 × 390 minimum layout.
+        const row=horizontal?64:112;
+        const zoom=Math.max(.001,Math.min(w/(horizontal?690:390),h/((horizontal?390:690)+row)));
+        root.style.setProperty('--status-height',row+'px');
         screen.style.width=w/zoom+'px';screen.style.height=h/zoom+'px';
         screen.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;
         fitEdges(screen,display);
@@ -152,8 +198,9 @@
       }
       if(wide===horizontal && name===id)return false;
       wide=horizontal;name=id;
-      root.className=name+(wide?' wide':' tall');root.dataset.theme=name;
-      root.innerHTML=themes.get(name)({wide,v,line,icon,bar});
+      root.className=wide?'wide':'tall';root.dataset.theme=name;
+      root.innerHTML=`<div class="deck-main ${name} ${root.className}">${themes.get(name)({wide,v,line,icon,bar})}</div>`+status;
+      five=root.querySelector('.deck-five');
       const all=Array.from(root.querySelectorAll('[data-k]'));
       const parts=dateParts(new Date());
       clocks=all.filter(n=>n.dataset.k in parts);
@@ -168,13 +215,16 @@
       screen.classList.toggle('paused',paused);
       screen.classList.toggle('charging',charging);
       root.dataset.live=String(!offline);
-      for(const [k,value] of Object.entries(levels)){
+      const extra=statusValues(display,offline);
+      const hideFive=extra.codexFiveHourUsed==null;
+      if(five.hidden!==hideFive)five.hidden=hideFive;
+      for(const [k,value] of Object.entries({...levels,codexWeeklyUsed:extra.codexWeeklyUsed,codexFiveHourUsed:extra.codexFiveHourUsed})){
         const css=String(Number.isFinite(value)?(/Load$/.test(k)?Math.max(0,Math.min(100,value)):value):0);
         if(root.style.getPropertyValue('--'+k)!==css)root.style.setProperty('--'+k,css);
       }
       for(const n of nodes) {
         const k=n.dataset.k;
-        const raw=String(display[k]??(k==='lowUnit'?'FPS':'—'));
+        const raw=String((k.endsWith('Battery')||k.startsWith('codex')?extra[k]:display[k])??(k==='lowUnit'?'FPS':'—'));
         const model=k==='cpu'||k==='gpu';
         const value=model?shortModel(raw):raw;
         put(n,value);
@@ -191,5 +241,5 @@
     }
     return {layout,clock,update};
   }
-  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Geometry};
+  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Geometry,statusValues};
 })();

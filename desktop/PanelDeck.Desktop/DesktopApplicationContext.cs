@@ -18,6 +18,7 @@ internal sealed class DesktopApplicationContext : ApplicationContext
         controller = new Controller(settings);
         _ = dispatcher.Handle;
         if (integrateDesktop) {
+            controller.StartCompanions();
             tray = new NotifyIcon { Icon = AppIcon.Value, Text = "曜屏 · 硬件与手机屏幕", Visible = true, ContextMenuStrip = new ContextMenuStrip() };
             tray.DoubleClick += (_, _) => ShowDashboard();
             tray.ContextMenuStrip.Items.Add("打开曜屏", null, (_, _) => ShowDashboard());

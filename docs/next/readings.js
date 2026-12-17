@@ -27,6 +27,13 @@ const readings=(()=>{
       netDownload:24.6+signal(t*2,2)*20,netUpload:3.4+signal(t*1.7,4)*2
     };
   }
+  readings.companion=t=>{
+    const now=t?new Date(t*1000):new Date(2026,11,12,21,48,36);
+    const reset=(days,hour,minute)=>Math.floor(new Date(now.getFullYear(),now.getMonth(),now.getDate()+days,hour,minute).getTime()/1000);
+    return {keyboardBattery:78,mouseBattery:94,codexWeeklyUsed:62,codexFiveHourUsed:31,
+      codexWeeklyReset:reset(3,9,30),codexFiveHourReset:reset(0,now.getHours()+3,15),
+      codexForecast24h:13,codexForecast48h:24,codexPeakStartUtc:4,codexPeakEndUtc:7};
+  };
   return readings;
 })();
 if (typeof module !== 'undefined') module.exports=readings;

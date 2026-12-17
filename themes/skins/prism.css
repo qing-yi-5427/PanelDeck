@@ -19,6 +19,10 @@
 }
 
 /* 花时 */
+#screen[data-top-cutout] .material.tall .pr-flower {
+  width:180px;right:0;
+  .pr-blossom > g:first-child {transform-origin:center;transform:scale(.84)}
+}
 .material {
   background:#fff2e6; color:#402114;
   & .pr-bloom {position:absolute;inset:14px;display:grid;grid-template-rows:1.35fr 1fr 1fr 87px 41px;gap:10px}
@@ -307,6 +311,10 @@
 #screen[data-edges] .material.wide {
   .pr-cpu {border-top-right-radius:max(38px,var(--radius-tr) - 14px)}
   .pr-bloom {right:max(14px,var(--hole-right))}
+}
+#screen[data-camera="left"] .winui.wide .pr-silk {
+  mask-image:linear-gradient(#000 77%,transparent),linear-gradient(90deg,transparent 12%,#000 28%);
+  mask-composite:intersect;
 }
 #screen[data-edges] .winui.wide {
   .pr-body {

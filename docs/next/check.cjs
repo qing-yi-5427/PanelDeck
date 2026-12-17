@@ -127,7 +127,7 @@ async function gallery(browser) {
   const tall=frame('portrait'),wide=frame('landscape');
   const button=name=>page.locator('button[data-theme="'+name+'"]');
   const choose=async(name)=>{await button(name).click();await both(name)};
-  const state=(view,name,orientation)=>view.locator('#panel.'+name+'.'+orientation).waitFor();
+  const state=(view,name,orientation)=>view.locator('#panel[data-theme="'+name+'"].'+orientation).waitFor();
   const both=name=>Promise.all([state(tall,name,'tall'),state(wide,name,'wide')]);
   const readings=view=>view.locator('[data-k]').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.k,n.textContent])));
   const visible=view=>view.locator('#panel').evaluate(async(panel)=>{
@@ -319,7 +319,7 @@ async function touch(browser) {
   p.setDefaultTimeout(5500);listen(p);
   const cdp=await ctx.newCDPSession(p);
   await p.goto(pathToFileURL(path.join(out,'PanelDeck-Preview.html')).href+'#genshin');
-  const panel=(id,side='portrait')=>p.frameLocator('#'+side+' iframe').locator('#panel.'+id);
+  const panel=(id,side='portrait')=>p.frameLocator('#'+side+' iframe').locator('#panel[data-theme="'+id+'"]');
   await panel('genshin').waitFor();
   async function swipe(direction) {
     const y=326,send=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});

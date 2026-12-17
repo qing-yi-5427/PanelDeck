@@ -55,13 +55,26 @@ async function inspect({names,states}) {
       const cpu=state==='max'?'AMD Ryzen Threadripper PRO 7995WX 96-Core Processor':'13th Gen Intel(R) Core(TM) i9-14900K';
       const gpu=state==='max'?'NVIDIA GeForce RTX 5090 D Founders Edition':'NVIDIA GeForce RTX 5090 D';
       PanelDeck.battery(state==='max'?100:86,state==='max');
+      const percent=state==='zero'?0:state==='max'?100:67;
+      const companion=state==='partial'?{keyboardBattery:0,codexWeeklyUsed:0}:
+        {keyboardBattery:percent,mouseBattery:percent,codexWeeklyUsed:percent,codexFiveHourUsed:percent,
+         codexWeeklyReset:Date.UTC(2026,11,15,1,30)/1000,codexFiveHourReset:Date.UTC(2026,11,12,16,15)/1000,
+         codexForecast24h:percent,codexForecast48h:percent,codexPeakStartUtc:4,codexPeakEndUtc:7};
       if(state==='offline')PanelDeck.offline();
-      else PanelDeck.update({timestamp:state==='waiting'?0:++t,sampleAgeMs:state==='stale'?999999:0,cpu,gpu,
+      else PanelDeck.update({timestamp:state==='waiting'?0:++t,sampleAgeMs:state==='stale'?999999:0,cpu,gpu,companion,
         metrics:live?raw:Object.fromEntries(values.map(k=>[k,{value:55}])),screen:{reason:'本机测试'}});
       if(panel.dataset.live!==String(live))issue('connection');
       const all=[...panel.querySelectorAll('[data-k]')];
       const shown=all.filter(n=>n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&n.getBoundingClientRect().width>0);
       const visible=k=>shown.find(n=>n.dataset.k===k);
+      const five=live&&state!=='partial';
+      for(const k of ['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset',
+          'codexFiveHourReset','codexForecast24h','codexForecast48h','codexPeak']){
+        if(k.startsWith('codexFive')&&!five){if(visible(k))issue('unexpected 5h');continue}
+        const expected={codexWeeklyReset:'12/15 09:30',codexFiveHourReset:'12/13 00:15',codexPeak:'12:00–15:00'};
+        const value=(five&&expected[k])|| (live&&companion[k]!=null?String(companion[k]):'—');
+        if(visible(k)?.textContent!==value)issue('companion '+k);
+      }
       for (const key of [...(focus[name]||values),'time']){
         const el=visible(key);
         if(!el){issue('missing '+key);continue}
@@ -118,7 +131,11 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   const root=(shadow?document.getElementById('instruments').shadowRoot:document).getElementById('panel');
   const {width,height}=visualViewport;
   const metrics=Object.fromEntries(Object.entries(readings).map(([key,value])=>[key,{value,source:'测试 '+key}]));
-  PanelDeck.update({timestamp:Date.now(),sampleAgeMs:0,cpu:'AMD Ryzen 7 9800X3D',gpu:'NVIDIA GeForce RTX 5090 D',
+  const pct=state==='max'?100:86;
+  const companion={keyboardBattery:pct,mouseBattery:pct,codexWeeklyUsed:pct,codexFiveHourUsed:pct,
+    codexWeeklyReset:1797783181,codexFiveHourReset:1797783081,codexForecast24h:pct,codexForecast48h:pct,
+    codexPeakStartUtc:4,codexPeakEndUtc:7};
+  PanelDeck.update({timestamp:Date.now(),sampleAgeMs:0,cpu:'AMD Ryzen 7 9800X3D',gpu:'NVIDIA GeForce RTX 5090 D',companion,
     screen:{reason:'电脑已开机，保持亮屏'},metrics});
   PanelDeck.battery(100,true);
   if(state==='offline')PanelDeck.offline();

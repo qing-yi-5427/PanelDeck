@@ -3,5 +3,10 @@
   <ItemGroup><Compile Include="../PanelDeck.Desktop/Models.cs" Link="Models.cs" /><Compile Include="../PanelDeck.Desktop/DiagnosticLog.cs" Link="DiagnosticLog.cs" /><Compile Include="../PanelDeck.Desktop/LanServer.cs" Link="LanServer.cs" /><Compile Include="../PanelDeck.Desktop/DisplayFollowState.cs" Link="DisplayFollowState.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../PanelDeck.Desktop/ThemePacks.cs" Link="ThemePacks.cs" /><Compile Include="../PanelDeck.Desktop/PhonePresence.cs" Link="PhonePresence.cs" /></ItemGroup>
   <Import Project="../PanelAssets.props" />
+  <ItemGroup>
+    <Compile Include="../PanelDeck.Desktop/PeripheralProtocol.cs" Link="PeripheralProtocol.cs" />
+    <Compile Include="../PanelDeck.Desktop/CodexMonitor.cs" Link="CodexMonitor.cs" />
+    <Compile Include="../PanelDeck.Desktop/CodexForecast.cs" Link="CodexForecast.cs" />
+  </ItemGroup>
   <ItemGroup><Compile Include="../PanelDeck.Desktop/ThemeArchive.cs" Link="ThemeArchive.cs" /></ItemGroup>
 </Project>

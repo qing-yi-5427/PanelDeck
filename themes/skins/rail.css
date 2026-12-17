@@ -150,7 +150,7 @@
   mask-image:linear-gradient(90deg,transparent var(--hole-left),#000 35%);
 }
 #screen[data-edges] .starrail.wide .hsr-march {
-  .hsr-profile {padding-left:max(19px,var(--edge-tl))}
+  .hsr-profile {padding-left:max(19px,var(--edge-tl),var(--hole-left))}
   .hsr-clock {align-self:end}
   .hsr-frames {border-bottom-left-radius:max(14px,var(--radius-bl) - 15px)}
   .hsr-frames:before {border-bottom-left-radius:max(11px,var(--radius-bl) - 19px)}

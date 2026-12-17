@@ -39,12 +39,12 @@ Android 发行包运行 `./gradlew.bat assembleRelease`，使用 Android SDK 的
 
 ```powershell
 $packages = @{
-    Apk = "artifacts/release/PanelDeck-Android-2.12.2.apk"
-    PreviousApk = "artifacts/previous/PanelDeck-Android-2.12.1.apk"
+    Apk = "artifacts/release/PanelDeck-Android-2.13.0.apk"
+    PreviousApk = "artifacts/previous/PanelDeck-Android-2.12.2.apk"
     BuildTools = "$env:LOCALAPPDATA/Android/Sdk/build-tools/36.0.0"
-    Msi = "artifacts/release/PanelDeck-PC-2.12.2-x64.msi"
+    Msi = "artifacts/release/PanelDeck-PC-2.13.0-x64.msi"
     PublishDirectory = "artifacts/publish-windows"
-    OutputDirectory = "artifacts/verify-2.12.2"
+    OutputDirectory = "artifacts/verify-2.13.0"
 }
 ./desktop/test-release.ps1 @packages
 ```

@@ -66,6 +66,22 @@
     return [scaled.toFixed(unit === 0 ? 0 : 1),units[unit]];
   }
   const focus = el('focus');
+  // Imported packs retain the light DOM contract, including the original
+  // status and network fields. Mirror this row in old WebView focus layouts.
+  const companion = document.querySelector?.('footer .companion');
+  if (companion) focus.append(companion.cloneNode(true));
+  const extraFields = companion ? [...document.querySelectorAll('[data-extra]')] : [];
+  const fiveHours = companion ? [...document.querySelectorAll('.five-hour')] : [];
+  function showCompanion(reading) {
+    if (!companion) return;
+    const extra = window.Deck?.statusValues?.(reading || {}, !reading) || {};
+    for (const field of extraFields) {
+      const key = field.dataset.extra;
+      const v = extra[key];
+      put(field, typeof v === 'number' ? v + '%' : v ?? '—');
+    }
+    for (const row of fiveHours) row.hidden = extra.codexFiveHourUsed == null;
+  }
   const mirror = Array.from(focus?.querySelectorAll?.('[data-metric]') || [])
     .map(node => [node,metrics.find(m => m.dataset.key === node.dataset.metric)]);
   let levelText = '';
@@ -123,6 +139,7 @@
   }
   function clearReadings(reason) {
     window.Instruments?.reset();
+    showCompanion(null);
     if (!document.body.classList.contains?.('stale')) document.body.classList.add('stale');
     for (const node of metrics) {
       put(node, '—'); availability(node, false); title(node, reason);
@@ -218,6 +235,7 @@
       put(el('fps-low-window'), low && !Number.isFinite(low.value) && Number.isFinite(data.metrics.gameFps?.value) ? '统计中' : '30s');
       const value = key => Math.max(0, Math.min(100, data.metrics[key]?.value || 0));
       gauges(value('cpuLoad'), value('gpuLoad'), value('ramLoad'), value('vramLoad'));
+      showCompanion(data.companion);
       window.Instruments?.record(data);
       syncFocus();
     },

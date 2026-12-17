@@ -15,6 +15,28 @@ public sealed class Controller : IDisposable
     private LanServer? server;
     private readonly SessionCollector sessionCollector = new();
     private readonly NetworkMonitor networkMonitor = new();
+    private PeripheralMonitor? peripherals;
+    private CodexMonitor? codex;
+
+    // Only the interactive tray process owns input notifications and Codex.
+    internal void StartCompanions()
+    {
+        try { peripherals ??= new PeripheralMonitor(); }
+        catch (Exception ex) { DiagnosticLog.Write("peripherals", ex); }
+        try { codex ??= new CodexMonitor(() => PhoneOnline); }
+        catch (Exception ex) { DiagnosticLog.Write("codex", ex); }
+    }
+
+    private Snapshot PhoneSnapshot()
+    {
+        var current = Current;
+        if (peripherals == null && codex == null) return current;
+        var devices = peripherals?.Current;
+        var usage = codex?.Current;
+        return current with { Companion = new(devices?.KeyboardBattery, devices?.MouseBattery,
+            usage?.CodexWeeklyUsed, usage?.CodexFiveHourUsed, usage?.CodexWeeklyReset, usage?.CodexFiveHourReset,
+            usage?.CodexForecast24h, usage?.CodexForecast48h, usage?.CodexPeakStartUtc, usage?.CodexPeakEndUtc) };
+    }
     private readonly SemaphoreSlim settingsGate = new(1, 1);
     private readonly Action<Settings> persist;
     private readonly SettingsCommit? stagedSettings;
@@ -146,7 +168,7 @@ public sealed class Controller : IDisposable
     }
     private async Task<LanServer> OpenServer(Settings binding, bool accepting) {
         await Task.Run(() => Themes.Refresh());
-        var next = new LanServer(binding.ListenAddress, binding.Port, () => Current, () => Settings.Token, Pairing,
+        var next = new LanServer(binding.ListenAddress, binding.Port, PhoneSnapshot, () => Settings.Token, Pairing,
             (battery, charging) => { phoneBattery = battery; phoneCharging = charging; Interlocked.Exchange(ref phoneSeen, Environment.TickCount64); },
             Auto, ChangePanelTheme, Themes, report => {
                 long now = Environment.TickCount64;
@@ -383,6 +405,8 @@ public sealed class Controller : IDisposable
         Pairing.Close(); stop.Cancel();
         try { Task.WaitAll(new[] { monitorTask ?? Task.CompletedTask, samplingTask ?? Task.CompletedTask }, 3000); } catch { }
         if (server != null) try { Task.Run(async () => await server.DisposeAsync()).Wait(4000); } catch { }
+        peripherals?.Dispose();
+        codex?.Dispose();
         sessionCollector.Dispose();
         try { Sessions.Stop(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); } catch (Exception ex) { DiagnosticLog.Write("session-save", ex); }
         Themes.Dispose();

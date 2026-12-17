@@ -105,17 +105,19 @@ public sealed class LanServer : IAsyncDisposable
             ScreenDecision? lastScreen = null; PcState? lastPc = null; long lastSample = -1; long lastSend = 0; string? lastTheme = null;
             var connectedToken = token();
             int lastInterval = -1;
+            CompanionReading? lastCompanion = null;
             try {
                 while (!cancel.IsCancellationRequested && token() == connectedToken) {
                     var s = snapshot(); var now = Environment.TickCount64;
                     // Keep the stream alive even when the hardware sampling interval is longer.
-                    if (s.SampleIntervalMs != lastInterval || s.Screen != lastScreen || s.Pc != lastPc || s.Timestamp != lastSample || s.PanelTheme != lastTheme || now - lastSend >= 5000) {
+                    if (s.Companion != lastCompanion || s.SampleIntervalMs != lastInterval || s.Screen != lastScreen || s.Pc != lastPc || s.Timestamp != lastSample || s.PanelTheme != lastTheme || now - lastSend >= 5000) {
                         var fresh = s with { SampleAgeMs = s.Timestamp <= 0 ? long.MaxValue : Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - s.Timestamp) };
                         await c.Response.WriteAsync("data: " + JsonSerializer.Serialize(fresh, json) + "\n\n", cancel.Token);
                         await c.Response.Body.FlushAsync(cancel.Token);
                         if (s.Screen != lastScreen) sent?.Invoke(phone.Address, s.Screen);
                         lastScreen = s.Screen; lastPc = s.Pc; lastSample = s.Timestamp; lastSend = now;
                         lastTheme = s.PanelTheme; lastInterval = s.SampleIntervalMs;
+                        lastCompanion = s.Companion;
                     }
                     await Task.Delay(250, cancel.Token);
                 }

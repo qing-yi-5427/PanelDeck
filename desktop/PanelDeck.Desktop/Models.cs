@@ -24,10 +24,16 @@ public static class ScreenFollowModes
     public static bool IsKnown(string? id) => All.Any(option => option.Id == id);
     public static string Normalize(string? id) => IsKnown(id) ? id! : Power;
 }
+// Session-only readings. Keep Unix seconds as integers instead of losing minute
+// precision in a float Metric. No login, account or device identifiers go on the wire.
+public sealed record CompanionReading(int? KeyboardBattery, int? MouseBattery,
+    double? CodexWeeklyUsed, double? CodexFiveHourUsed, long? CodexWeeklyReset, long? CodexFiveHourReset,
+    double? CodexForecast24h, double? CodexForecast48h, int? CodexPeakStartUtc, int? CodexPeakEndUtc);
+
 public sealed record Snapshot(long Timestamp, string Computer, ScreenDecision Screen,
     string Cpu, string Gpu, Dictionary<string, Metric> Metrics, string? Warning,
     PcState? Pc = null, long SampleAgeMs = 0, int ProtocolVersion = 2, string? PanelTheme = null,
-    int FeedbackVersion = 1, int SampleIntervalMs = 0)
+    int FeedbackVersion = 1, int SampleIntervalMs = 0, CompanionReading? Companion = null)
 {
     public static int ExpiryMs(int intervalMs) => Math.Max(20_000, 2 * Math.Clamp(intervalMs, 0, 60_000) + 2_000);
     public int StaleAfterMs => ExpiryMs(SampleIntervalMs);

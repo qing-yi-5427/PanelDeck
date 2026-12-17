@@ -10,7 +10,15 @@
 <article class="processor gpu"><div class="processor-head"><b>GPU</b><span>GRAPHICS</span></div><div class="model" id="gpu-name">等待硬件数据</div><div class="util" data-eidolon="1"><label>UTILIZATION</label><div class="util-row"><div class="reading"><strong data-key="gpuLoad">—</strong><small>%</small></div><div class="ring" id="gpu-ring" aria-hidden="true"></div></div></div><div class="stat" data-eidolon="2"><label>TEMPERATURE</label><div class="reading"><strong data-key="gpuTemp">—</strong><small>°C</small></div></div><div class="stat" data-eidolon="3"><label>FAN 1</label><div class="reading"><strong data-key="gpuFan">—</strong><small>RPM</small></div></div><div class="stat" data-eidolon="4"><label>CLOCK</label><div class="reading"><strong data-key="gpuClock">—</strong><small>MHz</small></div></div></article>
 </section>
 <section class="memory" aria-label="内存与显存"><div class="memory-cell cpu"><div class="memory-head"><label>RAM</label><b><span data-key="ramLoad">—</span>%</b></div><div class="used reading"><strong data-key="ramUsed" data-decimals="1">—</strong><small>GB</small></div><div class="track"><i id="ram-bar"></i></div></div><div class="memory-cell gpu" data-eidolon="6"><div class="memory-head"><label>VRAM</label><b><span data-key="vramLoad">—</span>%</b></div><div class="used reading"><strong data-key="vramUsed" data-decimals="1">—</strong><small>GB</small></div><div class="track"><i id="vram-bar"></i></div></div></section>
-<footer><div class="net-strip" aria-label="电脑物理网卡实时流量"><div class="net-cell"><span class="net-label">↓ 下载</span><div class="reading"><strong data-key="netDownload" data-format="rate" data-unit="download-unit">—</strong><small id="download-unit">B/s</small></div></div><div class="net-cell"><span class="net-label">↑ 上传</span><div class="reading"><strong data-key="netUpload" data-format="rate" data-unit="upload-unit">—</strong><small id="upload-unit">B/s</small></div></div></div><div class="footer-status"><span id="reason">本地面板 · 局域网连接</span><span id="freshness">等待数据</span></div></footer>
+<footer><div class="net-strip" aria-label="电脑物理网卡实时流量"><div class="net-cell"><span class="net-label">↓ 下载</span><div class="reading"><strong data-key="netDownload" data-format="rate" data-unit="download-unit">—</strong><small id="download-unit">B/s</small></div></div><div class="net-cell"><span class="net-label">↑ 上传</span><div class="reading"><strong data-key="netUpload" data-format="rate" data-unit="upload-unit">—</strong><small id="upload-unit">B/s</small></div></div></div><div class="footer-status"><span id="reason">本地面板 · 局域网连接</span><span id="freshness">等待数据</span></div>
+  <div class="companion" aria-label="外设电量与 Codex">
+    <div><span>键盘 <b data-extra="keyboardBattery">—</b></span><span>鼠标 <b data-extra="mouseBattery">—</b></span></div>
+    <div><span>Codex 周已用 <b data-extra="codexWeeklyUsed">—</b>　重置 <b data-extra="codexWeeklyReset">—</b></span>
+      <span class="five-hour" hidden>5h 已用 <b data-extra="codexFiveHourUsed">—</b>　重置 <b data-extra="codexFiveHourReset">—</b></span></div>
+    <div><span>全局预测 24h <b data-extra="codexForecast24h">—</b> · 48h <b data-extra="codexForecast48h">—</b></span>
+      <span>历史高发 <b data-extra="codexPeak">—</b></span></div>
+  </div>
+</footer>
 </main>
 <aside id="focus" aria-label="横屏专注面板">
   <div class="focus-top">

@@ -41,6 +41,8 @@ Console.WriteLine($"PASS Settings validation: {passed + 1} checks");
 // Integration checks use an ephemeral loopback port and synthetic readings only.
 void Assert(bool ok, string name) { if (!ok) throw new Exception(name); Console.WriteLine("PASS " + name); }
 DisplayFollowStateTests.Run(Assert);
+PeripheralTests.Run(Assert);
+CodexMonitorTests.Run(Assert);
 var legacy = System.Text.Json.JsonSerializer.Deserialize<Settings>("""
 {"Brightness":65,"IdleMinutes":10,"DimSeconds":30,"LockSeconds":60,"Serial":"old-phone","AdbPath":"old-adb","Port":8081,"Token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
 """)!;
@@ -202,7 +204,16 @@ phones.Update(receivedPhone! with { PanelVisible = true, Address = "another" }, 
 Assert(phones.HasVisiblePanel(4001) && !phones.CanCapture(false, false, false, false, 4001) && !phones.HasVisiblePanel(29000),
     "Fresh visible panels request hardware sampling even with FPS disabled, then expire");
 Assert(phones.CanCapture(true, false, false, false, 4001) && !phones.CanCapture(true, false, false, false, 29000), "Another visible phone keeps FPS active only while its heartbeat is fresh");
+frame = frame with { Companion = new(0, 100, 42.5, null, 1797783181, null, 13, 24, 4, 7) };
 using var snap = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/phone/snapshot"));
+var companion = snap.RootElement.GetProperty("companion");
+Assert(companion.EnumerateObject().Count() == 10 && companion.GetProperty("keyboardBattery").GetInt32() == 0
+    && companion.GetProperty("codexForecast24h").GetDouble() == 13 && companion.GetProperty("codexPeakEndUtc").GetInt32() == 7
+    && companion.GetProperty("mouseBattery").GetInt32() == 100
+    && companion.GetProperty("codexWeeklyUsed").GetDouble() == 42.5
+    && companion.GetProperty("codexWeeklyReset").GetInt64() == 1797783181
+    && companion.GetProperty("codexFiveHourUsed").ValueKind == System.Text.Json.JsonValueKind.Null,
+    "Phone receives only optional device and usage readings and the public forecast");
 Assert(!snap.RootElement.TryGetProperty("brightness", out _), "PC protocol does not override phone brightness");
 Assert(snap.RootElement.GetProperty("feedbackVersion").GetInt32() == 1, "New PC advertises support for device feedback without changing protocol 2");
 Assert(snap.RootElement.GetProperty("sampleAgeMs").GetInt64() > 20000, "Sample age is computed on PC, independent of phone clock");
@@ -220,6 +231,9 @@ frame = frame with { Screen = new("off", "testing off"), Pc = new(true, false) }
 string? line;
 do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("testing off"));
 Assert(line != null, "SSE delivers state transition without reconnect");
+frame = frame with { Companion = frame.Companion! with { CodexFiveHourUsed = 0, CodexFiveHourReset = 1797783081 } };
+do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("\"codexFiveHourReset\":1797783081"));
+Assert(line != null && line.Contains("\"codexFiveHourUsed\":0"), "SSE delivers quota-only updates without changing hardware sample age");
 frame = frame with { Screen = new("off", "display test"), Pc = new(false, false, true, ScreenFollowModes.Display) };
 do { line = await reader.ReadLineAsync(deadline.Token); } while (line != null && !line.Contains("display test"));
 Assert(line != null && line.Contains("\"displayOff\":true") && line.Contains("\"screenFollow\":\"display\""), "SSE delivers the display state and follow mode");

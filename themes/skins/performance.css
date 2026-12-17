@@ -404,7 +404,7 @@
 
 #screen[data-edges] .telemetry.wide {
   > header { padding-left:max(0px,var(--edge-tl) - 20px); }
-  .rd-dash { margin-left:max(0px,var(--hole-left) - 34px); }
+  .rd-dash { margin-left:max(0px,var(--hole-left) - 22px); }
   .rd-hardware { grid-template-columns:minmax(0,1fr); }
   .rd-hardware { margin-right:max(0px,var(--hole-right) - 20px); }
   .rd-flag > span { min-width:0; }

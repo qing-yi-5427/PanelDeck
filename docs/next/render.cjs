@@ -31,19 +31,19 @@ async function capture(page,theme,wide) {
   if(appImages){
     if(android)throw Error('Use --app-images without --android to render the packaged panel.');
     await page.goto(pathToFileURL(path.resolve(__dirname,'../../themes/index.html')).href+'#theme='+id);
-    await page.evaluate(samples=>{
+    await page.evaluate(({samples,companion})=>{
       PanelDeck.battery(86,false);
       for(const [i,data] of samples.entries())PanelDeck.update({
-        timestamp:i+1, cpu:'Intel(R) Core(TM) i9-14900K',gpu:'NVIDIA GeForce RTX 5090 D',
+        timestamp:i+1, companion, cpu:'Intel(R) Core(TM) i9-14900K',gpu:'NVIDIA GeForce RTX 5090 D',
         screen:{reason:'运行中'},metrics:Object.fromEntries(Object.entries(data).map(([key,value])=>
           [key,{value:key.startsWith('net')?value*1e6:value}]))
       });
       PanelDeck.pause(true);
-    },Array.from({length:49},(_,i)=>readings(i-48)));
-    await page.locator('#instruments #panel.'+id+'[data-live=true]').waitFor();
+    },{samples:Array.from({length:49},(_,i)=>readings(i-48)),companion:readings.companion(0)});
+    await page.locator('#instruments #panel[data-theme="'+id+'"][data-live=true]').waitFor();
   }else{
     await page.goto(pathToFileURL(path.join(__dirname,'panel.html')).href+'#'+id+'&still');
-    await page.locator('#panel.'+id).waitFor();
+    await page.locator('#panel[data-theme="'+id+'"]').waitFor();
   }
   await page.evaluate(async()=>{
     await document.fonts.ready;

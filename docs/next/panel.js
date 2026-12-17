@@ -15,6 +15,9 @@
     const d=stamp?new Date(stamp*1000):new Date(2026,11,12,21,48,36);
     const levels={},display={cpu:'i9-14900K',gpu:'RTX 5090 D',battery:86,
       downUnit:'MB/s',upUnit:'MB/s',status:offline?'已断开':'已连接'};
+    for(const [key,value] of Object.entries(readings.companion(stamp))) {
+      if(!offline&&!missing.has(key))display[key]=value;
+    }
     for (const [k,n] of Object.entries(readings(stamp))) {
       const available=!offline&&!missing.has(k)&&Number.isFinite(n);
       display[k]=available?n.toFixed(decimals.has(k)?1:0):'—';

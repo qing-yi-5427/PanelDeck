@@ -130,7 +130,7 @@
   mask-image:linear-gradient(90deg,transparent 28%,#000 44%);
 }
 #screen[data-edges] .genshin.wide .gx {
-  .gx-hero{padding-left:max(16px,var(--edge-tl))}
+  .gx-hero{padding-left:max(16px,var(--edge-tl),var(--hole-left))}
   .gx-profile{margin-bottom:6px}
   .gx-gpu h3{padding-right:max(0px,var(--edge-tr) - 19px)}
   .gx-chips{padding-right:max(19px,var(--hole-right))}

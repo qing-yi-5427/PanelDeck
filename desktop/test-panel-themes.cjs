@@ -79,7 +79,7 @@ const runtime = vm.createContext({});
 runtime.window = runtime;
 for (const [, file] of html.matchAll(/<script src="(deck\.js|skins\/[\w-]+\.js)"/g))
   vm.runInContext(read(file), runtime, {filename:file});
-const screen = {style:{}}, panel = {dataset:{}, querySelectorAll: () => []};
+const screen = {style:{}}, panel = {dataset:{}, style:{setProperty(){}}, querySelector:()=>({}), querySelectorAll: () => []};
 const deck = runtime.Deck.create(screen, panel);
 const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(m => m[1]);
 equal(new Set(keys).size, 19);
@@ -91,7 +91,8 @@ for (const scene of [...themes,'clock','game']) {
   for (const [w,h] of [[390,844],[844,390]]) {
     equal(deck.layout(scene,w,h), true);
     equal(panel.dataset.theme, scene);
-    equal(panel.className, scene + (w>h ? ' wide' : ' tall'));
+    equal(panel.className, w>h ? 'wide' : 'tall');
+    assert.ok(panel.innerHTML.includes('deck-main '+scene+' ')); checks++;
     const fields = [...panel.innerHTML.matchAll(/data-k="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(fields.filter(k => keys.includes(k)).sort(), [...expected].sort(), scene+' '+w); checks++;
     for (const key of ['time','status']) equal(fields.includes(key), true);

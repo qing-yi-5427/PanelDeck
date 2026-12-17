@@ -122,7 +122,8 @@ const server=http.createServer((req,res)=>{
       const [left,right,radius]=await screen.evaluate(n=>['hole-left','hole-right','radius-tr']
         .map(key=>parseFloat(n.style.getPropertyValue('--'+key))));
       assert.equal(left>50,side==='left');assert.equal(right>50,side==='right');
-      assert(Math.abs(radius-174*390/1200)<.1);checks+=3;
+      const logicalHeight=await screen.evaluate(n=>parseFloat(n.style.height));
+      assert(Math.abs(radius-174*logicalHeight/1200)<.1);checks+=3;
     }
     await page.click('#portrait');await visible('ambient');
     assert.equal(await page.locator('#device').getAttribute('data-camera'),'top');

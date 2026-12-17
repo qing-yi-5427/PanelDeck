@@ -31,10 +31,11 @@ public final class ThemeUiInstrumentation extends Instrumentation {
     private String originalTheme;
     private File output;
 
-    private boolean linkedSmoke, linkedLandscape;
+    private boolean linkedSmoke, linkedLandscape, requireCodex;
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         linkedLandscape = arguments != null && "true".equals(arguments.getString("linkedLandscape"));
+        requireCodex = arguments != null && "true".equals(arguments.getString("requireCodex"));
         linkedSmoke = linkedLandscape || arguments != null && "true".equals(arguments.getString("linkedSmoke"));
         start();
     }
@@ -202,6 +203,12 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 + "const visible=e=>{const r=e.getBoundingClientRect();return r.width>0 && r.height>0 && r.left>=-1 && r.top>=-1"
                 + " && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && getComputedStyle(e).visibility!=='hidden'};"
                 + "const fields=[...root.querySelectorAll('[data-k]')];"
+                + "const extra=['keyboardBattery','mouseBattery','codexWeeklyUsed','codexWeeklyReset',"
+                + "'codexForecast24h','codexForecast48h','codexPeak'];"
+                + "if(!root.querySelector('.deck-five').hidden)extra.push('codexFiveHourUsed','codexFiveHourReset');"
+                + "if(!extra.every(k=>fields.some(n=>n.dataset.k===k && n.textContent && visible(n))))return false;"
+                + "if(" + (requireCodex && live) + " && !extra.filter(k=>k.startsWith('codex')).every(k=>"
+                + "fields.some(n=>n.dataset.k===k && n.dataset.available==='true')))return false;"
                 + "return (innerWidth>innerHeight)===" + wide + " && root.classList.contains('" + (wide ? "wide" : "tall") + "')"
                 + " && visible(root) && Math.abs(root.getBoundingClientRect().width-visualViewport.width)<1"
                 + " && Math.abs(root.getBoundingClientRect().height-visualViewport.height)<1 && document.fonts.status==='loaded'"

@@ -21,8 +21,10 @@
   const view=Deck.create(screen,root);
   const metrics=[...el('panel').querySelectorAll('[data-key]')];
   const history=[];
-  let version=0,timestamp=null,paused=false,battery='—',charging=false;
+  let version=0,timestamp=null,paused=false,battery='—',charging=false,companion=null;
   function record(data){
+    // Battery and quota updates can arrive between hardware samples.
+    companion=data.companion;
     // Keepalives carry the same timestamp, even on a very slow sampling interval.
     if(data.timestamp>0&&data.timestamp===timestamp)return;
     if(timestamp>0&&data.timestamp>0&&data.timestamp<timestamp)history.length=0;
@@ -38,7 +40,7 @@
   }
   function reset(){
     if(history.length)version++;
-    history.length=0;timestamp=null;
+    history.length=0;timestamp=null;companion=null;
   }
   function sync(){
     if(!active)return;
@@ -46,7 +48,7 @@
     const offline=freshness!=='LIVE';
     const status=!offline?'已连接':el('status').classList.contains('offline')?'已断开':
       freshness==='等待新采样'?'已过期':'待采样';
-    const display={cpu:el('cpu-name').textContent,gpu:el('gpu-name').textContent,status,battery,
+    const display={...companion,cpu:el('cpu-name').textContent,gpu:el('gpu-name').textContent,status,battery,
       upUnit:el('upload-unit').textContent,downUnit:el('download-unit').textContent};
     const levels={},sources={status:el('status').textContent+' · '+el('reason').textContent};
     for(const n of metrics){
