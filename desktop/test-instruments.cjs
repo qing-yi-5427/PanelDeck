@@ -59,7 +59,7 @@ async function inspect({names,states}) {
       const companion=state==='partial'?{keyboardBattery:0,codexWeeklyUsed:0}:
         {keyboardBattery:percent,mouseBattery:percent,codexWeeklyUsed:percent,codexFiveHourUsed:percent,
          codexWeeklyReset:Date.UTC(2026,11,15,1,30)/1000,codexFiveHourReset:Date.UTC(2026,11,12,16,15)/1000,
-         codexForecast24h:percent,codexForecast48h:percent,codexPeakStartUtc:4,codexPeakEndUtc:7};
+         codexForecast24h:percent,codexForecast48h:percent,codexLastGlobalReset:Date.UTC(2026,11,7,4)/1000};
       if(state==='offline')PanelDeck.offline();
       else PanelDeck.update({timestamp:state==='waiting'?0:++t,sampleAgeMs:state==='stale'?999999:0,cpu,gpu,companion,
         metrics:live?raw:Object.fromEntries(values.map(k=>[k,{value:55}])),screen:{reason:'本机测试'}});
@@ -69,9 +69,9 @@ async function inspect({names,states}) {
       const visible=k=>shown.find(n=>n.dataset.k===k);
       const five=live&&state!=='partial';
       for(const k of ['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset',
-          'codexFiveHourReset','codexForecast24h','codexForecast48h','codexPeak']){
+          'codexFiveHourReset','codexForecast24h','codexForecast48h','codexLastGlobalReset']){
         if(k.startsWith('codexFive')&&!five){if(visible(k))issue('unexpected 5h');continue}
-        const expected={codexWeeklyReset:'12/15 09:30',codexFiveHourReset:'12/13 00:15',codexPeak:'12:00–15:00'};
+        const expected={codexWeeklyReset:'12/15 09:30',codexFiveHourReset:'12/13 00:15',codexLastGlobalReset:'12/07 12:00'};
         const value=(five&&expected[k])|| (live&&companion[k]!=null?String(companion[k]):'—');
         if(visible(k)?.textContent!==value)issue('companion '+k);
       }
@@ -134,7 +134,9 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   const pct=state==='max'?100:86;
   const companion={keyboardBattery:pct,mouseBattery:pct,codexWeeklyUsed:pct,codexFiveHourUsed:pct,
     codexWeeklyReset:1797783181,codexFiveHourReset:1797783081,codexForecast24h:pct,codexForecast48h:pct,
-    codexPeakStartUtc:4,codexPeakEndUtc:7};
+    codexLastGlobalReset:Date.UTC(2026,11,7,4)/1000};
+  // The usual weekly-only display and the worst-case dual display must both fit.
+  if(state==='normal')delete companion.codexFiveHourUsed;
   PanelDeck.update({timestamp:Date.now(),sampleAgeMs:0,cpu:'AMD Ryzen 7 9800X3D',gpu:'NVIDIA GeForce RTX 5090 D',companion,
     screen:{reason:'电脑已开机，保持亮屏'},metrics});
   PanelDeck.battery(100,true);
@@ -179,6 +181,17 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
       }
       for(const [x1,y1,x2,y2] of geometry.cutouts)
         if(r>x1-10&&l<x2+10&&b>y1-10&&t<y2+10)issues.push('camera '+label);
+    }
+  }
+  const status=root.querySelector('.deck-status');
+  if(status.querySelector('.deck-five').hidden!==(state!=='max'))issues.push('5h visibility');
+  if(state==='normal'){
+    for(const key of ['keyboardBattery','mouseBattery','codexWeeklyUsed','codexWeeklyReset']){
+      const value=status.querySelector('[data-k="'+key+'"]');
+      const size=parseFloat(getComputedStyle(value).fontSize)*scale;
+      // CSS pixels after the theme canvas is scaled to a 400 × 869 K90 viewport.
+      const min=key.endsWith('Reset')?15:side==='top'?29:25;
+      if(size<min||value.textContent==='—')issues.push('unreadable '+key+' '+size);
     }
   }
   if(!visible)issues.push('blank panel');
@@ -241,6 +254,28 @@ async function roundedDisplays(browser,errors,failures) {
   }
   console.log('Checked '+checks+' K90 cases with left, right and top camera positions and '+packs.length+' CSS packs.');
   return checks;
+}
+async function forecastTransitions(page) {
+  const results=await page.evaluate(()=>{
+    const root=document.createElement('div');
+    root.innerHTML=Deck.status;
+    const view=Deck.forecastClock(root);
+    const now=Date.UTC(2026,11,17,0)/1000;
+    const time=seconds=>new Date((now+seconds)*1000);
+    const reading={codexLastGlobalReset:now-5*86400,codexGlobalTarget:now+3662,codexGlobalWindowEnd:now+7200};
+    const text=selector=>root.querySelector(selector).textContent;
+    const snapshot=()=>root.querySelector('.deck-announcement').hidden?
+      text('.deck-age'):[text('.deck-event'),text('.deck-target time'),text('.deck-countdown')];
+    view.update(reading,time(0));
+    const states=[snapshot()];
+    for(const t of [1,3662,7200]){view.tick(time(t));states.push(snapshot())}
+    view.update({...reading,codexGlobalDeadline:true,codexGlobalTarget:now+7200},time(5));
+    states.push(snapshot());
+    view.update(null,time(6));states.push(snapshot());
+    return states;
+  });
+  assert.deepEqual(results,[['预计全局重置','12/17 09:01','01:01:02'],['预计全局重置','12/17 09:01','01:01:01'],
+    ['预计全局重置','12/17 09:01','待确认'],' · 已过5天2小时',['全局重置截止','12/17 10:00','01:59:55'],'']);
 }
 async function history(page) {
   const result=await page.evaluate(sample=>{
@@ -308,6 +343,7 @@ async function history(page) {
     await page.evaluate(()=>PanelDeck.setDisplayGeometry(null));
     checks+=await roundedDisplays(browser,errors,failures);
     fs.writeFileSync(path.join(out,'instruments.json'),JSON.stringify({checks,errors,failures},null,2));
+    await forecastTransitions(page);
     await history(page);
     assert.deepEqual(errors,[]);
     assert.equal(failures.length,0,JSON.stringify(failures.slice(0,10)));

@@ -226,8 +226,8 @@
 }
 #screen[data-edges] .editorial.wide {
   .ed-top {padding-left:max(0px,var(--edge-tl) - 23px)}
-  .ed-cover {padding-left:max(0px,var(--hole-left) - 21px)}
-  .ed-gpu .ed-load {padding-right:max(0px,var(--hole-right) - 22px)}
+  article {margin-left:max(0px,var(--hole-left) - 21px)}
+  .ed-data {margin-right:max(0px,var(--hole-right) - 21px)}
 }
 #screen[data-edges] .cobalt.wide {
   .st-cover {border-top-left-radius:max(24px,var(--radius-tl) - 11px)}
@@ -239,7 +239,7 @@
 }
 #screen[data-edges] .game.wide {
   .at-race>div {margin-left:max(0px,var(--hole-left) - 4cqw + 1px)}
-  .at-cpu>div {padding-right:max(0px,var(--hole-right) - 4cqw + 1px)}
+  .at-sensors {margin-right:max(0px,var(--hole-right) - 4cqw + 1px)}
 }
 /* Fade fine moving lines before they reach the lens. Keep the underlying
    sky and gradients continuous all the way to the edge. */

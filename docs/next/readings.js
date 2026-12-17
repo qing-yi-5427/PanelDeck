@@ -32,7 +32,7 @@ const readings=(()=>{
     const reset=(days,hour,minute)=>Math.floor(new Date(now.getFullYear(),now.getMonth(),now.getDate()+days,hour,minute).getTime()/1000);
     return {keyboardBattery:78,mouseBattery:94,codexWeeklyUsed:62,codexWeeklyReset:reset(3,9,30),
       ...(fiveHour?{codexFiveHourUsed:31,codexFiveHourReset:reset(0,now.getHours()+3,15)}:{}),
-      codexForecast24h:13,codexForecast48h:24,codexPeakStartUtc:4,codexPeakEndUtc:7};
+      codexForecast24h:13,codexForecast48h:24,codexLastGlobalReset:reset(-5,12,0)};
   };
   return readings;
 })();

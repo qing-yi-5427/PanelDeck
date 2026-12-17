@@ -8,7 +8,9 @@ namespace PanelDeck;
 internal sealed record CodexReading(double? CodexWeeklyUsed = null, double? CodexFiveHourUsed = null,
     long? CodexWeeklyReset = null, long? CodexFiveHourReset = null,
     double? CodexForecast24h = null, double? CodexForecast48h = null,
-    int? CodexPeakStartUtc = null, int? CodexPeakEndUtc = null)
+    int? CodexPeakStartUtc = null, int? CodexPeakEndUtc = null,
+    long? CodexLastGlobalReset = null, long? CodexGlobalTarget = null,
+    long? CodexGlobalWindowEnd = null, bool? CodexGlobalDeadline = null)
 {
     internal static readonly CodexReading Empty = new();
 

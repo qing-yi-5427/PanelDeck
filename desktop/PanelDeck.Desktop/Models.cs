@@ -28,7 +28,8 @@ public static class ScreenFollowModes
 // precision in a float Metric. No login, account or device identifiers go on the wire.
 public sealed record CompanionReading(int? KeyboardBattery, int? MouseBattery,
     double? CodexWeeklyUsed, double? CodexFiveHourUsed, long? CodexWeeklyReset, long? CodexFiveHourReset,
-    double? CodexForecast24h, double? CodexForecast48h, int? CodexPeakStartUtc, int? CodexPeakEndUtc);
+    double? CodexForecast24h, double? CodexForecast48h, int? CodexPeakStartUtc, int? CodexPeakEndUtc,
+    long? CodexLastGlobalReset, long? CodexGlobalTarget, long? CodexGlobalWindowEnd, bool? CodexGlobalDeadline);
 
 public sealed record Snapshot(long Timestamp, string Computer, ScreenDecision Screen,
     string Cpu, string Gpu, Dictionary<string, Metric> Metrics, string? Warning,

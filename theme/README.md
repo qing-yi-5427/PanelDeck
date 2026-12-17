@@ -1,6 +1,6 @@
 # 兼容版 CSS 主题包
 
-这里的 15 个 `pd-*` 主题使用外部样式包接口。2.13.0 的 18 套新版主题已经内置，无需另行导入。已导入并支持横屏的 10 套兼容包可直接使用新版的全宽布局，保留原有文件即可。查看[新版主题与预览](../docs/next/README.md)。
+这里的 15 个 `pd-*` 主题使用外部样式包接口。2.13.1 的 18 套新版主题已经内置，无需另行导入。新版面板对这 15 套主题都提供全宽横屏布局，已导入的旧版主题包也会自动适配。查看[新版主题与预览](../docs/next/README.md)。
 
 每个子文件夹都是一个完整的 PanelDeck 主题包。在 Windows 的「设置与配对 → 面板外观 → 导入主题 ZIP」选取下载的压缩包，导入后即可预览横屏和竖屏效果。同 ID 更新会先显示替换确认。也可以用「打开主题文件夹」手动复制整个 `pd-*` 子文件夹。保存所选主题后，已配对的 Android 会下载并缓存该主题。
 
@@ -12,11 +12,11 @@
 | 星穹铁道 | 横竖屏独立布局 | [pd-express](pd-express/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-express.zip) |
 | 街区 · 荧光终端 | 横竖屏独立布局 | [pd-zzz](pd-zzz/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-zzz.zip) |
 | 六分街 · 深夜频道 | 横竖屏独立布局 | [pd-interknot](pd-interknot/) | [独立 ZIP](https://github.com/qing-yi-5427/PanelDeck/releases/download/v2.11.0/PanelDeck-Theme-pd-interknot.zip) |
-| 经典 · 仪表盘 | 竖屏布局，横屏等比居中 | [pd-classic](pd-classic/) | 复制源文件夹 |
-| Material · 安卓 | 竖屏布局，横屏等比居中 | [pd-material](pd-material/) | 复制源文件夹 |
-| WinUI · 微软 | 竖屏布局，横屏等比居中 | [pd-winui](pd-winui/) | 复制源文件夹 |
-| Flutter · 清新卡片 | 竖屏布局，横屏等比居中 | [pd-flutter](pd-flutter/) | 复制源文件夹 |
-| macOS · 玻璃质感 | 竖屏布局，横屏等比居中 | [pd-glass](pd-glass/) | 复制源文件夹 |
+| 经典 · 仪表盘 | 横竖屏独立布局 | [pd-classic](pd-classic/) | 复制源文件夹 |
+| Material · 安卓 | 横竖屏独立布局 | [pd-material](pd-material/) | 复制源文件夹 |
+| WinUI · 微软 | 横竖屏独立布局 | [pd-winui](pd-winui/) | 复制源文件夹 |
+| Flutter · 清新卡片 | 横竖屏独立布局 | [pd-flutter](pd-flutter/) | 复制源文件夹 |
+| macOS · 玻璃质感 | 横竖屏独立布局 | [pd-glass](pd-glass/) | 复制源文件夹 |
 | 纸页 · 数据周刊 | 横竖屏独立布局 | [pd-editorial](pd-editorial/) | 复制源文件夹 |
 | 静夜 · 桌面时钟 | 横竖屏独立布局 | [pd-ambient](pd-ambient/) | 复制源文件夹 |
 | 遥测 · 性能座舱 | 横竖屏独立布局 | [pd-telemetry](pd-telemetry/) | 复制源文件夹 |

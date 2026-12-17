@@ -35,7 +35,8 @@ public sealed class Controller : IDisposable
         var usage = codex?.Current;
         return current with { Companion = new(devices?.KeyboardBattery, devices?.MouseBattery,
             usage?.CodexWeeklyUsed, usage?.CodexFiveHourUsed, usage?.CodexWeeklyReset, usage?.CodexFiveHourReset,
-            usage?.CodexForecast24h, usage?.CodexForecast48h, usage?.CodexPeakStartUtc, usage?.CodexPeakEndUtc) };
+            usage?.CodexForecast24h, usage?.CodexForecast48h, usage?.CodexPeakStartUtc, usage?.CodexPeakEndUtc,
+            usage?.CodexLastGlobalReset, usage?.CodexGlobalTarget, usage?.CodexGlobalWindowEnd, usage?.CodexGlobalDeadline) };
     }
     private readonly SemaphoreSlim settingsGate = new(1, 1);
     private readonly Action<Settings> persist;

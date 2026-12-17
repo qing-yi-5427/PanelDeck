@@ -152,6 +152,7 @@ public sealed class LanServer : IAsyncDisposable
         Builtin("deck.js", "text/javascript");
         Builtin("instruments.js", "text/javascript");
         Builtin("deck.css", "text/css");
+        Builtin("companion.css", "text/css");
         Builtin("fonts.css", "text/css");
         foreach (var skin in new[] { "atelier", "celestial", "collage", "performance", "prism", "rail", "petal", "opal" }) {
             Builtin($"skins/{skin}.css", "text/css");

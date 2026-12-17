@@ -22,21 +22,27 @@
   const icon = (name, size=18) => `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name]}</svg>`;
   const v = k => `<span data-k="${k}"></span>`;
   const bar = k => `<span class="meter" style="--level:calc(var(--${k}) * 1%)"><i></i></span>`;
-  const device=(key,label)=>`<div aria-label="${label}电量">${icon(key,22)}<span>${label}</span>${v(key+'Battery')}</div>`;
+  const device=(key,label)=>`<div aria-label="${label}电量"><span>${icon(key,24)}${label}</span>${v(key+'Battery')}</div>`;
   const quota=(period,label)=>`<div class="deck-quota ${period==='FiveHour'?'deck-five':'deck-week'}">
     <span>${label}</span>${v('codex'+period+'Used')}${bar('codex'+period+'Used')}
     ${v('codex'+period+'Reset')}
   </div>`;
-  const status=`<div class="deck-status">
+  const status=`<div class="deck-status" aria-label="外设电量与 Codex">
     <div class="deck-devices">${device('keyboard','键盘')}${device('mouse','鼠标')}</div>
     <div class="deck-usage"><div class="deck-title">Codex 已用<span>个人重置</span></div>
       ${quota('Weekly','本周')}${quota('FiveHour','5h')}</div>
     <div class="deck-forecast">
-      <div><span>全局预测</span>24h ${v('codexForecast24h')} <i>·</i> 48h ${v('codexForecast48h')}</div>
-      <div><span>历史高发</span>${v('codexPeak')}</div>
+      <div class="deck-outlook">
+        <div class="deck-title"><div>上次全局重置<span class="deck-age"></span></div><span>重置概率</span></div>
+        <div class="deck-probability">${v('codexLastGlobalReset')} 24h ${v('codexForecast24h')} 48h ${v('codexForecast48h')}</div>
+      </div>
+      <div class="deck-announcement" hidden>
+        <div class="deck-title"><div class="deck-event"></div><span class="deck-progress"></span></div>
+        <div class="deck-target"><time></time><span class="deck-countdown"></span></div>
+      </div>
     </div>
   </div>`;
-  const statusKeys=['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset','codexFiveHourReset','codexForecast24h','codexForecast48h'];
+  const statusKeys=['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset','codexFiveHourReset','codexLastGlobalReset','codexForecast24h','codexForecast48h'];
   function statusValues(display,offline) {
     const values={};
     if(offline)return values;
@@ -49,18 +55,50 @@
       if(!Number.isFinite(n)||n<0)continue;
       if(key.endsWith('Reset')) {
         const d=new Date(n*1000);
-        if(n>0&&Number.isFinite(d.getTime()))values[key]=pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+dateParts(d).time;
+        if(n>0&&Number.isFinite(d.getTime()))values[key]=localTime(d);
       } else if(n<=100)values[key]=Math.round(n);
     }
-    const hours=[number('codexPeakStartUtc'),number('codexPeakEndUtc')];
-    if(hours.every(h=>Number.isInteger(h)&&h>=0&&h<24)) {
-      const offset=new Date().getTimezoneOffset();
-      values.codexPeak=hours.map(h=>{
-        const minutes=(h*60-offset+1440)%1440;
-        return pad(Math.floor(minutes/60))+':'+pad(minutes%60);
-      }).join('–');
-    }
     return values;
+  }
+  const localTime=d=>pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+dateParts(d).time;
+  // Both renderers already tick once a second. Time can cross the end of a
+  // window between PC updates, even with an unchanged hardware timestamp.
+  function forecastClock(root) {
+    const find=selector=>root.querySelector(selector);
+    const outlook=find('.deck-outlook'),notice=find('.deck-announcement'),age=find('.deck-age');
+    const label=find('.deck-event'),progress=find('.deck-progress'),time=find('.deck-target time'),count=find('.deck-countdown');
+    const put=(node,value)=>{if(node.textContent!==value)node.textContent=value};
+    let last,target,end,deadline;
+    function tick(date) {
+      const now=Math.floor(date.getTime()/1000);
+      const active=Number.isSafeInteger(target)&&Number.isSafeInteger(end)&&target>0&&
+        target<=end&&end<=253402300799&&end>now&&(!deadline||target===end);
+      if(notice.hidden===active)notice.hidden=!active;
+      if(outlook.hidden!==active)outlook.hidden=active;
+      if(!active) {
+        let elapsed='';
+        if(Number.isSafeInteger(last)&&last>0&&last<=now) {
+          const minutes=Math.floor((now-last)/60),hours=Math.floor(minutes/60),days=Math.floor(hours/24);
+          const duration=days?days+'天'+(hours%24?hours%24+'小时':''):hours?hours+'小时':minutes+'分钟';
+          elapsed=minutes?' · 已过'+duration:' · 刚刚';
+        }
+        put(age,elapsed);
+        return;
+      }
+      const left=target-now;
+      put(label,deadline?'全局重置截止':'预计全局重置');
+      put(time,localTime(new Date(target*1000)));
+      put(progress,left>0?'倒计时':'公告窗口内');
+      put(count,left<=0?'待确认':(left>=86400?Math.floor(left/86400)+'天 ':'')+
+        pad(Math.floor(left/3600)%24)+':'+pad(Math.floor(left/60)%60)+':'+pad(left%60));
+    }
+    return {tick, update(reading,date) {
+      last=reading?.codexLastGlobalReset;
+      target=reading?.codexGlobalTarget;
+      end=reading?.codexGlobalWindowEnd;
+      deadline=reading?.codexGlobalDeadline===true;
+      tick(date);
+    }};
   }
   let uid = 0;
   function line(k, kind='area') {
@@ -173,9 +211,10 @@
       cutouts:[side === 'left' ? [0,564,144,636] : [2464,564,2608,636]]};
   }
   function create(screen,root) {
-    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='',lastDisplay,five;
+    let name,wide,nodes=[],clocks=[],charts=[],revision,dimensions='',lastDisplay,five,forecast,now=new Date();
     const put=(n,s)=>{if(n.textContent!==s)n.textContent=s};
     function clock(date){
+      now=date;forecast?.tick(date);
       const parts=dateParts(date);
       for(const n of clocks)put(n,parts[n.dataset.k]);
       if(root.style.getPropertyValue('--sec')!==String(date.getSeconds()))root.style.setProperty('--sec',date.getSeconds());
@@ -188,9 +227,10 @@
         dimensions=size;
         // Reserve a row below each instrument canvas without scaling the axes
         // independently or squeezing the original 690 × 390 minimum layout.
-        const row=horizontal?64:112;
+        const row=horizontal?116:212;
         const zoom=Math.max(.001,Math.min(w/(horizontal?690:390),h/((horizontal?390:690)+row)));
         root.style.setProperty('--status-height',row+'px');
+        root.style.setProperty('--status-size',Math.min(16,w/zoom/(horizontal?55:24))+'px');
         screen.style.width=w/zoom+'px';screen.style.height=h/zoom+'px';
         screen.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;
         fitEdges(screen,display);
@@ -201,6 +241,7 @@
       root.className=wide?'wide':'tall';root.dataset.theme=name;
       root.innerHTML=`<div class="deck-main ${name} ${root.className}">${themes.get(name)({wide,v,line,icon,bar})}</div>`+status;
       five=root.querySelector('.deck-five');
+      forecast=forecastClock(root);
       const all=Array.from(root.querySelectorAll('[data-k]'));
       const parts=dateParts(new Date());
       clocks=all.filter(n=>n.dataset.k in parts);
@@ -216,8 +257,10 @@
       screen.classList.toggle('charging',charging);
       root.dataset.live=String(!offline);
       const extra=statusValues(display,offline);
+      forecast.update(offline?null:display,now);
       const hideFive=extra.codexFiveHourUsed==null;
       if(five.hidden!==hideFive)five.hidden=hideFive;
+      five.parentElement.classList.toggle('dual',!hideFive);
       for(const [k,value] of Object.entries({...levels,codexWeeklyUsed:extra.codexWeeklyUsed,codexFiveHourUsed:extra.codexFiveHourUsed})){
         const css=String(Number.isFinite(value)?(/Load$/.test(k)?Math.max(0,Math.min(100,value)):value):0);
         if(root.style.getPropertyValue('--'+k)!==css)root.style.setProperty('--'+k,css);
@@ -241,5 +284,5 @@
     }
     return {layout,clock,update};
   }
-  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Geometry,statusValues};
+  window.Deck={define:(id,make)=>themes.set(id,make),has:id=>themes.has(id),create,fitEdges,k90Geometry,statusValues,status,forecastClock};
 })();

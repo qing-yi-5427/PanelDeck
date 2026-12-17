@@ -1,0 +1,68 @@
+/* Both the native CSS packs and the instrument renderer use this face.
+   All dimensions are relative to its local canvas, including the icons. */
+.deck-status {
+  --rule:var(--line,#8886);
+  display:grid;grid-template-rows:1fr 1.4fr 1fr;
+  height:var(--status-height,100%);box-sizing:border-box;
+  padding:.3em 1.15em .9em;
+  color:var(--ink-strip);background:var(--strip);border-top:1px solid var(--rule);
+  font:650 var(--status-size,16px)/1.1 Manrope,"Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0;text-align:left;
+}
+@supports (color:color-mix(in srgb,black 20%,transparent)) {
+  .deck-status {--rule:color-mix(in srgb,var(--ink-strip) 20%,transparent)}
+}
+.deck-status .deck-devices,.deck-devices>div,.deck-devices>div>span:first-child,
+.deck-status .deck-title,.deck-status .deck-quota,.deck-status .deck-probability {
+  display:flex;align-items:center;gap:.4em;
+}
+.deck-status .deck-devices {gap:1.4em}
+.deck-devices>div {flex:1;justify-content:space-between;position:relative}
+.deck-devices>div+div::before {
+  content:"";position:absolute;left:-.7em;height:80%;border-left:1px solid var(--rule)
+}
+.deck-devices>div>span:first-child,.deck-status .deck-title {
+  color:var(--signal);font-weight:780;font-size:1.04em;
+}
+.deck-devices .icon {display:block;width:1.52em;height:1.52em}
+.deck-status .deck-usage,.deck-status .deck-forecast {
+  display:flex;flex-direction:column;justify-content:center;gap:.24em;
+  border-top:1px solid var(--rule);
+}
+.deck-status .deck-title {justify-content:space-between}
+.deck-status .deck-title span {color:var(--ink-strip);font-weight:600;opacity:.85;font-size:.92em}
+.deck-status .deck-quota[hidden] {display:none}
+.deck-status [data-k] {font-weight:800;font-size:2.24em;letter-spacing:-.035em}
+.deck-status [data-available=false] {opacity:.62}
+.deck-status [data-available=true][data-k$=Battery]::after,
+.deck-status [data-available=true][data-k$=Used]::after,
+.deck-status [data-available=true][data-k^=codexForecast]::after {
+  content:"%";font-size:.64em;margin-left:.06em;
+}
+.deck-status .meter {display:block;flex:1;height:.45em;border-radius:1em;background:var(--rule);margin:0 .35em}
+.deck-status .meter>i {display:block;height:100%;width:var(--level);background:var(--signal);border-radius:inherit}
+.deck-status [data-k$=Reset] {
+  font-weight:700;font-size:1.29em;letter-spacing:0;margin-left:auto;
+}
+.deck-forecast>div {display:grid;gap:inherit}
+.deck-forecast>div[hidden] {display:none}
+.deck-forecast .deck-title span.deck-age {font-size:.86em}
+.deck-status [data-k=codexLastGlobalReset] {margin:0 auto 0 0;font-size:1.24em}
+.deck-status [data-k^=codexForecast] {font-size:1.29em}
+.deck-target {display:flex;justify-content:space-between;align-items:center;font-size:1.38em;font-weight:750}
+.deck-countdown {color:var(--signal)}
+.deck-status .deck-quota>span:first-child {min-width:2.1em}
+.deck-status .deck-usage.dual {gap:.1em}
+.deck-status .dual [data-k$=Used] {font-size:1.52em}
+.wide .deck-status {
+  grid-template-columns:24fr 39fr 37fr;grid-template-rows:1fr;
+  padding:.6em 1.35em .85em;gap:1.2em;align-items:center;
+}
+.wide .deck-devices {gap:.4em}
+.wide .deck-devices>div {flex-direction:column;gap:.22em}
+.wide .deck-devices>div+div::before {display:none}
+.wide .deck-usage,.wide .deck-forecast {border-top:none;border-left:1px solid var(--rule);padding-left:1.2em;gap:.48em}
+.wide .deck-status .deck-probability {gap:.28em}
+.wide .deck-status [data-k^=codexForecast] {font-size:1.24em}
+#screen[data-edges] .wide .deck-status {padding-inline:max(1.35em,var(--edge-bl)) max(1.35em,var(--edge-br))}
+.companion .deck-status {padding:.15em .2em .35em}

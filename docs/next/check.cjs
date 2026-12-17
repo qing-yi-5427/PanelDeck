@@ -210,6 +210,15 @@ async function gallery(browser) {
       assert.deepEqual(lit,wanted);
     }
   };
+  await page.selectOption('#link','notice');
+  for(const view of [tall,wide]){
+    await view.locator('.deck-announcement').waitFor({state:'visible'});
+    assert.match(await view.locator('.deck-countdown').textContent(),/^\d\d:\d\d:\d\d$/);
+    assert.equal(await view.locator('.deck-outlook').isVisible(),false);
+  }
+  await page.selectOption('#link','normal');
+  for(const view of [tall,wide])await view.locator('.deck-outlook').waitFor({state:'visible'});
+  ok('Global notices replace the history and probabilities on both screens and switch back cleanly.');
   for(const state of ['normal','dual','normal','dual','partial']){
     await page.selectOption('#link',state);
     for(const view of [tall,wide]){

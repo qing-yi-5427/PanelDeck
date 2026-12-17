@@ -15,7 +15,7 @@ const fields = {cpuLoad:42,cpuTemp:65,cpuPower:85.5,cpuClock:4950,cpuFan:1370,
 const data = {timestamp:1,sampleAgeMs:0,cpu:'TEST CPU · 16 CORE',gpu:'TEST GPU · 24 GB',
   companion:{keyboardBattery:78,mouseBattery:94,codexWeeklyUsed:62,codexFiveHourUsed:31,
     codexWeeklyReset:1797783181,codexFiveHourReset:1797783081,codexForecast24h:13,codexForecast48h:24,
-    codexPeakStartUtc:4,codexPeakEndUtc:7},
+    codexLastGlobalReset:Date.UTC(2026,11,7,4)/1000},
   screen:{reason:'电脑运行中'},metrics:Object.fromEntries(Object.entries(fields).map(([k,value]) =>
     [k,{value,source:k==='gameFps'?'显示帧率':'合成读数'}]))};
 // Fill the entire history with a repeatable signal. The last sample preserves
@@ -83,6 +83,10 @@ async function prepare(page, theme, layout, width, height, state, legacy=false) 
     }
     if (legacy) {
       if (state==='offline' && [...root.querySelectorAll('[data-metric]')].some(n=>n.textContent!=='—')) problems.push('stale');
+      const statusTop=root.querySelector('.deck-status').getBoundingClientRect().top;
+      for(const section of root.querySelectorAll('.focus-cards,.focus-flow,.focus-hero')){
+        if(section.getBoundingClientRect().bottom>statusTop+1)problems.push(section.className+' overlaps device readings');
+      }
       for(const node of root.querySelectorAll('div,b,span')) {
         if(node.getClientRects().length && overflows(node)) problems.push((node.id || node.className || node.tagName)+' overflows');
       }

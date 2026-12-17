@@ -9,6 +9,7 @@ Windows 预览和 Android WebView 从同一份 [index.html](index.html) 启动�
 | [panel.js](panel.js) | 接收采样、格式化数值与网速、检测过期、同步主题和布局 |
 | [instruments.js](instruments.js) | 连接业务读数与内置视图，按时间戳去重，维护 49 个采样点的历史，失效时清空 |
 | [deck.js](deck.js)、[deck.css](deck.css) | 主题注册、横竖屏切换、时钟、表盘、折线与柱状图 |
+| [companion.css](companion.css) | 内置主题、外置主题包及专注模式共用的键鼠电量、Codex 用量、个人重置和全局预测布局 |
 | [skins/collage.js](skins/collage.js) | 拼贴 · 硬件工作室 |
 | [skins/petal.js](skins/petal.js)、[skins/opal.js](skins/opal.js) | Flutter 清新卡片和 macOS 柔光玻璃 |
 | [skins/atelier.js](skins/atelier.js) | 暮光湖畔、铅印时刻、钴蓝回环、横屏时钟和游戏布局 |
@@ -86,7 +87,7 @@ body[data-theme="slate"] {
 
 将这两个 UTF-8 文件放在同一目录，重新打开面板外观即可预览和保存。已配对的 Android 手机连接后会下载主题，之后可离线显示。沿用相同 ID 修改样式或替换资源，程序会按内容识别更新。删除整个主题目录后，两端在下次刷新时移除该选项。
 
-主题 ID 使用小写英文字母开头，其余可用小写字母、数字和连字符，最多 40 个字符，且与内置主题和其他主题互异。将图片或字体放在同一目录，把文件名列入 `assets`，再从 CSS 用相对路径引用，例如 `url("flower.webp")`。样式作用于现有的时钟和硬件读数元素。需要横屏重排时，将 `landscape` 设为 `true`，用 `body.landscape[data-theme="slate"]` 编写横屏规则。竖屏画布宽 1200 像素，横屏画布按窗口比例伸展，最小宽度为 2000 像素，最小高度为 1040 像素。建议用百分比、弹性列或网格分配多出的宽度。
+主题 ID 使用小写英文字母开头，其余可用小写字母、数字和连字符，最多 40 个字符，且与内置主题和其他主题互异。将图片或字体放在同一目录，把文件名列入 `assets`，再从 CSS 用相对路径引用，例如 `url("flower.webp")`。样式作用于现有的时钟和硬件读数元素。需要横屏重排时，将 `landscape` 设为 `true`，用 `body.landscape[data-theme="slate"]` 编写横屏规则。外置主题的竖屏画布最小宽度为 1296 像素，最小高度为 2750 像素。横屏画布按窗口比例伸展，最小宽度为 2500 像素，最小高度为 1300 像素。页脚行请使用 `var(--footer-height)`，给网速、外设和额度留出空间。建议用百分比、弹性列或网格分配多出的宽度。
 
 Android 向本地面板提供窗口尺寸、圆角半径和镜头区域。屏幕有圆角或侧边镜头时，横屏的 `#panel[data-edges]`（内置仪表为 `#screen[data-edges]`）会设置画布坐标下的 CSS 长度。`--edge-tl`、`--edge-tr`、`--edge-br`、`--edge-bl` 从左上角起顺时针给出首尾文字行的水平安全距离。`--hole-left` 和 `--hole-right` 用于与镜头同高的内容。横屏的 `data-camera` 标出 left、right 或 both。竖屏的 `[data-top-cutout]` 提供 `--hole-top`。背景可以铺满，文字、卡片边框、刻度和装饰线要一起避开镜头。没有屏幕形状信息时沿用常规排版。
 

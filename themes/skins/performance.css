@@ -432,7 +432,7 @@
     linear-gradient(160deg,#27292d,#131317 52%,#07080b);
   padding:12px 15px;
   gap:8px;
-  grid-template: 'title' 38px 'task' 32px 'wall' minmax(221px,1.12fr)
+  grid-template: 'title' 38px 'task' 32px 'wall' minmax(192px,1.12fr)
                  'players' minmax(224px,1fr) 'cache' minmax(59px,.27fr) 'flow' 43px / minmax(0,1fr);
   & > header {
     grid-area:title;
@@ -792,7 +792,7 @@
     repeating-linear-gradient(0deg,#8e654308 0 1px,transparent 1px 3px),
     linear-gradient(133deg,#fff2ce,#e0c7a5);
   display:grid;
-  grid-template:'title' 38px 'street' minmax(179px,1fr) 'tape' minmax(69px,.32fr)
+  grid-template:'title' 38px 'street' minmax(144px,1fr) 'tape' minmax(69px,.32fr)
                 'players' minmax(237px,1.23fr) 'cache' minmax(50px,.24fr) 'net' 34px / minmax(0,1fr);
   padding:12px 15px 14px;
   gap:9px;

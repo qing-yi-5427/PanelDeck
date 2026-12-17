@@ -65,5 +65,27 @@ internal static class CodexMonitorTests
               ReadForecast(forecast.Replace("global_or_new_banked", "other")) == null &&
               ReadForecast(forecast.Replace(":24", ":124")) == null && ReadForecast("{}") == null,
             "Unknown zones, mismatched scope and invalid forecast probabilities are not displayed");
+        const string dated = """
+            {"updated_at":"2026-12-17T00:00:00Z","last_reset_at":"2026-12-12T04:00:02Z",
+             "official_signal":{"signal_type":"dated_commitment","at":"2026-12-16T23:00:00Z",
+              "window":{"start_at":"2026-12-17T00:00:00Z","target_at":"2026-12-17T00:10:00Z",
+                        "end_at":"2026-12-17T00:15:00Z","target_kind":"center"}}}
+            """;
+        var announced = ReadForecast(dated)!;
+        var shown = announced.Apply(both, now);
+        check(shown.CodexLastGlobalReset == now - 5 * 86400 + 14402 && shown.CodexGlobalTarget == now + 600 &&
+            shown.CodexGlobalWindowEnd == now + 900 && shown.CodexGlobalDeadline == false &&
+            shown.CodexWeeklyReset == both.CodexWeeklyReset && shown.CodexForecast24h == null,
+            "Global dates work independently of the probability model and personal resets");
+        check(announced.Apply(both, now + 601).CodexGlobalTarget.HasValue &&
+              announced.Apply(both, now + 900).CodexGlobalTarget == null && announced.Apply(both, now + 1800) == both,
+            "Await confirmation until window closes, then hide expired or stale events");
+        check(ReadForecast(dated.Replace("center","deadline").Replace("00:10:00Z","00:15:00Z"))!
+            .Apply(both, now).CodexGlobalDeadline == true, "Official deadline uses the announced end");
+        foreach (var invalid in new[] { dated.Replace("center","deadline"), dated.Replace("00:10:00Z","00:20:00Z"),
+            dated.Replace("00:10:00Z","00:10:00"), dated.Replace("dated_commitment","hint"),
+            dated.Replace("2026-12-12T04:00:02Z","2026-12-16T23:30:00Z") })
+            check(ReadForecast(invalid)!.Apply(both, now).CodexGlobalTarget == null,
+                "No countdown for vague, superseded, ambiguous or inconsistent windows");
     }
 }

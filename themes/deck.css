@@ -30,65 +30,6 @@ svg{display:block}
 #panel[data-theme=studio]    {--strip:#efebe2;--ink-strip:#1c2d28;--signal:#a4422d}
 #panel[data-theme=petal]     {--strip:#eaf8f7;--ink-strip:#242146;--signal:#135cc2}
 #panel[data-theme=opal]      {--strip:#e6f0ff;--ink-strip:#122443;--signal:#085aba}
-.deck-status{
-  --hairline:color-mix(in srgb,currentColor 20%,transparent);
-  display:flex;align-items:center;height:var(--status-height);gap:16px;
-  color:var(--ink-strip);background:var(--strip);border-top:1px solid var(--hairline);
-  font:650 14px/1.15 Manrope,"Microsoft YaHei",sans-serif;
-  font-variant-numeric:tabular-nums;white-space:nowrap;
-  .icon,.meter,.deck-title,.deck-forecast>div>span:first-child {color:var(--signal)}
-  .meter {height:5px}
-  .deck-devices,.deck-usage,.deck-title,.deck-forecast {display:flex;gap:6px}
-  .deck-devices,.deck-title,.deck-forecast {flex-direction:column}
-  .deck-devices>div,.deck-quota,.deck-forecast>div {display:flex;align-items:center;gap:6px}
-  .deck-usage,.deck-forecast {border-left:1px solid var(--hairline);padding-left:16px}
-  .deck-usage {flex:1;gap:18px}
-  .deck-title {font-weight:780;justify-content:space-between}
-  .deck-title span {font-weight:600;color:var(--ink-strip);opacity:.85}
-  .deck-quota {flex:1}
-  .deck-quota[hidden] {display:none}
-  .deck-quota .meter {flex:1}
-  [data-k] {font-size:19px;font-weight:770;letter-spacing:-.025em}
-  [data-k][data-available=false] {opacity:.65}
-  [data-k][data-available=true]:is([data-k$=Battery],[data-k$=Used],[data-k^=codexForecast])::after {content:"%";font-size:.74em;margin-left:1px}
-  [data-k$=Reset],[data-k=codexPeak] {font-size:15px;font-weight:650;word-spacing:2px;letter-spacing:0}
-  .deck-forecast [data-k^=codexForecast] {font-size:17px}
-  .deck-forecast>div:last-child {justify-content:space-between}
-  .deck-forecast i {opacity:.6}
-}
-#screen[data-edges] #panel.wide .deck-status {padding-inline:max(20px,var(--edge-bl)) max(20px,var(--edge-br))}
-#panel.wide .deck-status {
-  padding:0 20px 2px;
-  .deck-quota {display:grid;grid-template-columns:auto auto 1fr;gap:4px 8px}
-  .deck-quota[hidden] {display:none}
-  [data-k$=Reset] {grid-column:1/-1}
-  .deck-title {padding-top:3px}
-}
-@container (max-width:830px){
-  .wide .deck-devices>div>span:first-of-type {display:none}
-  .wide .deck-status,.wide .deck-status .deck-usage {gap:10px}
-  .wide .deck-status .deck-usage,.wide .deck-status .deck-forecast {padding-left:10px}
-}
-@container (max-width:760px){
-  .wide .deck-quota .meter {display:none}
-  .wide .deck-status .deck-forecast {font-size:13px}
-  .wide .deck-status .deck-forecast>div {gap:4px}
-}
-#panel.tall .deck-status {
-  display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:0 14px;
-  padding:3px 21px 13px;
-  .deck-devices {gap:9px}
-  .deck-devices>div>span:first-of-type {display:none}
-  .deck-usage {flex-direction:column;gap:3px;padding-left:14px}
-  .deck-title {font-size:13px;flex-direction:row}
-  .deck-quota>span:first-child {width:29px}
-  [data-k$=Used] {width:47px;text-align:right}
-  [data-k$=Reset] {width:103px;text-align:right}
-  .deck-forecast {grid-column:1/-1;flex-direction:row;justify-content:space-between;font-size:12px;
-    padding:5px 6px 0;border-left:none;border-top:1px solid var(--hairline)}
-  .deck-forecast>div {gap:4px}
-  .deck-forecast [data-k] {font-size:14px}
-}
 /* The portrait camera shares the centre of the masthead. The wallpaper
    stays full bleed. Reflow only layouts with type or hard edges there. */
 #screen[data-top-cutout] .tall {

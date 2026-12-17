@@ -158,7 +158,7 @@ Assert((await client.PostAsync("/api/phone/hold", null)).StatusCode == System.Ne
 Assert((await client.PostAsync("/api/phone/theme", null)).StatusCode == System.Net.HttpStatusCode.Unauthorized, "Theme changes require pairing token");
 Assert(PanelThemes.PreviewPath().Contains("orientation=portrait") && !PanelThemes.PreviewPath().Contains("theme="), "Dashboard preview follows saved phone theme at portrait ratio");
 Assert(!PanelThemes.PreviewPath("<script>").Contains("theme="), "Preview rejects unknown theme IDs");
-foreach (var path in new[] { "/preview", "/preview.js", "/preview.css", "/network.css" }) Assert((await client.GetAsync(path)).IsSuccessStatusCode, "Preview resource available: " + path);
+foreach (var path in new[] { "/preview", "/preview.js", "/preview.css", "/network.css", "/companion.css" }) Assert((await client.GetAsync(path)).IsSuccessStatusCode, "Preview resource available: " + path);
 using var paired = await client.PostAsync("/api/pair", new StringContent(System.Text.Json.JsonSerializer.Serialize(new { code }), System.Text.Encoding.UTF8, "application/json"));
 Assert(paired.IsSuccessStatusCode && (await paired.Content.ReadAsStringAsync()).Contains(token), "HTTP pairing exchanges code for token");
 using var invalidJson = await client.PostAsync("/api/pair", new StringContent("{broken", System.Text.Encoding.UTF8, "application/json"));
@@ -204,10 +204,14 @@ phones.Update(receivedPhone! with { PanelVisible = true, Address = "another" }, 
 Assert(phones.HasVisiblePanel(4001) && !phones.CanCapture(false, false, false, false, 4001) && !phones.HasVisiblePanel(29000),
     "Fresh visible panels request hardware sampling even with FPS disabled, then expire");
 Assert(phones.CanCapture(true, false, false, false, 4001) && !phones.CanCapture(true, false, false, false, 29000), "Another visible phone keeps FPS active only while its heartbeat is fresh");
-frame = frame with { Companion = new(0, 100, 42.5, null, 1797783181, null, 13, 24, 4, 7) };
+frame = frame with { Companion = new(0, 100, 42.5, null, 1797783181, null, 13, 24, 4, 7, 1797780000, 1797790000, 1797793600, false) };
 using var snap = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/phone/snapshot"));
 var companion = snap.RootElement.GetProperty("companion");
-Assert(companion.EnumerateObject().Count() == 10 && companion.GetProperty("keyboardBattery").GetInt32() == 0
+Assert(companion.EnumerateObject().Count() == 14
+    && companion.GetProperty("codexLastGlobalReset").GetInt64() == 1797780000
+    && companion.GetProperty("codexGlobalTarget").GetInt64() == 1797790000
+    && companion.GetProperty("codexGlobalWindowEnd").GetInt64() == 1797793600
+    && !companion.GetProperty("codexGlobalDeadline").GetBoolean() && companion.GetProperty("keyboardBattery").GetInt32() == 0
     && companion.GetProperty("codexForecast24h").GetDouble() == 13 && companion.GetProperty("codexPeakEndUtc").GetInt32() == 7
     && companion.GetProperty("mouseBattery").GetInt32() == 100
     && companion.GetProperty("codexWeeklyUsed").GetDouble() == 42.5

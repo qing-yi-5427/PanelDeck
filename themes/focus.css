@@ -6,7 +6,10 @@ body[data-focus] #focus {
   position:fixed; inset:0; display:grid; color:#f6f6f0; background:#0c1014;
   font:500 min(3.8vh,2.45vw)/1.16 "Roboto","Segoe UI",sans-serif;
   font-variant-numeric:tabular-nums; text-align:left; white-space:nowrap;
-  padding:5vh 5vw 6vh; gap:3vh 4vw; grid-template-rows:6vh minmax(0,1fr) 23vh;
+  padding:4vh 5vw 2vh; gap:2vh 4vw; grid-template-rows:6vh minmax(0,1fr) 21vh 21vh;
+}
+#focus .companion {
+  grid-row:4; --text:#fff; --cpu:var(--live); --status-size:min(3.1vh,1.6vw);
 }
 #focus b { font-weight:600; letter-spacing:-.012em; color:#f6f6f0 }
 #focus .focus-top,#focus .focus-brand,#focus .focus-flow { display:flex; align-items:center; gap:1.2vw }
@@ -20,12 +23,12 @@ body[data-focus] #focus {
 #focus:not([data-live="true"]) #focus-state { color:#ffca86 }
 #focus .focus-hero { display:grid; align-items:center; min-width:0 }
 #focus .focus-clock { text-align:center }
-#focus-hm { font-size:min(39vh,26vw); line-height:1; letter-spacing:-.015em; padding-right:.015em; font-weight:550 }
+#focus-hm { font-size:min(30vh,23vw); line-height:1; letter-spacing:-.015em; padding-right:.015em; font-weight:550 }
 #focus-day { font-size:min(5.3vh,3.5vw); color:var(--hint); letter-spacing:.08em; margin-top:2vh }
 #focus .focus-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.6vw }
 #focus .focus-sensor {
   --tone:#97bfff; display:grid; align-items:baseline; align-content:space-between; grid-template-columns:1fr auto;
-  background:#161d23; border-radius:3vh; padding:2.2vh 1.8vw 3vh; color:var(--hint); min-width:0;
+  background:#161d23; border-radius:3vh; padding:1.8vh 1.8vw; color:var(--hint); min-width:0;
 }
 #focus .focus-sensor:nth-child(2) { --tone:#ffc67f }
 #focus .focus-sensor:nth-child(3) { --tone:var(--live) }
@@ -41,13 +44,13 @@ body[data-focus] #focus {
 }
 body[data-focus="clock"] #focus .focus-fps, body[data-focus="clock"] #focus .focus-flow,
 body[data-focus="clock"] #focus-time,body[data-focus="game"] #focus .focus-clock { display:none }
-body[data-focus="game"] #focus { grid-template-columns:minmax(0,1fr) 34%; grid-template-rows:6vh minmax(0,1fr) 6vh; row-gap:5vh }
-body[data-focus="game"] #focus .focus-cards { grid-column:2; grid-row:2/4; grid-template-columns:1fr; grid-template-rows:repeat(3,1fr); gap:2.5vh }
+body[data-focus="game"] #focus { grid-template-columns:minmax(0,1fr) 34%; grid-template-rows:6vh minmax(0,1fr) 6vh 21vh }
+body[data-focus="game"] #focus .focus-cards { grid-column:2; grid-row:2/4; grid-template-columns:1fr; grid-template-rows:repeat(3,1fr); gap:1.5vh }
 #focus .focus-fps { min-width:0; color:var(--hint); font-size:min(4.4vh,2.5vw) }
 #focus .focus-source { overflow:hidden; text-overflow:ellipsis; font-size:.92em; color:var(--hint) }
 #focus .focus-main { font-size:min(7vh,4vw); margin:1vh 0 3.5vh; color:var(--live) }
-#focus .focus-main b { font-size:min(36vh,18vw); line-height:1.04; letter-spacing:0 }
-#focus .focus-main b[data-long="true"] { font-size:min(30vh,14vw) }
+#focus .focus-main b { font-size:min(28vh,17vw); line-height:1.04; letter-spacing:0 }
+#focus .focus-main b[data-long="true"] { font-size:min(26vh,14vw) }
 #focus .focus-frame { display:flex; gap:2.3vw; align-items:baseline; font-size:.85em }
 #focus .focus-frame b { font-size:1.8em; margin-left:.13em }
 #focus .focus-flow { color:var(--hint); font-size:min(3.6vh,1.9vw); gap:.45em; align-self:end }
@@ -55,6 +58,6 @@ body[data-focus="game"] #focus .focus-cards { grid-column:2; grid-row:2/4; grid-
 #focus .focus-flow span:nth-of-type(2) { margin-left:1.5vw }
 @media (max-aspect-ratio: 3/2) {
   body[data-focus="game"] #focus { grid-template-columns:minmax(0,1fr) 36% }
-  #focus .focus-sensor { padding:3vh 1.65vw }
+  #focus .focus-sensor { padding:1.6vh 1.65vw }
   #focus .focus-sensor>div:nth-child(2) { font-size:.85em }
 }

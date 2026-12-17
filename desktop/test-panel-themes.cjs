@@ -21,7 +21,7 @@ function boot(hash, width = 1200, height = 2608, visualViewport = undefined) {
     if (!nodes.has(id)) nodes.set(id, { setAttribute(key, value) { this[key] = value; }, dataset: {}, style: {setProperty() {}}, classList: {add: x => classes.add(x), remove: x => classes.delete(x)} });
     return nodes.get(id);
   };
-  const context = { document: { getElementById: node, querySelectorAll: () => [], body: node('body') },
+  const context = { document: { createElement: () => ({}), head: {append() {}}, getElementById: node, querySelectorAll: () => [], body: node('body') },
     window: {visualViewport}, performance: {now: () => 100}, Date, innerWidth: width, innerHeight: height,
     addEventListener() {}, setInterval() {}, location: {protocol: 'file:', hash} };
   vm.runInNewContext(source, context);
@@ -44,8 +44,8 @@ for (const hash of ['', '#theme=__proto__', '#theme=glass%22%3E', '#theme=constr
   equal(boot(hash).node('body').dataset.theme, 'classic');
 const short = boot('#theme=winui', 1080, 1920);
 equal(short.classes.has('compact'), true);
-equal(short.node('panel').style.height, '2200px');
-equal(boot('#theme=glass', 1200, 3000).node('panel').style.height, '3000px');
+equal(short.node('panel').style.height, '2750px');
+equal(boot('#theme=glass', 1200, 3000).node('panel').style.height, '3240px');
 assert.ok(html.includes('id="cpu-fan-label">FAN 1</label>')); checks++;
 const cssWithoutBundledArt = css.replace(/url\((['"]?)game-(?:express|teyvat|interknot)-art\.webp\1\)/g, '');
 assert.ok(!/(?:https?:\/\/|@import|url\()/i.test(cssWithoutBundledArt)); checks++;
@@ -133,9 +133,17 @@ assert.ok(css.includes('.power,.processors,.memory{display:grid;grid-template-co
 assert.ok(css.includes('transform-origin:0 0')); checks++;
 for (const theme of themes) {
   const {api,node,classes} = boot('#theme='+theme,1600,900);
-  equal(node('panel').style.width,'2000px'); equal(classes.has('landscape'),true); equal(classes.has('compact'),false);
-  api.setTheme('classic'); equal(node('panel').style.width,'2000px'); equal(classes.has('dashboard'),true);
-  api.setTheme(theme); equal(node('panel').style.width,'2000px'); equal(classes.has('landscape'),true);
+  equal(node('panel').style.width,'2500px'); equal(classes.has('landscape'),true); equal(classes.has('compact'),false);
+  api.setTheme('classic'); equal(node('panel').style.width,'2500px'); equal(classes.has('dashboard'),true);
+  api.setTheme(theme); equal(node('panel').style.width,'2500px'); equal(classes.has('landscape'),true);
   equal(classes.has('dashboard'), dashboards.includes(theme));
+}
+// Phones may have cached the portrait-only manifests before the grid upgrade.
+for (const id of ['pd-classic','pd-material','pd-winui','pd-flutter','pd-glass']) {
+  const {api,classes}=boot('',1600,900);
+  api.setThemePacks([{id,stylesheet:'theme.css',landscape:false}]);
+  equal(api.setTheme(id),id);
+  equal(classes.has('landscape'),true);
+  equal(classes.has('dashboard'),true);
 }
 console.log(`PASS: ${checks} panel theme checks (Android/JS theme contract, baseline wrappers, portrait/landscape switching, zoomed viewport bounds and static assets)`);

@@ -2,6 +2,8 @@
   const panel = document.getElementById('panel');
   const themes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'editorial', 'ambient', 'telemetry', 'studio', 'cobalt', 'genshin', 'starrail', 'zzz', 'teyvat', 'express', 'interknot'];
   const dashboardThemes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'cobalt'];
+  // Earlier copies of these five palette packs predate the shared wide grid.
+  const dashboardPacks = ['pd-classic', 'pd-material', 'pd-winui', 'pd-flutter', 'pd-glass'];
   let packs = new Map(), packLink, requestedTheme = 'classic';
   let layout = 'full';
   let display = null;
@@ -16,13 +18,23 @@
       if (width > availableHeight && layout !== 'full') document.body.dataset.focus = layout;
       else delete document.body.dataset.focus;
     }
-    const landscape = width > availableHeight && (themes.includes(id) || packs.get(id)?.landscape);
-    document.body.classList[dashboardThemes.includes(id) ? 'add' : 'remove']('dashboard');
+    const dashboard = dashboardThemes.includes(id) || dashboardPacks.includes(id);
+    const landscape = width > availableHeight && (dashboard || themes.includes(id) || packs.get(id)?.landscape);
+    document.body.classList[dashboard ? 'add' : 'remove']('dashboard');
     // Keep the minimum row height. On wider phones give the extra space to
     // the grid columns instead of centering a 2000 x 1040 rectangle.
-    const canvasWidth = landscape ? Math.max(2000, 1040 * width / availableHeight) : 1200;
-    const height = landscape ? canvasWidth * availableHeight / width :
-      Math.max(2200, Math.min(3200, canvasWidth * availableHeight / width));
+    const baseWidth = landscape ? Math.max(2000, 1040 * width / availableHeight) : 1200;
+    const baseHeight = landscape ? baseWidth * availableHeight / width :
+      Math.max(2200, Math.min(3200, baseWidth * availableHeight / width));
+    // Imported CSS uses fixed minimum card heights. Extend both axes uniformly
+    // so the new information area does not consume those minimums.
+    const height = landscape ? baseHeight * 1.25 : Math.max(2750, baseHeight * 1.08);
+    const canvasWidth = baseWidth * height / baseHeight;
+    const extraHeight = landscape ? height - baseHeight : 550;
+    panel.style.setProperty('--footer-height', (extraHeight + (landscape ? 100 : 144)) + 'px');
+    panel.style.setProperty('--status-size', Math.min((canvasWidth - 130) / (landscape ? 55 : 24),
+      (extraHeight + (landscape ? 24 : 68)) * 16 / (landscape ? 108 : 198)) + 'px');
+    companion?.classList.toggle('wide', landscape);
     const scale = Math.min(width / canvasWidth, availableHeight / height);
     const left = (viewport?.offsetLeft || 0) + (width - canvasWidth * scale) / 2;
     const top = (viewport?.offsetTop || 0) + (availableHeight - height * scale) / 2;
@@ -30,7 +42,7 @@
     panel.style.height = `${height}px`;
     panel.style.transform = `translate(${left}px,${top}px) scale(${scale})`;
     window.Deck?.fitEdges(panel,display);
-    document.body.classList[!landscape && height < 2400 ? 'add' : 'remove']('compact');
+    document.body.classList[!landscape && height - extraHeight < 2400 ? 'add' : 'remove']('compact');
     document.body.classList[landscape ? 'add' : 'remove']('landscape');
     const scene=document.body.dataset?.focus || (themes.includes(id) ? id : null);
     window.Instruments?.fit(scene,width,availableHeight,viewport?.offsetLeft||0,viewport?.offsetTop||0,display);
@@ -69,18 +81,33 @@
   // Imported packs retain the light DOM contract, including the original
   // status and network fields. Mirror this row in old WebView focus layouts.
   const companion = document.querySelector?.('footer .companion');
-  if (companion) focus.append(companion.cloneNode(true));
-  const extraFields = companion ? [...document.querySelectorAll('[data-extra]')] : [];
-  const fiveHours = companion ? [...document.querySelectorAll('.five-hour')] : [];
+  if (companion) {
+    companion.innerHTML = window.Deck.status;
+    const clone = companion.cloneNode(true);
+    clone.classList.add('wide');
+    focus.append(clone);
+  }
+  const forecasts = companion ? [...document.querySelectorAll('.companion')].map(window.Deck.forecastClock) : [];
+  const extraFields = companion ? [...document.querySelectorAll('.companion [data-k]')] : [];
+  const fiveHours = companion ? [...document.querySelectorAll('.companion .deck-five')] : [];
   function showCompanion(reading) {
     if (!companion) return;
+    const now = new Date();
+    for (const forecast of forecasts) forecast.update(reading, now);
     const extra = window.Deck?.statusValues?.(reading || {}, !reading) || {};
     for (const field of extraFields) {
-      const key = field.dataset.extra;
+      const key = field.dataset.k;
       const v = extra[key];
-      put(field, typeof v === 'number' ? v + '%' : v ?? '—');
+      const value = String(v ?? '—');
+      if (field.textContent === value) continue;
+      put(field, value);
+      availability(field, v != null);
+      if (key.endsWith('Used')) field.parentElement.style.setProperty('--' + key, v ?? 0);
     }
-    for (const row of fiveHours) row.hidden = extra.codexFiveHourUsed == null;
+    for (const row of fiveHours) {
+      row.hidden = extra.codexFiveHourUsed == null;
+      row.parentElement.classList.toggle('dual', !row.hidden);
+    }
   }
   const mirror = Array.from(focus?.querySelectorAll?.('[data-metric]') || [])
     .map(node => [node,metrics.find(m => m.dataset.key === node.dataset.metric)]);
@@ -115,6 +142,9 @@
     if (paused) return;
     const d = new Date();
     window.Instruments?.clock(d);
+    if (companion && !document.body.classList.contains('deck-active')) {
+      for (const forecast of forecasts) forecast.tick(d);
+    }
     const pad = n => String(n).padStart(2, '0');
     if (document.body.dataset?.focus) {
       const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());

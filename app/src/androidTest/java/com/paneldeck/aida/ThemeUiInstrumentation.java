@@ -64,7 +64,7 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             originalTheme = onMain(() -> ScheduleManager.prefs(activity).getString(PanelTheme.KEY, "classic"));
             if (linkedLandscape) {
                 checkLinkedLandscape();
-                result.putString("stream", "PASS " + checks + " paired landscape checks, both rotations and saved theme.\n");
+                result.putString("stream", "PASS " + checks + " paired checks, portrait, both landscape rotations and saved theme.\n");
                 resultCode = Activity.RESULT_OK;
                 return;
             }
@@ -204,7 +204,10 @@ public final class ThemeUiInstrumentation extends Instrumentation {
                 + " && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && getComputedStyle(e).visibility!=='hidden'};"
                 + "const fields=[...root.querySelectorAll('[data-k]')];"
                 + "const extra=['keyboardBattery','mouseBattery','codexWeeklyUsed','codexWeeklyReset',"
-                + "'codexForecast24h','codexForecast48h','codexPeak'];"
+                + "'codexLastGlobalReset','codexForecast24h','codexForecast48h'];"
+                + "const notice=root.querySelector('.deck-announcement');"
+                + "if(!notice.hidden){extra.splice(4);if(!visible(notice)||!notice.querySelector('time').textContent"
+                + "||!notice.querySelector('.deck-countdown').textContent)return false;}"
                 + "if(!root.querySelector('.deck-five').hidden)extra.push('codexFiveHourUsed','codexFiveHourReset');"
                 + "if(!extra.every(k=>fields.some(n=>n.dataset.k===k && n.textContent && visible(n))))return false;"
                 + "if(" + (requireCodex && live) + " && !extra.filter(k=>k.startsWith('codex')).every(k=>"
@@ -241,19 +244,21 @@ public final class ThemeUiInstrumentation extends Instrumentation {
             return null;
         });
         int previous = -1;
-        for (int orientation : new int[]{ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+        for (int orientation : new int[]{ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
                 ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE}) {
+            final boolean wide = orientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
             final int last = previous;
             onMain(() -> { activity.setRequestedOrientation(orientation); return null; });
-            await(() -> onMain(() -> panel.getWidth() > panel.getHeight() && panel.getDisplay().getRotation() != last
-                    && field("dispatchedGeometry") != null), 7000, "Landscape display ready");
+            await(() -> onMain(() -> panel.getWidth() > 0 && panel.getHeight() > 0
+                    && (panel.getWidth() > panel.getHeight()) == wide && panel.getDisplay().getRotation() != last
+                    && field("dispatchedGeometry") != null), 7000, wide ? "Landscape display ready" : "Portrait display ready");
             previous = onMain(() -> panel.getDisplay().getRotation());
             step("Display rotation " + previous);
             for (int i = 0; i < PanelTheme.builtinCount(); i++) {
                 String id = ids[i];
                 onMain(() -> { select.invoke(activity, id); return null; });
-                checkRenderedPanel(panel, id, true, true);
-                if (i == 0) checkDisplayEdges(panel);
+                checkRenderedPanel(panel, id, wide, true);
+                if (wide && i == 0) checkDisplayEdges(panel);
             }
         }
         onMain(() -> { dialog().dismiss(); return null; });

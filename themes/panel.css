@@ -4,16 +4,15 @@ body:not(.landscape)[data-theme] #panel[data-top-cutout] {
   padding-top:max(50px,var(--hole-top));
   padding-bottom:64px;
 }
-body:not(.landscape) #panel[data-top-cutout] .footer-status {padding-inline:44px}
 /* CSS packs share the same DOM, including packs cached by an older phone.
    Protect the text rows without moving the backgrounds or narrowing the grid. */
 .landscape #panel[data-edges] > .connection {
-  padding-left:max(0px,calc(var(--edge-tl) - 24px));
-  padding-right:max(0px,calc(var(--edge-tr) - 24px));
+  padding-left:max(0px,calc(var(--edge-tl) - 6px));
+  padding-right:max(0px,calc(var(--edge-tr) - 6px));
 }
-.landscape #panel[data-edges] .footer-status {
-  padding-left:max(0px,calc(var(--edge-bl) - 8px));
-  padding-right:max(0px,calc(var(--edge-br) - 8px));
+.landscape #panel[data-edges] .companion {
+  padding-left:max(0px,calc(var(--edge-bl) - 24px));
+  padding-right:max(0px,calc(var(--edge-br) - 24px));
 }
 .landscape #panel[data-edges] .net-strip {
   padding-left:max(0px,calc(var(--edge-bl) - 62px));
@@ -26,6 +25,10 @@ body.landscape[data-theme] #panel:is([data-camera="left"],[data-camera="both"]) 
 }
 body.landscape[data-theme] #panel:is([data-camera="right"],[data-camera="both"]) {
   padding-right:var(--hole-right);
+}
+/* Reserve space for the channel badge above the frame timing values. */
+body:not(.landscape):is([data-theme="pd-interknot"],[data-theme="interknot"]) #panel .fps-details {
+  margin-top:82px;
 }
 /* The CRT has a solid casing. Keep the casing full width and let the
    lens sit on it, clear of both the screen bezel and the stat dividers. */

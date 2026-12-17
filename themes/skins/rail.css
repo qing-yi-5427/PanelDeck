@@ -154,6 +154,7 @@
   .hsr-clock {align-self:end}
   .hsr-frames {border-bottom-left-radius:max(14px,var(--radius-bl) - 15px)}
   .hsr-frames:before {border-bottom-left-radius:max(11px,var(--radius-bl) - 19px)}
+  .march-stats article+article .march-caption {padding-right:max(0px,var(--edge-tr) - 24px)}
   .march-stats article+article .hsr-stat {padding-right:max(0px,var(--hole-right) - 18px)}
   @container (max-width:760px) {
     .march-stats {gap:18px}
