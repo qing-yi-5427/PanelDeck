@@ -8,6 +8,7 @@
   let name=hash[0]||'classic', wide, paused=hash.includes('still'), offline=hash.includes('offline');
   // Mirror the hardware bridge's per-sensor availability without treating a real 0 as missing.
   let missing=new Set(hash.filter(item=>item.startsWith('missing=')).flatMap(item=>item.slice(8).split(',')));
+  let fiveHour=hash.includes('dual');
   let stamp=paused ? 0 : Math.floor(Date.now()/1000);
 
   function render() {
@@ -15,7 +16,7 @@
     const d=stamp?new Date(stamp*1000):new Date(2026,11,12,21,48,36);
     const levels={},display={cpu:'i9-14900K',gpu:'RTX 5090 D',battery:86,
       downUnit:'MB/s',upUnit:'MB/s',status:offline?'已断开':'已连接'};
-    for(const [key,value] of Object.entries(readings.companion(stamp))) {
+    for(const [key,value] of Object.entries(readings.companion(stamp,fiveHour))) {
       if(!offline&&!missing.has(key))display[key]=value;
     }
     for (const [k,n] of Object.entries(readings(stamp))) {
@@ -39,6 +40,7 @@
   addEventListener('hashchange',()=>{
     const parts=location.hash.slice(1).split('&');
     if(Deck.has(parts[0])) name=parts[0];
+    fiveHour=parts.includes('dual');
     paused=parts.includes('still'); offline=parts.includes('offline');
     missing=new Set(parts.filter(item=>item.startsWith('missing=')).flatMap(item=>item.slice(8).split(',')));
     stamp=paused?0:Math.floor(Date.now()/1000);
@@ -48,6 +50,7 @@
     if(e.source!==parent || e.data?.type!=='deck-preview' || !Deck.has(e.data.name))return;
     name=e.data.name;
     geometry=Deck.k90Geometry(e.data.camera);
+    fiveHour=e.data.fiveHour===true;
     paused=!!e.data.paused; offline=!!e.data.offline;
     missing=new Set(Array.isArray(e.data.missing)?e.data.missing:[]);
     stamp=paused && Number.isSafeInteger(e.data.stamp) ? e.data.stamp : Math.floor(Date.now()/1000);

@@ -47,14 +47,16 @@ async function checkPanels(browser) {
       function show(data) {
         window.dispatchEvent(new MessageEvent('message',{source:window,data:{type:'deck-preview',...data}}));
       }
-      const variants=['still','live','partial','offline'];
+      const variants=['still','live','dual','partial','offline'];
       const keys=['gpuLoad','gpuTemp','gpuFan','gpuClock','gpuPower','vramLoad'];
       for (const name of sets) {
         for (const state of variants) {
           total++;
           const problem=msg=>issues.push([innerWidth+'x'+innerHeight,name,state,msg].join(' '));
           const offline=state==='offline',missing=state==='partial'?['gpuTemp','vramLoad']:[];
-          show({name,stamp:0,paused:state!=='live',offline,missing});
+          show({name,stamp:0,paused:state!=='live',offline,missing,fiveHour:state==='dual'});
+          const five=panel.querySelector('.deck-five');
+          if((five.getBoundingClientRect().width>0)!==(state==='dual'))problem('5h visibility');
           void panel.offsetHeight;
           if(state==='still')await document.fonts.ready;
           if(panel.dataset.theme!==name||panel.classList.contains('wide')!==(innerWidth>innerHeight))problem('layout');
@@ -111,7 +113,7 @@ async function checkPanels(browser) {
     checks+=result.total;
   }
   await ctx.close();
-  if(!problems.length)ok(checks+' sensor/layout checks across '+dimensions.length*2+' viewports, '+names.length+' themes and 2 landscape modes (still, live, partial and disconnected).');
+  if(!problems.length)ok(checks+' sensor/layout checks across '+dimensions.length*2+' viewports, '+names.length+' themes and 2 landscape modes (weekly only, live, dual, partial and disconnected).');
 }
 async function gallery(browser) {
   const ctx=await browser.newContext({locale:'zh-CN',offline:true,viewport:{width:1366,height:768}});
@@ -208,7 +210,14 @@ async function gallery(browser) {
       assert.deepEqual(lit,wanted);
     }
   };
-  await page.selectOption('#link','partial');
+  for(const state of ['normal','dual','normal','dual','partial']){
+    await page.selectOption('#link',state);
+    for(const view of [tall,wide]){
+      await view.locator('.deck-five').waitFor({state:state==='dual'?'visible':'hidden'});
+      assert.equal(await view.locator('[data-k=codexWeeklyUsed]').textContent(),'62');
+    }
+  }
+  ok('5h is opt-in and collapses on both screens when the sample returns to a weekly-only account.');
   await Promise.all([tall,wide].map(v=>v.locator('[data-k=gpuTemp][data-available=false]').waitFor()));
   await testGems([1,3,4,5]);
   const partial=await readings(tall);

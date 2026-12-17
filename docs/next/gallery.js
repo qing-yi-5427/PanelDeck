@@ -34,16 +34,16 @@
   let group=groupFor(idx,route);
   let layout='full',view='both',immersive='',paused=route.includes('still'),stamp=0;
   const activeList=()=>group==='games'?gameList:fullList;
-  const sampleFrom=flags=>flags.includes('offline')?'offline':flags.includes('partial')?'partial':'normal';
+  const sampleFrom=flags=>flags.includes('offline')?'offline':flags.includes('partial')?'partial':flags.includes('dual')?'dual':'normal';
   let compact;
   const portrait=find('#portrait iframe'),landscape=find('#landscape iframe');
   const options=(name,val)=>all('button[data-'+name+']').forEach(el=>el.setAttribute('aria-pressed',el.dataset[name]===val));
   function send(target) {
     const name=target===landscape&&layout!=='full'?layout:themes[idx][0];
     const offline=$('link').value==='offline';
-    const missing=$('link').value==='partial'?['gpuTemp','vramLoad','codexFiveHourUsed','codexFiveHourReset']:[];
+    const missing=$('link').value==='partial'?['gpuTemp','vramLoad']:[];
     const camera=target===landscape?body.dataset.camera:body.dataset.camera?'top':'';
-    target.contentWindow.postMessage({type:'deck-preview',name,paused,stamp,offline,missing,camera},'*');
+    target.contentWindow.postMessage({type:'deck-preview',name,paused,stamp,offline,missing,camera,fiveHour:$('link').value==='dual'},'*');
   }
   function updateScreens() {
     send(portrait);send(landscape);
@@ -194,7 +194,7 @@
   $('play').onclick=()=>{paused=!paused;stamp=Math.floor(Date.now()/1000);playback();shareState()};
   function setSample(key) {
     $('link').value=body.dataset.sample=key;
-    find('.sample').title=key==='partial'?'模拟无 5h 窗口、GPU 温度与显存占用率缺失':key==='offline'?'模拟电脑断开连接':'使用模拟数据';
+    find('.sample').title=key==='partial'?'模拟无 5h 窗口、GPU 温度与显存占用率缺失':key==='offline'?'模拟电脑断开连接':key==='dual'?'模拟同时提供周额度与 5 小时额度':'模拟仅提供周额度';
   }
   $('link').onchange=()=>{setSample($('link').value);shareState();updateScreens()};
   all('button[data-view]').forEach(el=>el.onclick=()=>{view=el.dataset.view;fit()});
