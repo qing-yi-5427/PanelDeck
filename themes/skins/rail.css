@@ -325,3 +325,127 @@
   0% {transform:scale(.56)}
   18%,100% {transform:scale(1.3)}
 }
+
+/* March's ticket. The perforation separates the two power readings from
+   the quota, while the public forecast stays outside the ticket. */
+#panel[data-theme=starrail] .deck-status {
+  --card:linear-gradient(118deg,#fff0c9,#f8e3b5 26%,#fffaea 51%,#ddefff 86%,#c7e2ff);
+  --stub:linear-gradient(120deg,#cbeaff,#fee1f1);
+  position:relative;border-top:none;gap:0;
+  .deck-usage,.deck-devices {
+    --signal:#503d23;--ink-strip:#211d35;
+    color:var(--ink-strip);background:var(--card);position:relative;
+    border:none;align-self:stretch;
+  }
+  .deck-devices {
+    flex-direction:column;align-items:stretch;gap:0;
+    background:var(--stub);border-left:1px dashed #716787;
+    border-radius:0 .84em .2em 0;
+  }
+  .deck-devices::before,.deck-devices::after {
+    content:"";width:.78em;height:.78em;position:absolute;left:-.39em;
+    top:-.39em;background:var(--strip);border-radius:50%;z-index:1;
+  }
+  .deck-devices::after {top:auto;bottom:-.39em}
+  .deck-devices>div {flex-direction:row;gap:.2em}
+  .deck-devices>div+div {border-top:1px solid #68668447}
+  .deck-devices>div+div::before {display:none}
+  .deck-devices>div>span:first-child {gap:.3em;font-size:.96em;color:#2a4c72}
+  .deck-devices>div+div>span:first-child {color:#863566}
+  .deck-devices [data-k],.deck-quota [data-k$=Remaining] {
+    font:640 2.35em/1 "Barlow Condensed",sans-serif;letter-spacing:.005em;
+  }
+  .dual .deck-quota [data-k$=Remaining] {font-size:1.65em}
+  .deck-usage {border-radius:.2em 0 0 .84em}
+  .deck-usage .deck-title {font-size:.96em}
+  .meter {border-radius:0;background:#a995744f;height:.45em}
+  .meter i {background:#73522b}
+  .deck-forecast {border:0;padding:0}
+  .deck-forecast .deck-title {font-size:.94em}
+  [data-k=codexForecast24h] {color:#8fdbff}
+  [data-k=codexForecast48h] {color:#ffbddf}
+}
+#panel[data-theme=starrail].tall .deck-status {
+  grid-template:1fr 3.92em / 57fr 43fr;padding:0 .95em .88em;
+  .deck-devices {grid-area:1/2;padding:.24em .68em}
+  .deck-usage {grid-area:1/1;padding:0 .82em;gap:.16em}
+  .deck-forecast {grid-column:1/-1;margin-inline:.56em}
+  .deck-quota {display:grid;grid-template-columns:auto auto 1fr;gap:.15em .34em}
+  .deck-quota[hidden] {display:none}
+  .deck-quota .meter {width:auto;margin:0}
+  .deck-quota [data-k$=Reset] {grid-column:1/-1;font-size:1.19em;margin-left:0}
+  .deck-usage:not(.dual) [data-k$=Reset]::before {
+    content:"";display:inline-block;margin-right:.42em;width:1.05em;height:.72em;
+    background:repeating-linear-gradient(90deg,#725c40 0 2px,transparent 2px 5px,#725c40 5px 6px,transparent 6px 8px);
+  }
+  .dual {gap:.06em}
+  .dual .deck-quota {gap:0 .3em}
+  .dual .deck-quota [data-k$=Reset] {font-size:1em}
+  .dual .deck-quota [data-k$=Remaining] {font-size:1.36em}
+  .dual .deck-title {font-size:.86em}
+}
+#panel[data-theme=starrail].wide .deck-status {
+  grid-template-columns:40fr 22fr 38fr;
+  padding-block:.38em .69em;
+  .deck-usage {grid-area:1/1;padding:0 1em}
+  .deck-devices {grid-area:1/2;padding:.15em .84em}
+  .deck-devices [data-k] {font-size:2.16em}
+  .deck-forecast {padding-left:1.24em}
+}
+
+/* Kafka's web. Thin light threads carry the device levels to the two
+   cut-glass markers. A separate angled ribbon marks the personal window. */
+#panel[data-theme=express] .deck-status {
+  --silk:#f79aca;
+  background:
+    linear-gradient(124deg,transparent 33%,#e485ba49 calc(33% + 1px),transparent calc(33% + 2px)),
+    linear-gradient(36deg,transparent 62%,#ec6e9d2e calc(62% + 1px),transparent calc(62% + 2px)),
+    radial-gradient(ellipse at 8% 18%,#612246,transparent 66%),#191426;
+  border-top:1px solid #ffa8e352;
+  .deck-devices {gap:.8em}
+  .deck-devices>div {
+    --gem:#fda6d8;padding-block:.19em .3em;
+    background:linear-gradient(90deg,var(--gem) var(--charge,0%),#f2b0e03d 0) left bottom/100% 2px no-repeat;
+  }
+  .deck-devices>div+div {--gem:#d6b9ff}
+  .deck-devices>div+div::before {display:none}
+  .deck-devices>div>span:first-child {color:var(--gem);gap:.38em;font-size:.95em}
+  .deck-devices .icon {
+    width:1.75em;height:1.75em;padding:.19em;
+    background:linear-gradient(122deg,#fffc,var(--gem) 37%,#ffedf8 86%);
+    color:#470d38;clip-path:polygon(0 15%,65% 0,100% 27%,91% 90%,31% 100%,0 75%);
+  }
+  [data-k$=Battery],[data-k$=Remaining] {font:570 2.04em/1 Fraunces,serif;letter-spacing:-.03em}
+  .deck-usage {
+    border:none;position:relative;isolation:isolate;
+    background:linear-gradient(105deg,#733459b0,#672d58ca 48%,#3a2241c9);
+    border-block:1px solid #ffc3d666;
+    clip-path:polygon(.74em 0,100% 0,calc(100% - .74em) 100%,0 100%);
+  }
+  .deck-usage .deck-title {color:#ffd9ed}
+  .deck-quota>span:first-child {color:#ffe0f0}
+  .deck-usage [data-k$=Reset] {font-size:1.22em}
+  .deck-usage.dual [data-k$=Remaining] {font-size:1.51em}
+  .meter {height:.4em;transform:skew(-25deg);border-radius:0;background:#d6b0d052}
+  .meter i {background:linear-gradient(100deg,#ed77a9,#ffcadc)}
+  .deck-forecast {border:0;padding:0}
+  .deck-forecast .deck-title {font-size:.96em}
+  .deck-probability [data-k^=codexForecast] {color:#ffdfed}
+}
+#panel[data-theme=express].tall .deck-status {
+  grid-template-rows:1fr 2.65em 3.6em;padding:.3em .65em 1em;gap:.33em;
+  .deck-usage {grid-row:1;padding-inline:1.15em;gap:.12em}
+  .deck-devices,.deck-forecast {margin-inline:.85em}
+  .deck-devices {gap:1.5em}
+  .deck-devices>div {gap:.16em}
+  &:has(.dual) {grid-template-rows:1fr 2.4em 3.22em;gap:.2em;padding-top:.16em}
+  .deck-usage.dual [data-k$=Remaining] {font-size:1.47em}
+}
+#panel[data-theme=express].wide .deck-status {
+  grid-template-columns:36fr 23fr 41fr;gap:.85em;
+  .deck-forecast {grid-area:1/1}
+  .deck-devices {grid-area:1/2}
+  .deck-usage {align-self:stretch;padding-inline:1.15em}
+  .deck-devices>div {align-items:center;gap:.35em}
+  .deck-devices [data-k] {font-size:1.96em}
+}

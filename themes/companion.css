@@ -31,11 +31,10 @@
 }
 .deck-status .deck-title {justify-content:space-between}
 .deck-status .deck-title span {color:var(--ink-strip);font-weight:600;opacity:.85;font-size:.92em}
-.deck-status .deck-quota[hidden] {display:none}
 .deck-status [data-k] {font-weight:800;font-size:2.24em;letter-spacing:-.035em}
 .deck-status [data-available=false] {opacity:.62}
 .deck-status [data-available=true][data-k$=Battery]::after,
-.deck-status [data-available=true][data-k$=Used]::after,
+.deck-status [data-available=true][data-k$=Remaining]::after,
 .deck-status [data-available=true][data-k^=codexForecast]::after {
   content:"%";font-size:.64em;margin-left:.06em;
 }
@@ -45,7 +44,6 @@
   font-weight:700;font-size:1.29em;letter-spacing:0;margin-left:auto;
 }
 .deck-forecast>div {display:grid;gap:inherit}
-.deck-forecast>div[hidden] {display:none}
 .deck-forecast .deck-title span.deck-age {font-size:.86em}
 .deck-status [data-k=codexLastGlobalReset] {margin:0 auto 0 0;font-size:1.24em}
 .deck-status [data-k^=codexForecast] {font-size:1.29em}
@@ -53,7 +51,7 @@
 .deck-countdown {color:var(--signal)}
 .deck-status .deck-quota>span:first-child {min-width:2.1em}
 .deck-status .deck-usage.dual {gap:.1em}
-.deck-status .dual [data-k$=Used] {font-size:1.52em}
+.deck-status .dual [data-k$=Remaining] {font-size:1.52em}
 .wide .deck-status {
   grid-template-columns:24fr 39fr 37fr;grid-template-rows:1fr;
   padding:.6em 1.35em .85em;gap:1.2em;align-items:center;
@@ -66,3 +64,248 @@
 .wide .deck-status [data-k^=codexForecast] {font-size:1.24em}
 #screen[data-edges] .wide .deck-status {padding-inline:max(1.35em,var(--edge-bl)) max(1.35em,var(--edge-br))}
 .companion .deck-status {padding:.15em .2em .35em}
+
+/* Some built-ins and palette packs share a composition but keep their own
+   inks, papers and accents. Older WebViews keep the three-row fallback. */
+@supports selector(:has(*)) and selector(&) {
+  /* Stacked charge swatches beside the quota, with a full-width almanac. */
+  :is(#panel[data-theme=studio],.companion[data-design=studio]) {
+    --stock:#1c3c32;--key-bg:#deecb6;--mouse-bg:#f6d2bd;--chip-ink:#1c3029;
+    .deck-status {border:none;gap:.46em;padding:.08em .94em .78em}
+    .deck-devices {gap:.38em}
+    .deck-devices>div {
+      background:var(--key-bg);color:var(--chip-ink);border-radius:.78em;
+      padding:0 .48em;align-items:center;display:flex;flex-direction:row;gap:.15em;
+    }
+    .deck-devices>div+div {background:var(--mouse-bg)}
+    .deck-devices>div+div::before {display:none}
+    .deck-devices>div>span:first-child {color:inherit;font-size:0}
+    .deck-devices .icon {width:calc(1.5 * var(--status-size));height:calc(1.5 * var(--status-size))}
+    .deck-devices [data-k] {font-size:2em}
+    .deck-usage {
+      background:var(--stock);color:#fffaf0;--signal:#ddf0a2;--ink-strip:#fffaf0;
+      border:0;border-radius:.85em;padding:.24em .8em;gap:.18em;
+    }
+    .deck-usage .meter {background:#ffffff30}
+    .deck-forecast {border:none;padding:0 .34em}
+    &.tall .deck-status {
+      grid-template: "devices usage" 1fr "forecast forecast" 3em / 34% 1fr;
+      .deck-devices {grid-area:devices;flex-direction:column;align-items:stretch}
+      .deck-forecast {grid-area:forecast}
+      .deck-usage {grid-area:usage}
+      .deck-quota:not([hidden]) {
+        display:grid;grid-template-columns:auto auto 1fr;gap:.18em .35em;
+        .meter {margin:0}
+        [data-k$=Reset] {grid-column:1/-1;margin-left:0;text-align:right}
+      }
+      &:has(.dual) {
+        grid-template: "devices devices" 2.46em "usage usage" 1fr "forecast forecast" 2.8em / 1fr 1fr;
+        gap:.2em;
+        .deck-devices {flex-direction:row}
+        .deck-devices>div {justify-content:center;gap:.55em}
+        .deck-quota:not([hidden]) {display:flex}
+      }
+    }
+    &.wide .deck-status {
+      gap:.8em;padding-block:.3em .7em;
+      .deck-usage {order:-1;grid-column:1;grid-row:1;align-self:stretch;padding-inline:1em}
+      grid-template-columns:42fr 20fr 38fr;
+      .deck-devices {flex-direction:column;align-items:stretch;height:100%}
+      .deck-devices>div {justify-content:center;gap:.68em}
+    }
+  }
+  #panel .companion[data-design=studio] {
+    --stock:var(--text);--chip-ink:var(--text);
+    --key-bg:color-mix(in srgb,var(--cpu) 19%,var(--surface));
+    --mouse-bg:color-mix(in srgb,var(--gpu) 22%,var(--surface));
+    .deck-status .deck-usage {--ink-strip:var(--bg);--signal:var(--bg);color:var(--bg)}
+    .deck-status .meter {background:color-mix(in srgb,var(--bg) 26%,transparent)}
+  }
+
+  /* Newspaper columns: headline quota, two data lines, then a dated footer. */
+  :is(#panel[data-theme=editorial],.companion[data-design=ledger]) {
+    .deck-status {
+      font-family:"Space Grotesk","Microsoft YaHei",sans-serif;border:none;padding:.1em 1.2em .8em;
+      .deck-devices>div+div::before {display:none}
+      .deck-devices>div {flex-direction:row}
+      [data-k$=Battery],[data-k$=Remaining] {font-family:Fraunces,Georgia,serif;font-weight:610;line-height:.99}
+      .deck-usage {border:none;padding:0;gap:.15em}
+      .deck-title,.deck-title span {font-weight:700}
+      .deck-quota .meter {height:.6em;border-radius:0;mask:repeating-linear-gradient(90deg,#000 0 .28em,transparent .28em .4em)}
+      .deck-quota .meter i {border-radius:0}
+      .deck-forecast {border-top:.19em double currentColor;gap:.16em;padding-top:.24em}
+    }
+    &.tall .deck-status {
+      grid-template-rows:1.4fr 1fr 1.25fr;gap:.15em;
+      .deck-usage {order:-1}
+      .deck-devices {border-block:1px solid var(--rule);gap:1.8em}
+      .deck-devices>div {gap:.28em}
+      .deck-devices>div>span:first-child {font-size:.96em}
+      .deck-devices [data-k] {font-size:2em}
+      .deck-forecast {border-top:none}
+      &:has(.dual) {grid-template-rows:1.65fr 1fr 1.16fr;padding-block:0 .68em;gap:0}
+    }
+    &.wide .deck-status {
+      grid-template-columns:36fr 24fr 40fr;gap:1em;padding-block:.5em .76em;
+      .deck-usage {order:-1}
+      .deck-devices {border-inline:1px solid var(--ink-strip);padding-inline:1em;flex-direction:column;align-items:stretch;gap:.3em}
+      .deck-devices>div+div {border-top:1px solid var(--rule);padding-top:.22em}
+      .deck-devices [data-k] {font-size:2.03em}
+      .deck-devices .icon {display:none}
+      .deck-forecast {border:0;padding:0}
+      .deck-usage {border-block: .2em double currentColor;padding-block:.32em}
+    }
+  }
+
+  /* Night sky: light rings around the input devices, no card backgrounds. */
+  :is(#panel[data-theme=ambient],#panel[data-theme=clock],.companion[data-design=dusk]) {
+    .deck-status {border-top:none;padding-block:.1em .8em}
+    .deck-devices>div {justify-content:center;gap:.48em}
+    .deck-devices>div+div::before {display:none}
+    .deck-devices>div>span:first-child {position:relative;padding:.53em}
+    .deck-devices>div>span:first-child::after {
+      content:"";position:absolute;inset:0 auto 0 0;width:2.55em;
+      background:conic-gradient(currentColor var(--charge,0%),var(--rule) 0);
+      border-radius:50%;mask:radial-gradient(closest-side,transparent 82%,black 86%);
+    }
+    .deck-devices>div+div>span:first-child {color:#cfbfff}
+    .deck-devices [data-k],.deck-quota [data-k$=Remaining] {font-weight:620}
+    .deck-usage .meter {height:.3em}
+    .deck-usage .meter i {box-shadow:0 0 .8em var(--signal)}
+    &.tall .deck-status {
+      grid-template-rows:1fr 1.25fr 1fr;gap:.24em;
+      .deck-devices>div>span:first-child {padding-right:0;gap:1em}
+      .deck-devices>div {gap:.35em}
+      .deck-devices [data-k] {font-size:1.98em}
+      .deck-devices {gap:.5em}
+      .deck-usage {border:none;background:color-mix(in srgb,var(--signal) 9%,transparent);border-radius:1em;padding:.14em .78em}
+      .deck-forecast {border:none;padding-inline:.4em}
+      &:has(.dual) {gap:.08em;grid-template-rows:1fr 1.55fr 1fr}
+    }
+    &.wide .deck-status {
+      grid-template-columns:23fr 40fr 37fr;gap:1.14em;padding-block:.4em .68em;
+      .deck-devices>div {gap:.15em}
+      .deck-devices>div>span:first-child {font-size:0;padding:calc(.53 * var(--status-size))}
+      .deck-devices>div>span:first-child::after {width:100%}
+      .deck-devices .icon {width:calc(1.5 * var(--status-size));height:calc(1.5 * var(--status-size))}
+      .deck-devices [data-k] {font-size:2.1em}
+      .deck-usage,.deck-forecast {border:none;padding:0}
+      .deck-usage {background:color-mix(in srgb,var(--signal) 10%,transparent);padding:.45em .84em;border-radius:1.2em}
+    }
+  }
+}
+/* Large slotted battery bars on the CRT and racing faces. No image assets
+   or extra polling are needed for the external packs. */
+@supports selector(:has(*)) and selector(&) {
+  :is(#panel[data-theme=game],.companion[data-design=console]) {
+    .deck-status {font-family:"Barlow Condensed",Manrope,"Microsoft YaHei",sans-serif;gap:.46em}
+    .deck-devices>div {
+      display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;
+      color:var(--signal);gap:.22em .64em;
+    }
+    .deck-devices>div+div {color:var(--gpu,#f8eaaa)}
+    .deck-devices>div>span:first-child {font-size:1em;color:inherit}
+    .deck-devices>div+div::before {display:none}
+    .deck-devices>div::after {
+      content:"";grid-column:1/-1;height:.46em;
+      background:linear-gradient(90deg,currentColor var(--charge,0%),var(--rule) 0);
+      mask:repeating-linear-gradient(90deg,black 0 .52em,transparent .52em .62em);
+    }
+    .deck-devices [data-k] {justify-self:end;line-height:.98}
+    .deck-usage {
+      border:0;border-left:.36em solid var(--signal);
+      background:color-mix(in srgb,var(--signal) 9%,transparent);
+      padding:.24em .74em;gap:.12em;
+    }
+    .meter,.meter i {border-radius:0}
+    .deck-forecast {border:none;padding:0}
+    .deck-title,.deck-probability {font-family:Manrope,"Microsoft YaHei",sans-serif}
+    &.tall .deck-status {
+      grid-template-rows:1fr 1.28fr 1fr;
+      .deck-devices {gap:1.2em}
+      .deck-devices>div {gap:.22em .36em}
+      .deck-devices [data-k] {font-size:2.08em}
+      &:has(.dual){grid-template-rows:1fr 1.6fr 1fr;gap:.24em}
+    }
+    &.wide .deck-status {
+      grid-template-columns:38fr 21fr 41fr;gap:1.1em;padding-block:.4em .65em;
+      .deck-forecast {order:-1}
+      .deck-devices {align-items:stretch;flex-direction:column;gap:.42em}
+      .deck-devices>div {grid-template-columns:auto 1fr auto;grid-template-rows:1fr;gap:.36em}
+      .deck-devices>div>span:first-child {font-size:0}
+      .deck-devices .icon {width:calc(1.56 * var(--status-size));height:calc(1.56 * var(--status-size))}
+      .deck-devices>div::after {grid-column:2;grid-row:1;height:1.18em}
+      .deck-devices [data-k] {grid-column:3;font-size:2.1em}
+      .deck-usage {align-self:stretch}
+    }
+  }
+
+  /* Cobalt: solid ink quota block and a vertical pair of meter scales. */
+  :is(#panel[data-theme=cobalt],.companion[data-design=gauge]) {
+    .deck-status {border:0;gap:.55em;padding:.1em .94em .8em;font-family:"Space Grotesk","Microsoft YaHei",sans-serif}
+    .deck-usage {
+      --paper:var(--strip);color:var(--paper);background:var(--signal);
+      padding:.43em .86em;border:none;border-radius:1.05em;
+      .deck-title,.deck-title span {color:inherit}
+      .meter {background:#ffffff47}
+      .meter i {background:currentColor}
+    }
+    .deck-devices {gap:.36em}
+    .deck-devices>div {
+      border-radius:1em;border:.1em solid var(--signal);overflow:hidden;isolation:isolate;
+      flex-direction:row;padding-inline:.6em;gap:.1em;
+    }
+    .deck-devices>div::before {
+      content:"";position:absolute;display:block;inset:0;width:var(--charge,0%);height:auto;
+      background:var(--signal);opacity:.16;border:0;z-index:-1;
+    }
+    .deck-devices>div>span:first-child {font-size:0}
+    .deck-devices .icon {width:calc(1.55 * var(--status-size));height:calc(1.55 * var(--status-size))}
+    .deck-devices [data-k] {font-size:1.96em}
+    .deck-forecast {padding:0 .28em;border:0}
+    &.tall .deck-status {
+      grid-template:"quota cells" 1fr "outlook outlook" 2.95em / 1fr 34%;
+      .deck-usage {grid-area:quota}
+      .deck-devices {grid-area:cells;flex-direction:column;align-items:stretch}
+      .deck-forecast {grid-area:outlook}
+      .deck-title {font-size:.98em}
+      .deck-usage:not(.dual) .deck-quota:not([hidden]) {
+        display:grid;grid-template-columns:auto auto 1fr;gap:.12em .3em;
+        .meter {margin-inline:0}
+        [data-k$=Reset] {grid-column:1/-1}
+      }
+      &:has(.dual) {
+        grid-template:"quota quota" 1fr "cells cells" 2.3em "outlook outlook" 2.78em / 1fr;
+        gap:.18em;
+        .deck-usage {padding-block:.14em}
+        .deck-devices {flex-direction:row}
+        .deck-devices>div {justify-content:center;gap:.7em}
+      }
+    }
+    &.wide .deck-status {
+      grid-template-columns:39fr 23fr 38fr;padding-block:.1em .8em;gap:.94em;
+      .deck-devices {height:100%;flex-direction:column;align-items:stretch}
+      .deck-devices>div {border-radius:1.4em;padding-inline:1.2em}
+      .deck-usage {align-self:stretch;order:-1;gap:.16em}
+    }
+  }
+  #panel .companion[data-design=gauge] .deck-status .deck-usage {
+    --paper:var(--bg);
+    .meter {background:color-mix(in srgb,var(--bg) 30%,transparent)}
+  }
+  #panel .companion[data-design] .deck-status {padding:.1em .3em .32em}
+  #panel .companion[data-design].wide .deck-status {padding-block:.1em .22em}
+}
+
+/* A missing window and a dormant announcement never take up grid space. */
+.deck-status .deck-quota[hidden],.deck-status .deck-forecast>[hidden] {display:none !important}
+/* In portrait the last row can extend into the rounded bottom glass.
+   Inset the content while keeping backgrounds full bleed. */
+#screen[data-top-cutout] #panel.tall .deck-forecast,
+#panel[data-top-cutout] .companion.tall .deck-forecast {
+  margin-inline:.75em;
+}
+#screen[data-top-cutout] #panel.tall:is([data-theme=ambient],[data-theme=cobalt])
+  .deck-usage.dual + .deck-forecast {
+  margin-inline:1.6em;
+}

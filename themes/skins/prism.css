@@ -350,3 +350,154 @@
     .pr-frame b {font-size:17px}
   }
 }
+
+/* Each scene continues its own grid below the network readings. */
+#panel:is([data-theme=material],[data-theme=winui],[data-theme=flutter],[data-theme=glass]) {
+  .deck-status {border:0;gap:.5em;padding-block:0 .9em}
+  .deck-devices>div+div::before {display:none}
+  .deck-usage,.deck-forecast {border:0;padding:0}
+  .deck-forecast {padding-inline:.45em;gap:.18em}
+  &.tall .deck-status {padding-inline:15px}
+  &.wide .deck-status {grid-template-columns:24fr 39fr 37fr;align-items:stretch;padding-block:.32em .75em}
+  &.wide .deck-devices {gap:.4em}
+  &.wide .deck-usage {gap:.3em}
+  .deck-status .deck-usage.dual {gap:.04em}
+}
+
+/* Bloom: an apricot seed pod for the balance, a pair of pastel petals
+   for the peripherals. In landscape the balance leads, as the clock does. */
+#panel[data-theme=material] {
+  .deck-usage {
+    order:-1;padding-inline:1em;background:#ffd5bf;border-radius:2em 2em .75em 2em;
+    --signal:#942c14;--rule:#e9b099;--ink-strip:#56230d;
+  }
+  .deck-usage.dual {border-radius:1.2em}
+  .deck-usage .meter {height:.63em}
+  .deck-usage .meter i {background:#d6371a}
+  .deck-devices {gap:.5em;align-items:stretch}
+  .deck-devices>div {
+    background:#d6d8ff;color:#242153;border-radius:1.55em .5em 1.55em 1.55em;
+    padding-inline:.75em;--signal:#5147a9;
+  }
+  .deck-devices>div+div {background:#d5ed8f;--signal:#46671d;color:#243311;border-radius:.5em 1.55em 1.55em}
+  .deck-devices .icon {background:var(--signal);color:white;width:1.94em;height:1.94em;padding:.33em;border-radius:50%}
+  .deck-devices [data-k] {font-size:2em}
+  &.tall .deck-status {grid-template-rows:1fr 46px 44px;gap:5px}
+  &.tall .deck-usage.dual {font-size:.92em}
+  &.wide .deck-status {grid-template-columns:39fr 24fr 37fr}
+  &.wide .deck-devices>div {justify-content:center;gap:.05em;padding-inline:0}
+  &.wide .deck-devices .icon {background:none;color:inherit;padding:0;width:1.44em;height:1.44em}
+  &.wide .deck-usage {padding-inline:.85em}
+}
+
+/* Cloud and molten glass give the time and each battery a dedicated
+   line. The quota meter continues under the amount in the narrow pane. */
+#panel.tall:is([data-theme=winui],[data-theme=glass]) {
+  .deck-status {grid-template-rows:1fr 45px}
+  .deck-forecast {grid-column:1/-1}
+  .deck-devices {flex-direction:column;gap:.24em;align-items:stretch}
+  .deck-devices>div {gap:.1em;justify-content:space-evenly}
+  .deck-devices>div>span:first-child {flex-direction:column;gap:.1em;font-size:.8em}
+  .deck-devices [data-k] {font-size:1.98em}
+  .deck-usage {position:relative;padding-inline:.72em}
+  .deck-usage:not(.dual) {
+    .deck-title span {position:absolute;left:.78em;bottom:.76em}
+    .deck-week {display:grid;grid-template-columns:auto auto 1fr;gap:.25em .4em}
+    .meter {width:auto;margin:0 0 0 .24em}
+    [data-k$=Reset] {grid-column:1/-1;font-size:1.18em}
+  }
+  .dual {
+    .deck-quota:not([hidden]) {display:grid;grid-template-columns:2em auto 1fr;gap:.1em .15em;font-size:.89em}
+    .meter {grid-column:1/-1;grid-row:2;height:.22em;margin:0}
+    [data-k$=Reset] {font-size:1.15em}
+  }
+}
+
+/* WinUI: a two-line device list with charge rulers and a Fluent blue
+   balance tile. In the wide layout the list sits between the two dates. */
+#panel[data-theme=winui] {
+  .deck-status {background:linear-gradient(108deg,#d1e6ff,#e6eeff)}
+  .deck-devices,.deck-usage {border-radius:1.14em;background:#ffffffbc;border:1px solid white}
+  .deck-devices>div {margin-inline:.38em}
+  .deck-devices>div::after {
+    content:"";position:absolute;inset:auto .25em 0;height:.18em;border-radius:.2em;
+    background:linear-gradient(90deg,#1375e7 var(--charge,0%),#c5d7ed 0);
+  }
+  .deck-devices>div+div::after {background:linear-gradient(90deg,#00857b var(--charge,0%),#c5d7ed 0)}
+  .deck-devices>div+div {--signal:#006e65}
+  .deck-devices {padding-block:.24em .42em}
+  .deck-usage {
+    --signal:#fff;--ink-strip:#fff;--rule:#ffffff4d;color:white;
+    background:linear-gradient(120deg,#0755a9,#0074c5);box-shadow:0 4px 12px #2672bb1c;
+  }
+  &.tall .deck-status {grid-template-columns:7.6em 1fr}
+  &.wide {
+    .deck-status {grid-template-columns:38fr 22fr 40fr}
+    .deck-forecast {order:-1}
+    .deck-devices {flex-direction:column;align-items:stretch;gap:0}
+    .deck-devices>div {flex-direction:row;justify-content:space-evenly;gap:.3em}
+    .deck-devices [data-k] {font-size:1.99em;line-height:1}
+    .deck-usage {padding-inline:.9em}
+  }
+}
+
+/* Jump: paired flight lanes and a segmented balance track. */
+#panel[data-theme=flutter] {
+  .deck-status {background:#110f27;font-family:"Space Grotesk","Microsoft YaHei",sans-serif}
+  .deck-devices {align-items:stretch;gap:0}
+  .deck-devices>div {
+    isolation:isolate;padding-inline:.8em 1.1em;gap:.2em;color:var(--signal);
+    background:#123844;clip-path:polygon(0 0,100% 0,calc(100% - 1em) 100%,0 100%);
+  }
+  .deck-devices>div+div {
+    --signal:#ff9bde;background:#422044;margin-left:-.5em;padding-inline:1.1em .8em;
+    clip-path:polygon(1em 0,100% 0,100% 100%,0 100%);
+  }
+  .deck-devices>div::after {
+    position:absolute;content:"";inset:auto 0 0;height:.24em;
+    background:linear-gradient(90deg,currentColor var(--charge,0%),transparent 0);
+  }
+  .deck-devices [data-k] {font-size:2.1em}
+  .deck-usage {--signal:#c4b2ff;padding-inline:.45em}
+  .deck-usage .meter {height:.75em;border-radius:0;mask:repeating-linear-gradient(105deg,black 0 5px,transparent 5px 7px)}
+  .deck-usage .meter i {background:linear-gradient(90deg,#9172ff,#d6bfff)}
+  .deck-forecast {border-top:1px solid #7569ac66}
+  &.tall .deck-status {grid-template-rows:45px 1fr 48px;gap:.3em}
+  &.wide {
+    .deck-status {grid-template-columns:21fr 41fr 38fr;gap:1em}
+    .deck-devices {flex-direction:column;gap:.16em}
+    .deck-devices>div {margin:0;flex-direction:row;justify-content:space-between;line-height:1}
+    .deck-devices>div+div {margin:0}
+    .deck-devices [data-k] {font-size:2em}
+    .deck-forecast {border-top:none;border-left:1px solid #7569ac66;padding-inline:1em 0}
+  }
+}
+
+/* Molten glass: circular peripheral lenses and a floating quota pane. */
+#panel[data-theme=glass] {
+  .deck-status {background:radial-gradient(ellipse at 70% -10%,#462356,transparent 70%),#190f24}
+  .deck-usage {
+    background:linear-gradient(135deg,#ffa56d3b,#ffddfb13);border-radius:1.35em;
+    box-shadow:inset 0 1px 1px #ffeddf66,inset 0 -1px 1px #c881ff55;
+  }
+  .deck-usage .meter i {background:linear-gradient(90deg,#ffaf78,#ffe3af)}
+  .deck-devices>div+div {--signal:#ebb4ff}
+  .deck-devices .icon {
+    color:#fff;border-radius:50%;height:2.08em;width:2.08em;padding:.44em;
+    background:radial-gradient(circle closest-side,#35213d 82%,transparent 85%),
+      conic-gradient(var(--signal) var(--charge,0%),#fff2 0);
+  }
+  &.tall {
+    .deck-status {grid-template-columns:1fr 7.5em}
+    .deck-usage {order:-1}
+    .deck-devices {gap:.1em}
+    .deck-devices>div>span:first-child {font-size:.78em}
+    .deck-forecast {--signal:#ebb4ff}
+  }
+  &.wide {
+    .deck-status {grid-template-columns:39fr 37fr 24fr}
+    .deck-devices {order:1}
+    .deck-usage {padding-inline:1em}
+    .deck-forecast {padding-inline:.7em;--signal:#ebb4ff}
+  }
+}

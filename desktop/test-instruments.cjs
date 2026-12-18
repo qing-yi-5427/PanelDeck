@@ -68,11 +68,12 @@ async function inspect({names,states}) {
       const shown=all.filter(n=>n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&n.getBoundingClientRect().width>0);
       const visible=k=>shown.find(n=>n.dataset.k===k);
       const five=live&&state!=='partial';
-      for(const k of ['keyboardBattery','mouseBattery','codexWeeklyUsed','codexFiveHourUsed','codexWeeklyReset',
+      for(const k of ['keyboardBattery','mouseBattery','codexWeeklyRemaining','codexFiveHourRemaining','codexWeeklyReset',
           'codexFiveHourReset','codexForecast24h','codexForecast48h','codexLastGlobalReset']){
         if(k.startsWith('codexFive')&&!five){if(visible(k))issue('unexpected 5h');continue}
         const expected={codexWeeklyReset:'12/15 09:30',codexFiveHourReset:'12/13 00:15',codexLastGlobalReset:'12/07 12:00'};
-        const value=(five&&expected[k])|| (live&&companion[k]!=null?String(companion[k]):'—');
+        const raw=k.endsWith('Remaining')?100-companion[k.replace('Remaining','Used')]:companion[k];
+        const value=(five&&expected[k])|| (live&&raw!=null?String(raw):'—');
         if(visible(k)?.textContent!==value)issue('companion '+k);
       }
       for (const key of [...(focus[name]||values),'time']){
@@ -132,7 +133,7 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   const {width,height}=visualViewport;
   const metrics=Object.fromEntries(Object.entries(readings).map(([key,value])=>[key,{value,source:'测试 '+key}]));
   const pct=state==='max'?100:86;
-  const companion={keyboardBattery:pct,mouseBattery:pct,codexWeeklyUsed:pct,codexFiveHourUsed:pct,
+  const companion={keyboardBattery:pct,mouseBattery:pct,codexWeeklyUsed:state==='max'?0:53,codexFiveHourUsed:100,
     codexWeeklyReset:1797783181,codexFiveHourReset:1797783081,codexForecast24h:pct,codexForecast48h:pct,
     codexLastGlobalReset:Date.UTC(2026,11,7,4)/1000};
   // The usual weekly-only display and the worst-case dual display must both fit.
@@ -185,8 +186,19 @@ async function inspectEdges({theme,side,readings,state,legacy}) {
   }
   const status=root.querySelector('.deck-status');
   if(status.querySelector('.deck-five').hidden!==(state!=='max'))issues.push('5h visibility');
+  if(!status.querySelector('.deck-usage .deck-title').textContent.includes('Codex 剩余'))issues.push('quota label');
+  for(const row of status.querySelectorAll('.deck-quota:not([hidden])')){
+    const expected=state==='offline'?null:row.classList.contains('deck-five')?0:state==='max'?100:47;
+    const value=row.querySelector('[data-k$=Remaining]');
+    const track=row.querySelector('.meter');
+    // Skewed bars have a wider axis-aligned screen box, even at zero fill.
+    // Compare their actual CSS widths before transforms.
+    const width=parseFloat(getComputedStyle(track).width),fill=parseFloat(getComputedStyle(track.firstElementChild).width);
+    if(value.textContent!==String(expected??'—')||!(width>0)||!Number.isFinite(fill)||Math.abs(fill-width*(expected??0)/100)>.1)
+      issues.push('remaining percentage or meter mismatch');
+  }
   if(state==='normal'){
-    for(const key of ['keyboardBattery','mouseBattery','codexWeeklyUsed','codexWeeklyReset']){
+    for(const key of ['keyboardBattery','mouseBattery','codexWeeklyRemaining','codexWeeklyReset']){
       const value=status.querySelector('[data-k="'+key+'"]');
       const size=parseFloat(getComputedStyle(value).fontSize)*scale;
       // CSS pixels after the theme canvas is scaled to a 400 × 869 K90 viewport.

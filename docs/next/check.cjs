@@ -223,7 +223,8 @@ async function gallery(browser) {
     await page.selectOption('#link',state);
     for(const view of [tall,wide]){
       await view.locator('.deck-five').waitFor({state:state==='dual'?'visible':'hidden'});
-      assert.equal(await view.locator('[data-k=codexWeeklyUsed]').textContent(),'62');
+      assert.equal(await view.locator('[data-k=codexWeeklyRemaining]').textContent(),'38');
+      if(state==='dual')assert.equal(await view.locator('[data-k=codexFiveHourRemaining]').textContent(),'69');
     }
   }
   ok('5h is opt-in and collapses on both screens when the sample returns to a weekly-only account.');

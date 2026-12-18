@@ -273,3 +273,119 @@
     .gt-top>div:first-child{font-size:15px;gap:5px}
   }
 }
+
+/* Frostcrown. Two elemental gauges flank the weekly reserve on a narrow screen. */
+#panel[data-theme=genshin] .deck-status {
+  background:
+    radial-gradient(ellipse at 50% 20%,#4673ad4f,transparent 72%),
+    linear-gradient(115deg,#11264b,#0c1b36 74%,#162f54);
+  border-color:#cee5ff47;
+  .deck-devices>div {--ice:#a9e6ff}
+  .deck-devices>div+div {--ice:#cbc4ff}
+  .deck-devices>div+div::before {display:none}
+  .deck-devices>div>span:first-child {color:var(--ice);font-size:1em}
+  [data-k$=Battery],[data-k$=Remaining] {
+    font:570 2.1em/1 Fraunces,serif;letter-spacing:-.03em;color:#fffae9;
+  }
+  .dual [data-k$=Remaining] {font-size:1.5em}
+  .deck-usage {border:none;padding:0}
+  .deck-usage .deck-title {color:#ffdf9c}
+  .deck-quota>span:first-child {color:#d3e4ff}
+  .meter {height:.32em;background:#12203e;box-shadow:0 0 0 1px #b1d8fa59}
+  .meter i {background:linear-gradient(90deg,#68b5ed,#b1fcff)}
+  .deck-forecast .deck-title {font-size:.95em}
+  [data-k^=codexForecast] {color:#b0eaff}
+  .deck-forecast .deck-probability {gap:.28em}
+}
+#panel[data-theme=genshin].tall .deck-status {
+  grid-template:1fr 3.65em / 1fr 1.5fr 1fr;
+  padding:.28em 1.2em .92em;gap:.2em;
+  .deck-forecast {grid-column:1/-1}
+  &:not(:has(.dual)) {
+    .deck-devices {display:contents}
+    .deck-devices>div {
+      grid-area:1/1;align-self:center;justify-self:center;
+      flex-direction:column;justify-content:center;gap:.36em;
+      width:6.4em;aspect-ratio:1;border-radius:50%;
+      background:radial-gradient(circle,#33547f,#1d3453 61%,transparent 62%);
+      box-shadow:0 0 0 1px #c0e0ff50;
+    }
+    .deck-devices>div+div {grid-column:3}
+    .deck-devices>div::after {
+      content:"";position:absolute;inset:3px;border-radius:50%;
+      background:conic-gradient(from -135deg,var(--ice) var(--charge,0%),#adcfff26 0);
+      mask:radial-gradient(closest-side,transparent 92%,black 94%);
+    }
+    .deck-devices .icon {width:1.3em;height:1.3em}
+    .deck-devices [data-k] {font-size:1.99em}
+    .deck-usage {grid-area:1/2;text-align:center;position:relative;align-self:center;gap:.16em}
+    .deck-usage .deck-title {justify-content:center}
+    .deck-usage .deck-title span {position:absolute;bottom:1.55em;font-size:.8em}
+    .deck-quota {flex-wrap:wrap;justify-content:center;gap:.25em}
+    .deck-quota .meter {flex:none;width:76%;margin-bottom:1.35em}
+    [data-k$=Reset] {width:100%;font-size:1.13em}
+  }
+  &:has(.dual) {
+    grid-template:2.5em 1fr 3.55em / 1fr;
+    .deck-usage {border-top:1px solid var(--rule)}
+  }
+}
+#panel[data-theme=genshin].wide .deck-status {
+  grid-template-columns:39fr 23fr 38fr;gap:.88em;
+  .deck-devices {grid-area:1/2;gap:.25em;justify-content:center}
+  .deck-devices>div {
+    flex:1;gap:.3em;padding:.46em 0 .58em;
+    background:radial-gradient(ellipse at center,#86aaff30,transparent 72%);
+  }
+  .deck-devices>div::after {
+    content:"";position:absolute;bottom:0;width:72%;height:.2em;
+    background:linear-gradient(90deg,var(--ice) var(--charge,0%),#abcfff36 0);
+    border-radius:1em;
+  }
+  .deck-usage {grid-area:1/1;border-right:1px solid var(--rule);padding-right:.9em}
+  .deck-forecast {padding-left:.9em}
+}
+
+/* Millelith. The amber inventory label, cream paper and green stat increases
+   continue from the artifact sheet directly above the footer. */
+#panel[data-theme=teyvat] .deck-status {
+  --signal:#855122;--ink-strip:#333e55;--rule:#b3925e5e;
+  border-top:3px solid #bc8c4f;
+  background:linear-gradient(112deg,#ede3d1,#fbf5e8 44%,#eee1c8);
+  font-family:"Space Grotesk",Manrope,"Microsoft YaHei",sans-serif;
+  .deck-title {font-weight:720;font-size:.96em}
+  .deck-title span {opacity:1}
+  .deck-usage {border:none;padding:0}
+  .deck-quota>span:first-child {font-size:.92em;font-weight:700}
+  .deck-usage [data-k$=Remaining] {color:#126c4b}
+  .meter {height:.42em;background:#cfc3aa}
+  .meter i {background:#21855d}
+  .deck-devices>div+div::before {display:none}
+  .deck-devices>div {
+    gap:.2em;flex-direction:row;justify-content:space-between;
+    color:#fff7dc;background:linear-gradient(110deg,#8d5520,#ae6929);
+    border-radius:.3em;padding:.1em .58em;
+  }
+  .deck-devices>div+div {background:linear-gradient(110deg,#394962,#4c6077)}
+  .deck-devices>div>span:first-child {color:inherit;font-size:.92em;gap:.36em}
+  .deck-devices [data-k] {font-size:1.98em;font-weight:650}
+  .deck-forecast {gap:.22em}
+  .deck-probability {gap:.28em}
+  [data-k^=codexForecast] {color:#795224}
+}
+#panel[data-theme=teyvat].tall .deck-status {
+  grid-template-rows:1fr 2.6em 3.38em;padding:.33em 1.36em 1em;gap:.22em;
+  .deck-usage {grid-row:1;gap:.04em}
+  .deck-quota .meter {border-radius:1em}
+  .deck-devices {gap:.45em}
+  .deck-forecast {padding-top:.2em;border:none}
+  &:has(.dual) {grid-template-rows:1fr 2.3em 3.15em;gap:.08em;padding-top:.15em}
+  .dual [data-k$=Remaining] {font-size:1.39em}
+}
+#panel[data-theme=teyvat].wide .deck-status {
+  grid-template-columns:39fr 38fr 23fr;gap:.95em;padding-block:.28em .45em;
+  .deck-devices {grid-area:1/3;flex-direction:column;gap:.26em;align-items:stretch}
+  .deck-devices>div {padding-inline:.53em}
+  .deck-forecast {padding-left:1.1em}
+  .deck-usage {grid-area:1/1}
+}

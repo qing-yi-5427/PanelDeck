@@ -104,3 +104,45 @@
   .op-memory {border-bottom-right-radius:max(24px,var(--radius-br) - var(--rim))}
 }
 @keyframes op-float{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(5px) rotate(6deg)}}
+
+/* A translucent dock with two charge rings echoing the lens gauges. */
+#panel[data-theme=opal] {
+  .deck-status {
+    border:0;gap:.42em;padding-block:.1em .9em;
+    background:linear-gradient(108deg,#e2f3ff,#d1deff 56%,#efeafa);
+  }
+  .deck-devices {gap:.65em}
+  .deck-devices>div {
+    --signal:#085aba;gap:.36em;justify-content:center;
+    background:linear-gradient(145deg,#fff,#ffffff42);border-radius:2.4em;
+    box-shadow:inset 0 1px 1px white,0 3px 7px #10449415;
+  }
+  .deck-devices>div+div {--signal:#7937aa}
+  .deck-devices>div+div::before {display:none}
+  .deck-devices>div>span:first-child {gap:.3em}
+  .deck-devices .icon {
+    width:2.32em;height:2.32em;padding:.56em;border-radius:50%;
+    background:radial-gradient(circle closest-side,#f7fbff 78%,transparent 81%),
+      conic-gradient(var(--signal) var(--charge,0%),#22458620 0);
+  }
+  .deck-devices [data-k] {font-size:2em;font-weight:710}
+  .deck-usage,.deck-forecast {border:0;padding-inline:.45em;gap:.12em}
+  .deck-usage .meter {margin:0 .42em;background:#3159a623}
+  .deck-usage .meter i {background:linear-gradient(90deg,#259af1,#6954dc)}
+  .deck-forecast {--signal:#65409c}
+  &.tall {
+    .deck-status {grid-template-rows:49px 1fr 44px;padding-inline:15px;gap:.24em}
+    .deck-devices>div {height:100%}
+    .deck-usage:not(.dual) .deck-week {display:grid;grid-template-columns:auto 1fr auto;gap:.1em .55em}
+    .deck-usage:not(.dual) .meter {grid-row:2;grid-column:1/-1;margin:0;height:.3em}
+  }
+  &.wide {
+    .deck-status {grid-template-columns:38fr 37fr 25fr;align-items:stretch}
+    .deck-devices {order:1;gap:.48em}
+    .deck-devices>div {height:100%;gap:.03em;border-radius:1.6em}
+    .deck-devices .icon {width:1.85em;height:1.85em;padding:.4em}
+    .deck-forecast {border-left:1px solid var(--rule);padding-left:.82em}
+    .deck-usage {padding-inline:.2em .8em;gap:.32em}
+    .deck-usage.dual {gap:.07em}
+  }
+}

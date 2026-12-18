@@ -262,3 +262,19 @@
     strong,b {white-space:nowrap}
   }
 }
+
+/* The clock's display keeps time at the centre, flanked by two gauges. */
+#panel[data-theme=clock].wide .deck-status {
+  grid-template-columns:1fr 3.55fr 3.55fr 1fr;gap:1em;
+  .deck-devices {display:contents}
+  .deck-devices>div+div {grid-area:1/4}
+  .deck-devices>div {flex-direction:row;gap:.5em}
+  .deck-usage {background:none;border-right:1px solid var(--rule);padding:0 1.18em 0 0;border-radius:0}
+  .deck-forecast {padding-left:.3em}
+}
+#panel[data-theme=game].wide .deck-status {
+  .deck-usage {background:linear-gradient(100deg,#63282988,#ff785116);border:0;clip-path:polygon(1em 0,100% 0,calc(100% - 1em) 100%,0 100%);padding-inline:1.52em}
+  .deck-devices>div::after {transform:skew(-12deg)}
+  .deck-devices>div+div {color:#9ad5ff}
+  .deck-quota [data-k$=Remaining] {font-style:italic}
+}

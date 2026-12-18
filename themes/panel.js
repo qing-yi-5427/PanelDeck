@@ -4,6 +4,14 @@
   const dashboardThemes = ['classic', 'material', 'winui', 'flutter', 'petal', 'glass', 'opal', 'cobalt'];
   // Earlier copies of these five palette packs predate the shared wide grid.
   const dashboardPacks = ['pd-classic', 'pd-material', 'pd-winui', 'pd-flutter', 'pd-glass'];
+  // Cached packs use the light DOM even on recent Android WebViews. Pick
+  // a layout that follows the pack's artwork without replacing installed CSS.
+  const packDesigns={
+    classic:'gauge',material:'studio',winui:'ledger',flutter:'studio',glass:'dusk',
+    editorial:'ledger',studio:'studio',ambient:'dusk',telemetry:'console',
+    genshin:'ledger',starrail:'gauge',zzz:'console',teyvat:'ledger',
+    express:'dusk',interknot:'console',cobalt:'gauge',petal:'studio',opal:'dusk'
+  };
   let packs = new Map(), packLink, requestedTheme = 'classic';
   let layout = 'full';
   let display = null;
@@ -31,10 +39,16 @@
     const height = landscape ? baseHeight * 1.25 : Math.max(2750, baseHeight * 1.08);
     const canvasWidth = baseWidth * height / baseHeight;
     const extraHeight = landscape ? height - baseHeight : 550;
-    panel.style.setProperty('--footer-height', (extraHeight + (landscape ? 100 : 144)) + 'px');
+    const design = packDesigns[id?.replace(/^pd-/, '')];
+    const compactFace = design && window.CSS?.supports('selector(&)') && window.CSS.supports('selector(:has(*))');
+    const reserve = extraHeight + (landscape ? 100 : 144);
+    const reduction = compactFace ? (landscape ? 32 : design==='console' ? 68 : 58) : 0;
+    panel.style.setProperty('--footer-height', (reserve - reduction) + 'px');
+    if (companion) companion.dataset.design = compactFace ? design : '';
     panel.style.setProperty('--status-size', Math.min((canvasWidth - 130) / (landscape ? 55 : 24),
       (extraHeight + (landscape ? 24 : 68)) * 16 / (landscape ? 108 : 198)) + 'px');
     companion?.classList.toggle('wide', landscape);
+    companion?.classList.toggle('tall', !landscape);
     const scale = Math.min(width / canvasWidth, availableHeight / height);
     const left = (viewport?.offsetLeft || 0) + (width - canvasWidth * scale) / 2;
     const top = (viewport?.offsetTop || 0) + (availableHeight - height * scale) / 2;
@@ -102,10 +116,11 @@
       if (field.textContent === value) continue;
       put(field, value);
       availability(field, v != null);
-      if (key.endsWith('Used')) field.parentElement.style.setProperty('--' + key, v ?? 0);
+      if (key.endsWith('Battery')) field.parentElement.style.setProperty('--charge', (v ?? 0) + '%');
+      if (key.endsWith('Remaining')) field.parentElement.style.setProperty('--' + key, v ?? 0);
     }
     for (const row of fiveHours) {
-      row.hidden = extra.codexFiveHourUsed == null;
+      row.hidden = extra.codexFiveHourRemaining == null;
       row.parentElement.classList.toggle('dual', !row.hidden);
     }
   }

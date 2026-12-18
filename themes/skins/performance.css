@@ -1024,3 +1024,256 @@
   .rp-vcr { border-bottom-left-radius:max(8px,var(--radius-bl) - 15px); }
   footer { padding-right:max(0px,var(--edge-br) - 15px); }
 }
+
+/* Obsidian. Continue the pair of mechanical dials into the device readings.
+   The reset date shares the dial's centreline on landscape screens. */
+#panel[data-theme=classic] .deck-status {
+  background:radial-gradient(ellipse at 25% 0%,#2b2d31,transparent 58%),var(--strip);
+  gap:.65em;
+  .deck-devices {gap:.3em}
+  .deck-devices>div {
+    flex-direction:row;justify-content:center;gap:.4em;
+    &::before {display:none}
+  }
+  .deck-devices>div>span:first-child {
+    font-size:0;
+    padding:7px;
+    border-radius:50%;
+    background:radial-gradient(closest-side,#14171c 79%,transparent 82%),
+      conic-gradient(var(--signal) var(--charge),#49494c 0);
+    box-shadow:0 0 0 2px #17181c,0 0 0 3px #b7a78955;
+    .icon {width:21px;height:21px}
+  }
+  .deck-usage,.deck-forecast {padding-left:.7em}
+  .deck-title {font-size:.98em}
+  .meter {height:.36em;background:#ffffff2b;border-radius:0}
+  .meter i {background:linear-gradient(90deg,#a77d47,#ffe3a6);border-radius:0}
+  [data-k$=Battery],[data-k$=Remaining] {font-size:2.1em}
+  .dual [data-k$=Remaining] {font-size:1.45em}
+  .deck-probability {gap:.22em}
+}
+#panel[data-theme=classic].tall .deck-status {
+  grid-template:'devices quota' 1fr 'history history' auto/35% 1fr;
+  padding:.42em 1.08em .95em;gap:.35em .65em;
+  .deck-devices {grid-area:devices;flex-direction:column;align-items:stretch;gap:.45em}
+  .deck-devices>div {justify-content:space-between}
+  .deck-usage {grid-area:quota;border-top:none;border-left:1px solid var(--rule)}
+  .deck-usage:not(.dual) {
+    .deck-title span {display:none}
+    .deck-week {display:grid;grid-template-columns:auto 1fr auto;gap:.16em .35em}
+    [data-k$=Remaining] {grid-column:3;grid-row:1}
+    .meter {grid-column:2;grid-row:1;margin:0}
+    [data-k$=Reset] {grid-column:1/-1;width:100%;display:flex;align-items:center;justify-content:space-between}
+    [data-k$=Reset]::before {content:"个人重置";font:600 .68em "Microsoft YaHei",sans-serif;opacity:.86}
+  }
+  .dual {
+    .deck-title {font-size:.9em}
+    .deck-quota {gap:.13em}
+    [data-k$=Reset] {font-size:1.04em}
+    .meter {min-width:.4em;margin:0 .1em}
+    .deck-quota>span:first-child {font-size:.85em}
+  }
+  .deck-forecast {grid-area:history;padding:.45em .2em 0}
+}
+#panel[data-theme=classic].wide .deck-status {
+  grid-template-columns:27fr 36fr 37fr;
+  padding-block:.5em .65em;
+  .deck-devices {justify-content:space-around}
+  .deck-devices>div {flex-direction:column;gap:.18em}
+  .deck-usage,.deck-forecast {gap:.32em}
+  .deck-usage.dual {gap:.1em}
+  .deck-quota {gap:.23em}
+  .meter {margin:0 .2em}
+  [data-k=codexLastGlobalReset] {font-size:1.16em}
+}
+
+/* Redline. Remaining time and charge sit on the same slanted scale as RPM. */
+#panel[data-theme=telemetry] .deck-status {
+  font-family:'Barlow Condensed','Microsoft YaHei',sans-serif;
+  background:linear-gradient(114deg,transparent 0 76%,#ff482c16 76% 78%,transparent 78% 80%,#ff482c12 80% 86%,transparent 86%),#101015;
+  gap:.7em;
+  .deck-title {font-size:.99em}
+  .deck-devices {gap:1.25em}
+  .deck-devices>div {
+    padding-bottom:.36em;
+    &::before {display:none}
+    &::after {
+      content:'';position:absolute;bottom:.03em;left:0;right:0;height:.34em;
+      background:linear-gradient(90deg,#ff5c38 var(--charge),#443b3b 0);
+      transform:skew(-20deg);mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);
+    }
+  }
+  [data-k$=Battery],[data-k$=Remaining] {font-style:italic;letter-spacing:0}
+  .dual [data-k$=Remaining] {font-size:1.55em}
+  .meter {height:.65em;transform:skew(-20deg);border-radius:0;mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%)}
+  .meter i {background:#ff492c;border-radius:0}
+  .deck-usage {border-left:none;background:linear-gradient(114deg,#802316,#461c20 65%);padding:.24em .75em;border-inline:3px solid #ff492c}
+  .deck-usage .deck-title {color:#fff3de}
+  .deck-forecast {border:0}
+  .deck-probability {gap:.4em}
+  .deck-forecast [data-k] {font-size:1.41em}
+}
+#panel[data-theme=telemetry].tall .deck-status {
+  padding:0 1em .8em;grid-template-rows:1fr auto 1fr;gap:.25em;
+  .deck-devices>div {gap:.35em}
+  .deck-usage {border-top:none;gap:0}
+  .deck-title {font-size:.94em}
+  .deck-forecast {gap:.12em;padding-inline:.44em}
+  .deck-quota [data-k$=Remaining] {font-size:2.1em}
+  &:has(.dual) {
+    .deck-devices>div {font-size:.87em}
+    .dual [data-k$=Remaining] {font-size:1.36em}
+    .dual [data-k$=Reset] {font-size:1.16em}
+    .deck-forecast [data-k] {font-size:1.23em}
+  }
+}
+#panel[data-theme=telemetry].wide .deck-status {
+  grid-template-columns:35fr 25fr 36fr;padding-block:.4em .6em;
+  .deck-usage {order:-1;gap:.1em;transform:skew(-6deg);padding-block:.36em}
+  .deck-usage>div {transform:skew(6deg)}
+  .deck-forecast {padding-left:.3em}
+  .deck-devices {gap:.7em;padding-inline:.3em}
+  .deck-devices>div {gap:0}
+  .deck-usage.dual {gap:0}
+  .deck-probability {gap:.25em}
+}
+
+/* Hollow. Slot the two peripheral buttons between the charge track and
+   the event readout; the yellow strip follows remaining quota. */
+#panel[data-theme=zzz] .deck-status {
+  background:radial-gradient(ellipse at 52% 42%,#22242a,#090a0c 82%);
+  font-family:'Barlow Condensed','Microsoft YaHei',sans-serif;
+  border-top:none;
+  .deck-usage {
+    padding:.28em .78em .34em;
+    gap:.06em;
+    color:#101214;--ink-strip:#101214;--signal:#101214;
+    background:repeating-linear-gradient(119deg,#e8ff6b33 0 3px,transparent 3px 6px),#d4ff2d;
+    box-shadow:inset 0 -3px #01020540,inset 0 3px #fff7;
+    border-radius:1.25em;
+    border:0;
+  }
+  .deck-usage .deck-title {font-weight:800}
+  .deck-usage.dual {gap:0}
+  .meter {
+    transform:skewX(-20deg);
+    background:#66752661;
+    border-radius:0;
+    height:.74em;
+    mask:repeating-linear-gradient(90deg,#000 0 7%,transparent 7% 8.33%);
+  }
+  .meter i {background:#191c1f;border-radius:0}
+  .deck-devices {gap:.62em}
+  .deck-devices>div {
+    --led:#ffb134;
+    padding:.23em .68em;
+    border-radius:2em;
+    background:linear-gradient(#33373f,#1d2024 55%,#131416);
+    box-shadow:inset 0 0 0 1px #555860,0 2px 0 #000;
+    &::before {display:none}
+    &:last-child {--led:#57dbef}
+    &>span:first-child {color:var(--led);gap:.45em;font-size:.95em}
+    .icon {width:1.92em;height:1.92em;padding:.24em;border-radius:50%;color:#111;background:var(--led)}
+  }
+  [data-k$=Battery] {font-size:2.07em}
+  .deck-forecast {border:0}
+  .deck-forecast [data-k] {font-size:1.4em}
+}
+#panel[data-theme=zzz].tall .deck-status {
+  padding:.22em .93em .92em;gap:.38em;grid-template-rows:1fr auto 1fr;
+  .deck-usage {order:-1}
+  .deck-forecast {padding-inline:.58em;gap:.1em}
+  &:has(.dual) {
+    .deck-title {font-size:.96em}
+    .deck-usage,.deck-devices>div {padding-block:.15em}
+    .dual [data-k$=Remaining] {font-size:1.44em}
+    .deck-forecast [data-k] {font-size:1.3em}
+  }
+}
+#panel[data-theme=zzz].wide .deck-status {
+  padding-block:.46em .65em;
+  grid-template-columns:39fr 22fr 35fr;gap:1.16em;
+  .deck-usage {order:-1;padding:.52em .95em .65em}
+  .deck-usage.dual {padding-block:.3em .4em}
+  .deck-devices {flex-direction:column;align-items:stretch;gap:.22em}
+  .deck-devices>div {flex-direction:row;gap:.32em;padding:.03em .7em}
+  .deck-forecast {padding-left:0}
+  .deck-probability {gap:.34em}
+}
+
+/* Sixth Street. Two printed tape labels, with a perforated separator and
+   a dark transport strip for Codex. */
+#panel[data-theme=interknot] .deck-status {
+  font-family:'Barlow Condensed','Microsoft YaHei',sans-serif;
+  background:repeating-linear-gradient(0deg,#8e654308 0 1px,transparent 1px 3px),linear-gradient(150deg,#e3cbaa,#eed8b8);
+  border:0;
+  .deck-devices>div {
+    --tape:#ffba39;
+    flex-direction:row;
+    position:relative;
+    background:repeating-linear-gradient(-65deg,#fffcf0 0 5px,#fff2db 5px 10px);
+    padding:0 .6em 0 0;
+    gap:.4em;border-radius:.32em;
+    box-shadow:0 2px 0 #2a2327,inset 0 0 0 2px #2a2327;
+    &:last-child {--tape:#61d8bc}
+    &::before {display:none}
+    &>span:first-child {
+      align-self:stretch;gap:.38em;padding:0 .48em;
+      background:linear-gradient(105deg,var(--tape) 75%,transparent 75%);
+      border-radius:.22em 0 0 .22em;
+      margin:2px;color:#372724;
+    }
+  }
+  .deck-usage {
+    --signal:#ffbf52;--ink-strip:#fff2d4;
+    color:var(--ink-strip);background:#2d2528;
+    border:2px solid #211d20;border-radius:.4em;
+    padding:.28em .63em;gap:.04em;
+    box-shadow:inset 0 0 0 1px #fff3,0 2px 0 #0004;
+  }
+  .deck-usage .deck-title {font-weight:700}
+  .meter {height:.45em;background:#5d5654}
+  .meter i {background:#71dfc7}
+  .deck-forecast {border:0}
+  .deck-forecast [data-k] {font-size:1.4em}
+  .deck-forecast .deck-title {color:#8a2e15}
+}
+#panel[data-theme=interknot].tall .deck-status {
+  padding:.1em .95em .94em;
+  grid-template:'quota tapes' 1fr 'history history' auto / 1fr 32%;
+  gap:.56em;
+  .deck-devices {grid-area:tapes;flex-direction:column;align-items:stretch;gap:.44em}
+  .deck-devices>div {gap:.16em;padding-right:.45em}
+  .deck-devices>div>span:first-child {
+    font-size:0;padding:0 9px;
+    .icon {width:24px;height:24px}
+  }
+  .deck-usage {grid-area:quota;gap:.25em}
+  .deck-usage:not(.dual) {
+    .deck-title span {display:none}
+    .deck-week {display:grid;grid-template-columns:auto 1fr auto;gap:.28em .4em}
+    [data-k$=Remaining] {grid-column:3;grid-row:1}
+    .meter {grid-column:2;grid-row:1;margin:0}
+    [data-k$=Reset] {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;width:100%}
+    [data-k$=Reset]::before {content:"个人重置";font:600 .7em "Microsoft YaHei",sans-serif;opacity:.85}
+  }
+  .dual {
+    .deck-title {font-size:.93em}
+    .deck-quota {gap:.18em}
+    .deck-quota>span:first-child {font-size:.86em}
+    [data-k$=Reset] {font-size:1.15em}
+    .meter {margin:0 .2em;min-width:.5em}
+  }
+  .deck-forecast {grid-area:history;border-top:2px dashed #6e493e77;padding:.35em .44em 0;gap:.14em}
+}
+#panel[data-theme=interknot].wide .deck-status {
+  grid-template-columns:35fr 39fr 21fr;gap:1.2em;
+  padding-block:.48em .75em;
+  .deck-forecast {order:-1;padding-left:0}
+  .deck-devices {order:1;flex-direction:column;align-items:stretch;gap:.36em}
+  .deck-devices>div {gap:.22em}
+  .deck-devices>div>span:first-child {font-size:.87em}
+  .deck-usage {padding:.42em .84em}
+  .deck-usage.dual {padding-block:.32em}
+  [data-k$=Battery] {font-size:2.02em}
+}

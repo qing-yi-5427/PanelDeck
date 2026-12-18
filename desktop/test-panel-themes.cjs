@@ -81,6 +81,14 @@ for (const [, file] of html.matchAll(/<script src="(deck\.js|skins\/[\w-]+\.js)"
   vm.runInContext(read(file), runtime, {filename:file});
 const screen = {style:{}}, panel = {dataset:{}, style:{setProperty(){}}, querySelector:()=>({}), querySelectorAll: () => []};
 const deck = runtime.Deck.create(screen, panel);
+const remaining=(used,offline=false)=>runtime.Deck.statusValues({codexWeeklyUsed:used,codexFiveHourUsed:used},offline);
+for(const [used,left] of [[53,47],[0,100],[100,0],[42.5,58],['83',17],[-1,undefined],[101,undefined],
+    [null,undefined],['',undefined],[NaN,undefined],[undefined,undefined]]) {
+  equal(remaining(used).codexWeeklyRemaining,left);
+  equal(remaining(used).codexFiveHourRemaining,left);
+}
+equal(remaining(0,true).codexWeeklyRemaining,undefined);
+equal(remaining(100,true).codexFiveHourRemaining,undefined);
 const keys = [...html.matchAll(/data-key="([^"]+)"/g)].map(m => m[1]);
 equal(new Set(keys).size, 19);
 const clock = ['cpuLoad','cpuTemp','gpuLoad','gpuTemp','ramLoad','ramUsed'];

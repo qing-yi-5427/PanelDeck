@@ -1,6 +1,18 @@
 // Shared markup and display logic. Callers provide all measurements and timestamps.
 (() => {
   const themes = new Map();
+  // Logical portrait / landscape heights. Reducing a strip gives the main
+  // instruments extra room, and keeps the full screen uniformly scaled.
+  const statusHeights={
+    classic:[180,100],telemetry:[166,96],zzz:[188,108],interknot:[188,106],
+    material:[188,104],winui:[174,96],flutter:[184,104],glass:[180,104],
+    petal:[192,108],opal:[186,104],genshin:[192,108],teyvat:[178,100],
+    starrail:[184,104],express:[190,108],studio:[185,105],cobalt:[172,98],
+    editorial:[171,98],ambient:[174,102],clock:[174,94],game:[166,96]
+  };
+  function statusHeight(id,wide) {
+    return (statusHeights[id]||[212,116])[wide?1:0];
+  }
   const glyphs = {
     keyboard: '<rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2M5 12h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2m3.4 0h.2M8 15h8"/>',
     mouse: '<rect x="5" y="1.5" width="14" height="21" rx="7"/><path d="M12 5v4"/>',
@@ -24,12 +36,12 @@
   const bar = k => `<span class="meter" style="--level:calc(var(--${k}) * 1%)"><i></i></span>`;
   const device=(key,label)=>`<div aria-label="${label}电量"><span>${icon(key,24)}${label}</span>${v(key+'Battery')}</div>`;
   const quota=(period,label)=>`<div class="deck-quota ${period==='FiveHour'?'deck-five':'deck-week'}">
-    <span>${label}</span>${v('codex'+period+'Used')}${bar('codex'+period+'Used')}
+    <span>${label}</span>${v('codex'+period+'Remaining')}${bar('codex'+period+'Remaining')}
     ${v('codex'+period+'Reset')}
   </div>`;
   const status=`<div class="deck-status" aria-label="外设电量与 Codex">
     <div class="deck-devices">${device('keyboard','键盘')}${device('mouse','鼠标')}</div>
-    <div class="deck-usage"><div class="deck-title">Codex 已用<span>个人重置</span></div>
+    <div class="deck-usage"><div class="deck-title">Codex 剩余<span>个人重置</span></div>
       ${quota('Weekly','本周')}${quota('FiveHour','5h')}</div>
     <div class="deck-forecast">
       <div class="deck-outlook">
@@ -56,7 +68,11 @@
       if(key.endsWith('Reset')) {
         const d=new Date(n*1000);
         if(n>0&&Number.isFinite(d.getTime()))values[key]=localTime(d);
-      } else if(n<=100)values[key]=Math.round(n);
+      } else if(n<=100) {
+        // The PC sends usage. Only quota windows are inverted, before rounding.
+        if(key.endsWith('Used'))values[key.slice(0,-4)+'Remaining']=Math.round(100-n);
+        else values[key]=Math.round(n);
+      }
     }
     return values;
   }
@@ -222,12 +238,12 @@
     function layout(id,w,h,x=0,y=0,display=null) {
       if(!themes.has(id))return false;
       const horizontal=w>h;
-      const size=[w,h,x,y].join(',');
+      const row=statusHeight(id,horizontal);
+      const size=[w,h,x,y,row].join(',');
       if(size!==dimensions || display!==lastDisplay) {
         dimensions=size;
         // Reserve a row below each instrument canvas without scaling the axes
         // independently or squeezing the original 690 × 390 minimum layout.
-        const row=horizontal?116:212;
         const zoom=Math.max(.001,Math.min(w/(horizontal?690:390),h/((horizontal?390:690)+row)));
         root.style.setProperty('--status-height',row+'px');
         root.style.setProperty('--status-size',Math.min(16,w/zoom/(horizontal?55:24))+'px');
@@ -258,16 +274,18 @@
       root.dataset.live=String(!offline);
       const extra=statusValues(display,offline);
       forecast.update(offline?null:display,now);
-      const hideFive=extra.codexFiveHourUsed==null;
+      const hideFive=extra.codexFiveHourRemaining==null;
       if(five.hidden!==hideFive)five.hidden=hideFive;
       five.parentElement.classList.toggle('dual',!hideFive);
-      for(const [k,value] of Object.entries({...levels,codexWeeklyUsed:extra.codexWeeklyUsed,codexFiveHourUsed:extra.codexFiveHourUsed})){
+      for(const [k,value] of Object.entries({...levels,codexWeeklyRemaining:extra.codexWeeklyRemaining,codexFiveHourRemaining:extra.codexFiveHourRemaining})){
         const css=String(Number.isFinite(value)?(/Load$/.test(k)?Math.max(0,Math.min(100,value)):value):0);
         if(root.style.getPropertyValue('--'+k)!==css)root.style.setProperty('--'+k,css);
       }
       for(const n of nodes) {
         const k=n.dataset.k;
         const raw=String((k.endsWith('Battery')||k.startsWith('codex')?extra[k]:display[k])??(k==='lowUnit'?'FPS':'—'));
+        if(k.endsWith('Battery') && n.textContent!==raw)
+          n.parentElement.style.setProperty('--charge',(extra[k]??0)+'%');
         const model=k==='cpu'||k==='gpu';
         const value=model?shortModel(raw):raw;
         put(n,value);
